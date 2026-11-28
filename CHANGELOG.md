@@ -1,5 +1,9 @@
 # Änderungen
 
+## Pagurus Cloud 1.29.1
+- Die Ebenen-Leiste zeigt den Zeitplan der Ebene, z. B. Nachtabsenkung „23:30 → 17 °C · 05:30 → 19 °C“, mit
+  Hinweis, auf welcher Anlagenkarte er bearbeitet wird.
+
 ## Pagurus Cloud 1.29.0
 - **Ebenen für die Klima-Raumregelung.** Anlagen mit gleichem Ebenen-Namen (Raumregelung → „Ebene“) regeln auf einen
   gemeinsamen Wunsch. Karte, Zeitpläne, Fernbedienung und Wall Display stellen ihn für alle Anlagen der Ebene, die

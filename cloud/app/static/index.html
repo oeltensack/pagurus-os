@@ -433,7 +433,8 @@ let CLZ={zones:[],walldisplays:[]};
 function clZone(z){const n=esc(z.name),w=z.wish,ok=canSw(),names=z.members.map(d=>{const c=CL.find(x=>x.dev==d);return esc(c?c.name||d:d)}).join(', ');
 return `<div class="card" style="grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:14px"><div><div class="l">Ebene ${n}</div><b style="font-size:22px">Heizen auf ${w!=null?fmt(w,w%1?1:0,'°C'):'–'}</b></div>
 ${ok?`<div class="row"><button class="bt g" onclick="clZoneSet('${n}',${(w??20)-0.5})">−</button><button class="bt g" onclick="clZoneSet('${n}',${(w??20)+0.5})">+</button></div>`:''}
-<div class="l">Raum ${z.room!=null?fmt(z.room,1,'°C'):'?'} · Anlagen: ${names}${z.wd?' · Regler auf dem Wall Display':''}</div>
+<div class="l">Raum ${z.room!=null?fmt(z.room,1,'°C'):'?'} · Anlagen: ${names}${z.wd?' · Regler auf dem Wall Display':''}</div>${(()=>{const sc=z.members.flatMap(d=>{const c=CL.find(x=>x.dev==d);return (c&&c.sched||[]).filter(x=>x.enabled&&x.action&&x.action.target_C!=null).map(x=>({...x,dn:c.name||d}))}).sort((a,b)=>(a.today||a.time).localeCompare(b.today||b.time));
+return `<div class="l" style="flex-basis:100%">Zeitplan der Ebene: ${sc.length?sc.map(x=>`${esc(x.today||x.time)} → ${fmt(x.action.target_C,x.action.target_C%1?1:0,'°C')}`).join(' · ')+` <span title="${esc([...new Set(sc.map(x=>x.dn))].join(', '))}">(bearbeiten auf der Karte ${esc([...new Set(sc.map(x=>x.dn))].join(' / '))} → Zeitplan)</span>`:'keiner – Zeitpunkte auf einer der Anlagenkarten anlegen'}</div>`})()}
 <a class="lk admin-only" style="margin-left:auto;font-size:12px" onclick="clZoneDlg('${n}')">Ebene …</a></div>`}
 function clZoneSet(n,w){w=Math.max(16,Math.min(26,Math.round(w*2)/2));run(async()=>{await api('climate-zones/'+encodeURIComponent(n),{method:'POST',body:{wish:w}});await loadClimates(true)})}
 function clZoneDlg(n){const z=CLZ.zones.find(x=>x.name==n)||{};
