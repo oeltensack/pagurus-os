@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Cloud 1.30.1
+- Nuki: Das Schloss meldet sich nur bei Änderungen und schickt kein Lebenszeichen. Der Wächter hat es deshalb nach
+  3 min als offline markiert. Online/offline kommt beim Schloss jetzt nur noch aus dem Topic `connected`
+  (Last Will des Brokers).
+
 ## Pagurus Cloud 1.30.0
 - **Nuki Smart Lock über MQTT** (Nuki-MQTT-API v1.6, ohne Bridge). Unterstützt: Smart Lock 3.0 Pro ab 3.5.12 und
   alle Smart Locks ab der 4. Generation. Das Schloss verbindet sich selbst mit dem Broker. Die Cloud liest

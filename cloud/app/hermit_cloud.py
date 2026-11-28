@@ -225,8 +225,9 @@ def watchdog():
             # Batteriefuehler (BLU, Door/Window, H&T) schlafen zwischen den Meldungen – nicht als offline melden.
             # Geraete ohne Leistungsmessung (Plus 1, Mini, i4 …) senden oft minutenlang nichts: vor „offline“
             # erst selbst nachfragen (Sys.GetStatus). Nur wer nicht antwortet, gilt als offline.
+            # Nuki meldet nur bei Aenderungen; online/offline kommt dort ueber „connected“ (Last Will des Brokers).
             stale = [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND last_seen<? "
-                                        "AND COALESCE(comp,'')!='sensor:0'", (lim,))]
+                                        "AND COALESCE(comp,'') NOT IN ('sensor:0','lock:0')", (lim,))]
             alive = ping_devices({d.split("~")[0] for d in stale})
             for d in stale:
                 seen(d, online=None if d.split("~")[0] in alive else False)
