@@ -76,7 +76,7 @@ dialog::backdrop{background:#000a}dialog h2{margin-bottom:14px}
 @media(max-width:600px){.sw{width:58px;height:58px}main{padding:6px}.card{padding:12px}.hm{display:none}header{position:static}}
 </style></head><body>
 <header><h1><img src="/icon-192.png" alt="">Pagurus Cloud</h1>
-<nav id="nav"><a data-t="dv" class="a">Geräte</a><a data-t="wa">Wäsche</a><a data-t="kg">Kühlgeräte</a><a data-t="kl">Klima</a><a data-t="hz">Heizung</a><a data-t="en">Energie</a><a data-t="sh">Beschattung</a><a data-t="au">Automatik</a><a data-t="al">Meldungen<span class="badge" id="nb" style="display:none"></span></a><a data-t="sc" class="admin-only">Scripte</a><a data-t="se">Einstellungen</a></nav>
+<nav id="nav"><a data-t="dv" class="a">Geräte</a><a data-t="wa">Wäsche</a><a data-t="kg">Kühlgeräte</a><a data-t="kl">Heizen/Kühlen</a><a data-t="hz">Warmwasser</a><a data-t="en">Energie</a><a data-t="sh">Beschattung</a><a data-t="au">Automatik</a><a data-t="al">Meldungen<span class="badge" id="nb" style="display:none"></span></a><a data-t="sc" class="admin-only">Scripte</a><a data-t="se">Einstellungen</a></nav>
 <span class="l" id="hs"></span></header>
 <main>
 <section class="tab a" id="dv"><div id="scbar" class="row user-only" style="margin:6px 0 2px"></div><div id="devs"></div></section>
@@ -97,14 +97,16 @@ einen ausgefallenen Kompressor, steigender Verbrauch auf Vereisung oder eine und
 </section>
 
 <section class="tab" id="kl">
-<div class="row sp"><h3 style="margin:8px 0">Klimaanlagen</h3><span class="l" id="kl_sum"></span></div>
+<div class="row sp"><h3 style="margin:8px 0">Heizen &amp; Kühlen – Klimaanlagen</h3><span class="l" id="kl_sum"></span></div>
 <div class="apps" id="climates" style="grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr))"></div>
 <p class="l">Die Cloud zeichnet jede Minute Raum-, Soll- und Ausblastemperatur, Betrieb und Kompressor auf. Strom und Kosten
 kommen vom gekoppelten Energiemesser (Gerät bearbeiten → Energiemesser).</p>
+<div class="row sp"><h3 style="margin:8px 0">Heizgeräte</h3><button class="bt g s admin-only" onclick="hzCfg()">Geräte</button></div>
+<div class="apps" id="kl_rooms" style="grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr))"></div>
 </section>
 
 <section class="tab" id="hz">
-<div class="row sp"><h3 style="margin:8px 0">Heizung</h3><div class="row"><span class="l" id="hz_ts"></span><button class="bt g s" id="hz_cfgb" onclick="hzCfg()">Geräte</button></div></div>
+<div class="row sp"><h3 style="margin:8px 0">Warmwasser</h3><div class="row"><span class="l" id="hz_ts"></span><button class="bt g s" id="hz_cfgb" onclick="hzCfg()">Geräte</button></div></div>
 <div class="apps" id="hz_list" style="grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr))"></div>
 <div class="card" id="hz_log" style="display:none"></div>
 <p class="l">Die Regelung läuft auf den Shellys selbst. Die Cloud liest mit und schreibt Einstellungen und Befehle in die Scripts
@@ -869,7 +871,7 @@ $('hs').textContent=(i.mqtt?'Broker verbunden':'⚠ Broker nicht verbunden')+' �
 $('bk').textContent=(i.broker||location.hostname)+':1883';{const b=i.broker||location.hostname;if(!$('g2_br').value)$('g2_br').value=b;if(!$('g2_net').value&&/^\d+\.\d+\.\d+\.\d+$/.test(b))$('g2_net').value=b.replace(/\.\d+$/,'.0/24')}$('me').textContent=ME.open?'Ohne Anmeldung (keine Benutzer angelegt)':'Angemeldet als '+ME.name;$('lo').style.display=ME.open?'none':''}
 let busy=false;
 async function refresh(force){if(busy&&!force)return;busy=true;try{await loadInfo();await loadDevs();await loadAl();
-if(TAB=='wa')await loadApps();if(TAB=='kg')await loadFridges();if(TAB=='kl')await loadClimates(force);if(TAB=='hz')await loadHz();if(TAB=='sc'&&force)await loadSc();if(TAB=='en'&&force)await loadEn();if(TAB=='au'&&force)await loadAuto();if(TAB=='sh')await loadShade();if(TAB=='se'&&force)await loadSet()}catch(e){if(e.message!='login')console.warn(e)}busy=false}
+if(TAB=='wa')await loadApps();if(TAB=='kg')await loadFridges();if(TAB=='kl'){await loadClimates(force);await loadHz().catch(()=>{})}if(TAB=='hz')await loadHz();if(TAB=='sc'&&force)await loadSc();if(TAB=='en'&&force)await loadEn();if(TAB=='au'&&force)await loadAuto();if(TAB=='sh')await loadShade();if(TAB=='se'&&force)await loadSet()}catch(e){if(e.message!='login')console.warn(e)}busy=false}
 refresh(true);setInterval(()=>{if(!$('dlg').open&&!document.hidden)refresh()},5000);
 if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
@@ -999,8 +1001,9 @@ if(canSw())x+=`<div class="row"><button class="bt${on?'':' g'}" onclick="hzCmd('
 return hzCard(hzCol(s.status,s.err,heat),x)}
 
 async function loadHz(){if($('dlg').open)return;HZ=await api('heizung');let x='';
-if(HZ.ww)x+=hzWwCard(HZ.ww);if(HZ.zirk)x+=hzZirkCard(HZ.zirk);HZ.rooms.forEach(r=>x+=hzRoomCard(r));
-$('hz_list').innerHTML=x||'<div class="empty">Noch keine Heizungsgeräte – oben rechts unter „Geräte“ eintragen.</div>';
+if(HZ.ww)x+=hzWwCard(HZ.ww);if(HZ.zirk)x+=hzZirkCard(HZ.zirk);let y='';HZ.rooms.forEach(r=>y+=hzRoomCard(r));
+$('hz_list').innerHTML=x||'<div class="empty">Noch kein Warmwasser – oben rechts unter „Geräte“ eintragen.</div>';
+$('kl_rooms').innerHTML=y||'<div class="empty">Noch keine Heizgeräte – rechts unter „Geräte“ eintragen.</div>';
 $('hz_cfgb').style.display=isAdmin()?'':'none';$('hz_ts').textContent='Stand '+new Date(HZ.ts*1000).toLocaleTimeString('de-DE');await loadHzLog()}
 const hzAfter=()=>setTimeout(()=>refresh(true),5500);
 function hzBoost(on){run(async()=>{await api('heizung/ww/boost',{method:'POST',body:{on}});await loadHz()},on?'Boost aktiviert':'Boost beendet')}
@@ -1045,7 +1048,7 @@ function hzCfgDlg(){const c=HZ.cfgEdit,T=HZ.types;
 const one=(k,lbl,idl,idk)=>`<h3>${lbl}</h3><div class="f"><label>Anzeigen</label><input type="checkbox" id="hc_${k}_on" ${c[k].on?'checked':''}>
 <label>Name</label><input id="hc_${k}_name" value="${esc(c[k].name)}"><label>Gerät</label>${hzDevSel('hc_'+k+'_dev',c[k].dev)}
 <label>IP</label><input id="hc_${k}_ip" value="${esc(c[k].ip)}" placeholder="falls kein Gerät gewählt"><label>${idl}</label><input id="hc_${k}_${idk}" type="number" value="${c[k][idk]}" style="width:90px"></div>`;
-let h=`<h2>Heizung – Geräte</h2><div style="max-height:62vh;overflow:auto;padding-right:6px">`+one('ww','Warmwasser','Script-ID','sid')+one('zirk','Zirkulation','Fühler-ID','tid');
+let h=`<h2>Warmwasser &amp; Heizgeräte – Geräte</h2><div style="max-height:62vh;overflow:auto;padding-right:6px">`+one('ww','Warmwasser','Script-ID','sid')+one('zirk','Zirkulation','Fühler-ID','tid');
 h+='<h3>Raumheizer</h3>'+(c.rooms.length?'':'<div class="l">Noch keine.</div>');
 c.rooms.forEach((r,i)=>{h+=`<div class="card" style="background:var(--bg);margin:8px 0"><div class="f"><label>Anzeigen</label><div class="row sp"><input type="checkbox" id="hc_r${i}_on" ${r.on?'checked':''}><button class="bt r s" onclick="hzCfgDel(${i})">Entfernen</button></div>
 <label>Name</label><input id="hc_r${i}_name" value="${esc(r.name)}"><label>Typ</label><select id="hc_r${i}_typ">${Object.entries(T).map(([k,v])=>`<option value="${k}" ${r.typ==k?'selected':''}>${esc(v)}</option>`).join('')}</select>

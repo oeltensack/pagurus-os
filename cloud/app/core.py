@@ -179,7 +179,7 @@ PUSH_KINDS = {
     "overpower": "Überlast", "overtemp": "Übertemperatur", "offline": "Gerät offline",
     "online": "Gerät wieder online", "reset": "Reset am Gerät", "finished": "Gerät fertig",
     "reminder": "Erinnerung", "fridge": "Kühlgerät-Warnung", "rule": "Regel", "update": "Updates",
-    "window": "Fenster offen (Klima pausiert)", "heating": "Heizung-Störung",
+    "window": "Fenster offen (Heizen/Kühlen pausiert)", "heating": "Warmwasser-Störung",
     "lock": "Türschloss", "battery": "Batterie schwach",
 }
 DEFAULT_PUSH = ["overpower", "overtemp", "offline", "finished", "reminder", "fridge", "rule", "window", "heating",

@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus Cloud 1.30.3
+- Neue Bezeichnungen: Der Reiter „Klima“ heißt jetzt **„Heizen/Kühlen“**, „Heizung“ heißt **„Warmwasser“**.
+- Die Heizgeräte (Heizlüfter, Konvektor) stehen jetzt unter Heizen/Kühlen unterhalb der Klimaanlagen, mit eigenem
+  Knopf „Geräte“. Unter Warmwasser bleiben Speicher, Zirkulation und das Protokoll.
+- Push-Arten heißen jetzt „Warmwasser-Störung“ und „Fenster offen (Heizen/Kühlen pausiert)“.
+
 ## Pagurus Cloud 1.30.2
 - Klima −/+: Der neue Wert wird sofort angezeigt. Mehrere Klicks werden gesammelt und erst nach 0,7 s Pause einmal
   gesendet. Vorher wartete jeder Klick auf das Klimagerät (Midea bis ~4 s) und das Neuladen, schnelle Klicks
