@@ -424,15 +424,27 @@ return `<div class="app ${cls} ${f.online?'':'off'}"><div class="ah"><div class=
 const FAN_I='<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="9" width="30" height="13" rx="3"/><path d="M9 18h22M12 27c0 3-2 3-2 6M20 27c0 3-2 3-2 6M28 27c0 3-2 3-2 6"/></svg>';
 let CL=[],CLT=0;
 async function loadClimates(force){if(!force&&Date.now()-CLT<15000)return;if(!force&&$('climates').contains(document.activeElement))return;
-CLT=Date.now();CL=await api('climates');
+CLT=Date.now();[CL,CLZ]=await Promise.all([api('climates'),api('climate-zones').catch(()=>({zones:[],walldisplays:[]}))]);
 const pw=CL.reduce((t,c)=>t+(c.meter&&c.meter.online&&c.meter.apower||0),0),e=CL.reduce((t,c)=>t+(c.e_today?c.e_today.wh:0),0);
 $('kl_sum').textContent=CL.some(c=>c.meter)?`jetzt ${fmt(pw,0,'W')} · heute ${kwh(e)}`:'';
-$('climates').innerHTML=CL.length?CL.map(clCard).join(''):'<div class="card empty" style="grid-column:1/-1">Noch keine Klimaanlage verbunden.<br>TCL-/Kesser-Anlagen mit Pagurus OS (ESP32) erscheinen hier automatisch.</div>';
+$('climates').innerHTML=CL.length?CLZ.zones.map(clZone).join('')+CL.map(clCard).join(''):'<div class="card empty" style="grid-column:1/-1">Noch keine Klimaanlage verbunden.<br>TCL-/Kesser-Anlagen mit Pagurus OS (ESP32) erscheinen hier automatisch.</div>';
 document.querySelectorAll('#climates .clc').forEach(b=>clHover(b,CL.find(c=>c.dev==b.dataset.dev)))}
+let CLZ={zones:[],walldisplays:[]};
+function clZone(z){const n=esc(z.name),w=z.wish,ok=canSw(),names=z.members.map(d=>{const c=CL.find(x=>x.dev==d);return esc(c?c.name||d:d)}).join(', ');
+return `<div class="card" style="grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:14px"><div><div class="l">Ebene ${n}</div><b style="font-size:22px">Heizen auf ${w!=null?fmt(w,w%1?1:0,'°C'):'–'}</b></div>
+${ok?`<div class="row"><button class="bt g" onclick="clZoneSet('${n}',${(w??20)-0.5})">−</button><button class="bt g" onclick="clZoneSet('${n}',${(w??20)+0.5})">+</button></div>`:''}
+<div class="l">Raum ${z.room!=null?fmt(z.room,1,'°C'):'?'} · Anlagen: ${names}${z.wd?' · Regler auf dem Wall Display':''}</div>
+<a class="lk admin-only" style="margin-left:auto;font-size:12px" onclick="clZoneDlg('${n}')">Ebene …</a></div>`}
+function clZoneSet(n,w){w=Math.max(16,Math.min(26,Math.round(w*2)/2));run(async()=>{await api('climate-zones/'+encodeURIComponent(n),{method:'POST',body:{wish:w}});await loadClimates(true)})}
+function clZoneDlg(n){const z=CLZ.zones.find(x=>x.name==n)||{};
+dlg(`<h2>Ebene ${esc(n)}</h2><p class="l">Alle Anlagen dieser Ebene regeln auf einen gemeinsamen Wunsch. Karte, Zeitpläne, Fernbedienung und der Regler auf dem Wall Display stellen ihn für alle. Auf dem Wall Display legt die Cloud dafür einen virtuellen Regler „Heizen Ebene“ (number:200) an.</p><div class="f">
+<label>Wall Display</label><select id="zd_wd"><option value="">– keins –</option>${CLZ.walldisplays.map(d=>`<option value="${esc(d.id)}" ${z.wd==d.id?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
+<div class="row sp" style="margin-top:14px"><div></div><div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="clZoneSave('${esc(n)}')">Speichern</button></div></div>`)}
+function clZoneSave(n){run(async()=>{await api('climate-zones/'+encodeURIComponent(n),{method:'POST',body:{wd:$('zd_wd').value}});closeDlg();await loadClimates(true)})}
 function clCard(c){const rc=c.rc,s=rc&&rc.wish!=null?{...(c.status||{}),target_C:rc.wish}:(c.status||{}),id=esc(c.dev),on=!!s.output,link=s.link!==false,p=c.winopen&&c.winopen.paused,t=s.target_C??24,ok=c.online&&link&&canSw(),okSw=ok&&!c.locked;
 const cls=!c.online||!link?'off':p?'paused':on?(s.mode=='heat'?'heat':s.mode=='cool'?'cool2':'running'):'';
 const st=!c.online?'offline':!link?'Klimagerät antwortet nicht':p?'Pausiert':on?(CLM[s.mode]||s.mode)+' · '+fmt(t,t%1?1:0,'°C'):'Aus';
-const sub=(p?esc(c.winopen.reason||'Fenster offen'):on?`Lüfter ${esc(clFanTxt(s))}${s.compressor?' · Kompressor läuft':''}`:'')+(rc?`<div title="Raumfühler steuert die Solltemperatur am Gerät" style="color:${rc.info?'#e0b030':'inherit'}">🌡 Raumregelung: Raum ${rc.room!=null?fmt(rc.room,1,'°C'):'?'} → Gerät ${rc.dev_tgt!=null?fmt(rc.dev_tgt,rc.dev_tgt%1?1:0,'°C'):'–'}${rc.info?' · '+esc(rc.info):''}</div>`:'');
+const sub=(p?esc(c.winopen.reason||'Fenster offen'):on?`Lüfter ${esc(clFanTxt(s))}${s.compressor?' · Kompressor läuft':''}`:'')+(rc?`<div title="Raumfühler steuert die Solltemperatur am Gerät" style="color:${rc.info?'#e0b030':'inherit'}">🌡 ${rc.zone?'Ebene '+esc(rc.zone)+': ':'Raumregelung: '}Raum ${rc.room!=null?fmt(rc.room,1,'°C'):'?'} → Gerät ${rc.dev_tgt!=null?fmt(rc.dev_tgt,rc.dev_tgt%1?1:0,'°C'):'–'}${rc.info?' · '+esc(rc.info):''}</div>`:'');
 const tg=(k,l)=>`<button class="bt ${s[k]?'':'g'} tg" onclick="clSet('${id}',{${k}:${!s[k]}})">${l}</button>`,tcl=!s.fans;
 const m=c.meter,tod=c.today||{};
 return `<div class="app ${cls}"><div class="ah"><div class="ai" style="color:${on&&s.mode=='heat'?'#e8833a':'var(--a)'}">${FAN_I}</div>
@@ -511,12 +523,13 @@ async function rcDlg(id){const r=await api('climates/'+encodeURIComponent(id)+'/
 dlg(`<h2>Raumregelung – ${esc(devName(id))}</h2><p class="l">Das Innengerät misst unter der Decke bzw. im Luftstrom und regelt deshalb am Raum vorbei. Mit Raumregelung gilt die eingestellte Temperatur für den Raum: Die Cloud misst mit den gewählten Fühlern (Mittelwert) und verstellt jede Minute die Solltemperatur am Gerät. Ist der Raum warm genug, geht das Gerät auf seine kleinste Temperatur (Kompressor aus). Gilt für Heizen und Kühlen.</p><div class="f">
 <label>Aktiv</label><label><input type="checkbox" id="rc_on" ${c.on?'checked':''} style="width:auto"> Raumregelung ein</label>
 <label>Raumfühler</label><div>${r.sensors.length?r.sensors.map(x=>`<label style="display:block"><input type="checkbox" class="rc_s" value="${esc(x.src)}" ${c.srcs.includes(x.src)?'checked':''} style="width:auto"> ${esc(x.label)} <span class="l">(${num(x.value,1)} °C, vor ${dur(x.age)})</span></label>`).join(''):'<span class="l">Keine Temperaturfühler gemeldet.</span>'}</div>
+<label>Ebene</label><div><input id="rc_z" list="rc_zl" placeholder="z. B. Erdgeschoss" value="${esc(c.zone||'')}" style="width:200px"><datalist id="rc_zl">${(CLZ.zones||[]).map(z=>`<option value="${esc(z.name)}">`).join('')}</datalist> <span class="l">gleicher Name = gemeinsamer Sollwert</span></div>
 <label>Abschalten ab</label><div class="row">Wunsch + <input id="rc_c" style="width:55px" value="${num(c.cut,1)}"> K</div>
 <label>Anhebung am Gerät</label><div class="row">bis + <input id="rc_u" style="width:55px" value="${num(c.up,1)}"> K, absenken bis − <input id="rc_d" style="width:55px" value="${num(c.down,1)}"> K</div>
 <label>Regler</label><div class="row">P <input id="rc_p" style="width:55px" value="${num(c.kp,1)}"> I <input id="rc_i" style="width:55px" value="${num(c.ki,1)}"> K/(K·h)</div></div>
 <p class="l">Mehrere Anlagen auf einer Ebene: bei beiden dieselben Fühler wählen. Dann heizt die Anlage mit dem höchsten Wunsch, die andere nimmt sich zurück. Eine Temperatur an der Fernbedienung wird als neuer Wunsch übernommen.${st?`<br>Jetzt: Raum ${st.room!=null?num(st.room,1)+' °C':'?'}, Wunsch ${num(st.wish,1)} °C, Gerät ${st.dev_tgt!=null?num(st.dev_tgt,1)+' °C':'–'}, Ausgleich ${num(st.off,1)} K${st.info?' · '+esc(st.info):''}`:''}</p>
 <div class="row sp" style="margin-top:14px"><div></div><div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="rcSave('${esc(id)}')">Speichern</button></div></div>`)}
-function rcSave(id){const n=x=>parseFloat(String($(x).value).replace(',','.'));run(async()=>{await api('climates/'+encodeURIComponent(id)+'/rc',{method:'POST',body:{on:$('rc_on').checked,srcs:[...document.querySelectorAll('.rc_s:checked')].map(x=>x.value),cut:n('rc_c'),up:n('rc_u'),down:n('rc_d'),kp:n('rc_p'),ki:n('rc_i')}});closeDlg();await loadClimates(true)})}
+function rcSave(id){const n=x=>parseFloat(String($(x).value).replace(',','.'));run(async()=>{await api('climates/'+encodeURIComponent(id)+'/rc',{method:'POST',body:{on:$('rc_on').checked,srcs:[...document.querySelectorAll('.rc_s:checked')].map(x=>x.value),zone:$('rc_z').value.trim(),cut:n('rc_c'),up:n('rc_u'),down:n('rc_d'),kp:n('rc_p'),ki:n('rc_i')}});closeDlg();await loadClimates(true)})}
 async function woDlg(id){const r=await api('devices/'+encodeURIComponent(id)+'/winopen'),c=r.cfg||r.default,on=!!r.cfg;
 const cs=DEVS.filter(x=>x.status&&'contact' in x.status);
 dlg(`<h2>Fenster/Tür offen</h2><p class="l">Steht ein Kontakt länger offen, schaltet die Cloud ${esc(devName(id))} aus und nach dem Schließen mit dem vorigen Modus wieder ein. Wer die Anlage in der Pause selbst einschaltet, beendet die Pause.</p><div class="f">

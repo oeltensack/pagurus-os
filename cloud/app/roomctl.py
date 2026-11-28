@@ -16,6 +16,10 @@ Mehrere Anlagen auf einer Ebene: gleiche Fuehler waehlen. Dann heizt die Anlage 
 die anderen nehmen sich zurueck.
 
 Wird am Geraet (Fernbedienung) eine andere Temperatur eingestellt, gilt sie als neuer Wunsch.
+
+Ebene (Zone): Anlagen mit gleichem Ebenen-Namen teilen sich einen Wunsch. Jede Aenderung an einer Anlage (Karte,
+Zeitplan, Fernbedienung) gilt fuer alle. Ein virtueller Zahlenregler auf einem Shelly Wall Display (number:200) wird in
+beide Richtungen abgeglichen.
 """
 import json
 import threading
@@ -24,18 +28,140 @@ import time
 from core import alert, dev_name, q
 
 BUS = None
-DEFAULT = {"on": False, "srcs": [], "kp": 1.0, "ki": 2.0, "cut": 0.5, "up": 5.0, "down": 8.0}
+DEFAULT = {"on": False, "srcs": [], "kp": 1.0, "ki": 2.0, "cut": 0.5, "up": 5.0, "down": 8.0, "zone": ""}
+WD_COMP = "number:200"
 MAX_AGE = 1800              # Fuehlerwert gilt 30 min
 MIN_GAP = 240               # Geraet hoechstens alle 4 min verstellen (ausser bei grossem Sprung)
 RESEND = 1800               # denselben Wert erst nach 30 min erneut senden
 _lock = threading.RLock()
 _seen = {}                  # dev -> (zuletzt gesehene Solltemperatur am Geraet, Zeitpunkt)
 _pending = {}               # dev -> von der Fernbedienung? beim naechsten Durchlauf bestaetigen
+_wake = threading.Event()
 
 
 def init_db():
     q("""CREATE TABLE IF NOT EXISTS climate_rc(dev TEXT PRIMARY KEY, cfg TEXT, wish REAL, off REAL DEFAULT 0,
          mode TEXT, last_set REAL, last_tgt REAL, room REAL, info TEXT)""")
+    q("CREATE TABLE IF NOT EXISTS climate_zone(name TEXT PRIMARY KEY, wish REAL, wd TEXT, wd_comp TEXT)")
+
+
+# ======================= Ebenen =======================
+def zone_of(cfg):
+    z = (cfg.get("zone") or "").strip()
+    return z or None
+
+
+def zone_get(name):
+    try:
+        return q("SELECT * FROM climate_zone WHERE name=?", (name,), one=True)
+    except Exception:
+        return None
+
+
+def zone_members(name):
+    out = []
+    for r in q("SELECT dev, cfg FROM climate_rc"):
+        c = json.loads(r["cfg"] or "{}")
+        if c.get("on") and zone_of(c) == name:
+            out.append(r["dev"])
+    return out
+
+
+def zones():
+    out = []
+    for z in q("SELECT * FROM climate_zone ORDER BY name"):
+        mem = zone_members(z["name"])
+        if not mem:
+            continue
+        rooms = [x["room"] for x in (q("SELECT room FROM climate_rc WHERE dev=?", (d,), one=True) for d in mem)
+                 if x and x["room"] is not None]
+        out.append({"name": z["name"], "wish": z["wish"], "wd": z["wd"], "members": mem,
+                    "room": round(sum(rooms) / len(rooms), 1) if rooms else None})
+    return out
+
+
+def _wd_push(z, w):
+    if not (z and z["wd"] and BUS):
+        return
+    def run():
+        try:
+            BUS.rpc(z["wd"], "Number.Set", {"id": int(z["wd_comp"].split(":")[1]), "value": w})
+        except Exception as e:
+            print("Raumregelung Wall Display:", e, flush=True)
+    threading.Thread(target=run, daemon=True).start()
+
+
+def set_wish(dev, w, src="cloud", sent=False):
+    """Wunsch setzen – bei einer Ebene fuer alle Anlagen der Ebene. src: cloud | remote | wd."""
+    r = get(dev)
+    z = zone_of(r["cfg"]) if r else None
+    devs = zone_members(z) if z else [dev]
+    if dev not in devs:
+        devs.append(dev)
+    with _lock:
+        if z:
+            zr = zone_get(z)
+            if zr is None:
+                q("INSERT INTO climate_zone(name, wish) VALUES(?,?)", (z, w))
+            else:
+                q("UPDATE climate_zone SET wish=? WHERE name=?", (w, z))
+        for d in devs:
+            q("UPDATE climate_rc SET wish=? WHERE dev=?", (w, d))
+            if not (sent and d == dev):                  # Anlagen gleich nachziehen (MIN_GAP aufheben)
+                q("UPDATE climate_rc SET last_set=0 WHERE dev=?", (d,))
+    if z and src != "wd":
+        _wd_push(zone_get(z), w)
+    _wake.set()
+
+
+def zone_save(name, d):
+    zr = zone_get(name)
+    if zr is None:
+        q("INSERT INTO climate_zone(name, wish) VALUES(?, NULL)", (name,))
+    if "wd" in d:
+        wd = (d.get("wd") or "").strip() or None
+        q("UPDATE climate_zone SET wd=?, wd_comp=? WHERE name=?", (wd, WD_COMP if wd else None, name))
+        if wd:
+            _wd_create(wd)
+            z = zone_get(name)
+            if z["wish"] is not None:
+                _wd_push(z, z["wish"])
+    if d.get("wish") is not None:
+        mem = zone_members(name)
+        if not mem:
+            raise ValueError("Keine Anlage in dieser Ebene")
+        set_wish(mem[0], float(d["wish"]))
+    return zone_get(name)
+
+
+def _wd_create(wd):
+    """Virtuellen Regler auf dem Wall Display anlegen, falls er fehlt."""
+    cid = int(WD_COMP.split(":")[1])
+    try:
+        BUS.rpc(wd, "Number.GetConfig", {"id": cid})
+        return
+    except Exception:
+        pass
+    BUS.rpc(wd, "Virtual.Add", {"type": "number", "id": cid, "config": {
+        "name": "Heizen Ebene", "min": 16, "max": 26, "step": 0.5, "persisted": True, "default_value": 20,
+        "meta": {"ui": {"view": "slider", "unit": "°C", "step": 0.5}}}})
+
+
+def on_number(dev, comp, st):
+    """Status eines Zahlenreglers (Wall Display) – vom Bus."""
+    v = st.get("value") if isinstance(st, dict) else None
+    if not isinstance(v, (int, float)):
+        return
+    try:
+        zs = q("SELECT * FROM climate_zone WHERE wd=? AND wd_comp=?", (dev, comp))
+    except Exception:
+        return
+    for z in zs:
+        if z["wish"] is not None and abs(float(v) - z["wish"]) < 0.01:
+            continue
+        mem = zone_members(z["name"])
+        if mem:
+            set_wish(mem[0], float(v), src="wd")
 
 
 def _row(dev):
@@ -49,7 +175,14 @@ def get(dev):
     r = _row(dev)
     if not r:
         return None
-    return {"cfg": {**DEFAULT, **json.loads(r["cfg"] or "{}")}, "wish": r["wish"], "off": r["off"] or 0.0,
+    cfg = {**DEFAULT, **json.loads(r["cfg"] or "{}")}
+    wish = r["wish"]
+    z = zone_of(cfg) if cfg["on"] else None
+    if z:
+        zr = zone_get(z)
+        if zr and zr["wish"] is not None:
+            wish = zr["wish"]
+    return {"cfg": cfg, "wish": wish, "off": r["off"] or 0.0, "zone": z,
             "last_tgt": r["last_tgt"], "room": r["room"], "info": r["info"] or ""}
 
 
@@ -76,6 +209,7 @@ def save(dev, c):
     cfg["cut"] = max(0.2, min(3.0, float(c.get("cut", DEFAULT["cut"]))))
     cfg["up"] = max(0.0, min(10.0, float(c.get("up", DEFAULT["up"]))))
     cfg["down"] = max(0.0, min(15.0, float(c.get("down", DEFAULT["down"]))))
+    cfg["zone"] = str(c.get("zone") or "").strip()[:30]
     if cfg["on"] and not cfg["srcs"]:
         raise ValueError("Mindestens einen Raumfühler wählen")
     with _lock:
@@ -95,6 +229,16 @@ def save(dev, c):
                     BUS.rpc(dev, "Climate.Set", {"id": 0, "target_C": r["wish"]})
                 except Exception:
                     pass
+    z = zone_of(cfg) if cfg["on"] else None
+    if z:                                                  # Ebene: gemeinsamer Wunsch, beim ersten Mal von hier
+        zr = zone_get(z)
+        if zr is None or zr["wish"] is None:
+            w = (_row(dev) or {})["wish"] if _row(dev) else st.get("target_C")
+            if zr is None:
+                q("INSERT INTO climate_zone(name, wish) VALUES(?,?)", (z, w))
+            else:
+                q("UPDATE climate_zone SET wish=? WHERE name=?", (w, z))
+    _wake.set()
     return cfg
 
 
@@ -146,7 +290,7 @@ def filter_set(dev, p):
                 w = float(p["target_C"])
             except (TypeError, ValueError):
                 return p
-            q("UPDATE climate_rc SET wish=? WHERE dev=?", (w, dev))
+            set_wish(dev, w, sent=True)
             r["wish"] = w
             if "mode" in p:
                 st = {**st, "mode": p["mode"]}
@@ -184,12 +328,13 @@ def step():
             if remote or (_pending.get(dev) is not None and abs(_pending[dev] - (cur or 0)) > 0.01):
                 _pending.pop(dev, None)
             if remote:
-                q("UPDATE climate_rc SET wish=?, last_tgt=? WHERE dev=?", (cur, cur, dev))   # Ausgleich bleibt
+                q("UPDATE climate_rc SET last_tgt=? WHERE dev=?", (cur, dev))   # Ausgleich bleibt
+                set_wish(dev, cur, src="remote")
                 r["wish"] = cur
                 alert(dev, "rule", f"{dev_name(dev)}: Raumregelung übernimmt {cur:g} °C von der Fernbedienung",
                       push=False)
             if r["wish"] is None:
-                q("UPDATE climate_rc SET wish=? WHERE dev=?", (cur, dev))
+                set_wish(dev, cur)
                 r["wish"] = cur
             room, bad = room_temp(cfg)
             info = "" if room is not None else "Raumfühler: " + ", ".join(sorted(set(bad)))
@@ -242,7 +387,8 @@ def view(dev):
     r = get(dev)
     if not r or not r["cfg"]["on"]:
         return None
-    return {"on": True, "wish": r["wish"], "room": r["room"], "off": round(r["off"], 1), "dev_tgt": r["last_tgt"],
+    return {"on": True, "wish": r["wish"], "zone": r["zone"], "room": r["room"], "off": round(r["off"], 1),
+            "dev_tgt": r["last_tgt"],
             "srcs": len(r["cfg"]["srcs"]), "info": r["info"]}
 
 
@@ -257,7 +403,10 @@ def loop():
             step()
         except Exception as e:
             print("Raumregelung:", e, flush=True)
-        time.sleep(60 - time.time() % 60 + 20)
+        _wake.wait(60 - time.time() % 60 + 20)
+        if _wake.is_set():
+            _wake.clear()
+            time.sleep(2)
 
 
 def start(bus):

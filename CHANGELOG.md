@@ -1,5 +1,15 @@
 # Änderungen
 
+## Pagurus Cloud 1.29.0
+- **Ebenen für die Klima-Raumregelung.** Anlagen mit gleichem Ebenen-Namen (Raumregelung → „Ebene“) regeln auf einen
+  gemeinsamen Wunsch. Karte, Zeitpläne, Fernbedienung und Wall Display stellen ihn für alle Anlagen der Ebene, die
+  anderen ziehen sofort nach.
+- Klimaanlagen-Seite: Leiste je Ebene mit Sollwert, −/+, Raumtemperatur und den beteiligten Anlagen.
+- **Regler auf dem Shelly Wall Display.** Unter „Ebene …“ ein Wall Display wählen. Die Cloud legt dort einen virtuellen
+  Regler „Heizen Ebene“ (number:200, 16–26 °C, Schritt 0,5) an und gleicht ihn in beide Richtungen ab.
+  Wird am Display verstellt, gilt der Wert sofort für die ganze Ebene.
+- API: `GET /api/climate-zones`, `POST /api/climate-zones/{name}` mit `{wish}` (Benutzer) bzw. `{wd}` (Admin).
+
 ## Firmware 1.19.5 – nur Midea (ESP32-C3), vorab
 - Die Sendeleistung des WLAN ist auf 8,5 dBm begrenzt. Beim ESP32-C3 SuperMini sitzt der Quarz direkt an der
   Keramikantenne. Mit voller Leistung riss die Verbindung ständig ab (−73 dBm, MQTT getrennt, Befehle ohne Antwort).

@@ -615,6 +615,28 @@ def climate_sched_delete(dev: str, sid: int, request: Request):
     return {"ok": True}
 
 
+@app.get("/api/climate-zones")
+def climate_zones(request: Request):
+    need(request, "user")
+    wds = [{"id": r["id"], "name": r["name"] or r["id"]}
+           for r in q("SELECT id, name FROM devices WHERE app='WallDisplay' OR model LIKE 'SAWD%'")]
+    return {"zones": roomctl.zones(), "walldisplays": wds}
+
+
+@app.post("/api/climate-zones/{name}")
+async def climate_zone_save(name: str, request: Request):
+    """Ebene: gemeinsamer Wunsch (user) bzw. Wall-Display-Regler (admin)."""
+    d = await request.json()
+    need(request, "admin" if "wd" in d else "user")
+    try:
+        z = await asyncio.to_thread(roomctl.zone_save, name, d)
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(502, f"Wall Display: {e}")
+    return {"name": z["name"], "wish": z["wish"], "wd": z["wd"]}
+
+
 @app.get("/api/climates/{dev}/rc")
 def roomctl_get(dev: str, request: Request):
     need(request, "admin")
