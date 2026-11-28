@@ -422,6 +422,15 @@ async def dev_climate(dev: str, request: Request):
     for k in ("on", "mode", "target_C", "fan", "swing_v", "swing_h", "eco", "turbo", "mute", "sleep", "display", "display_toggle"):
         if k in d:
             p[k] = d[k]
+    if set(p) == {"id", "target_C"} and roomctl.active(dev):
+        # Raumregelung: nur den Wunsch merken und sofort antworten – die Regelung stellt die Anlagen (der ganzen
+        # Ebene) gleich danach. Sonst wartet jeder Tastendruck auf das Klimageraet (Midea bis ~4 s).
+        try:
+            w = float(p["target_C"])
+        except (TypeError, ValueError):
+            raise HTTPException(400, "target_C ungültig")
+        await asyncio.to_thread(roomctl.set_wish, dev, w)
+        return {"result": {"wish": w}}
     try:
         p = await asyncio.to_thread(roomctl.filter_set, dev, p)
         res = await asyncio.to_thread(BUS.rpc, dev, "Climate.Set", p)

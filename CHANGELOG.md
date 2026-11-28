@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.30.2
+- Klima −/+: Der neue Wert wird sofort angezeigt. Mehrere Klicks werden gesammelt und erst nach 0,7 s Pause einmal
+  gesendet. Vorher wartete jeder Klick auf das Klimagerät (Midea bis ~4 s) und das Neuladen, schnelle Klicks
+  gingen verloren. Das gilt für Klimakarte, Gerätekarte und die Ebenen-Leiste.
+- Bei aktiver Raumregelung merkt sich die Cloud eine neue Solltemperatur nur noch und antwortet sofort. Die
+  Regelung stellt die Anlagen der Ebene etwa 2 s später.
+
 ## Pagurus Cloud 1.30.1
 - Nuki: Das Schloss meldet sich nur bei Änderungen und schickt kein Lebenszeichen. Der Wächter hat es deshalb nach
   3 min als offline markiert. Online/offline kommt beim Schloss jetzt nur noch aus dem Topic `connected`

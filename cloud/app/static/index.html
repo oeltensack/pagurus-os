@@ -298,7 +298,7 @@ ${d.online&&canD(d)?`<div class="row" style="gap:6px;margin-top:8px"><button cla
 ${s.pos_control?`<input type="range" class="bri" min="0" max="100" value="${s.current_pos??0}" aria-label="Position" onchange="cvPos('${esc(d.id)}',+this.value)">`:''}`:''}</div>`:''}
 ${cli?`<div class="cvc"><div class="v">${s.link===false?'<span style="color:var(--e)">Klimagerät antwortet nicht</span>':esc(CLM[s.mode]||s.mode||'–')+(s.target_C!=null?' · Soll '+fmt(s.target_C,s.target_C%1?1:0,'°C'):'')}</div>
 <div class="l">${s.current_C!=null?'Raum '+fmt(s.current_C,1,'°C')+' · ':''}${s.ext_temperature_C!=null?'Fühler '+fmt(s.ext_temperature_C,1,'°C')+(s.ext_humidity!=null?' / '+fmt(s.ext_humidity,0,'%'):'')+' · ':''}${s.outdoor_C!=null?'Außen '+fmt(s.outdoor_C,1,'°C')+' · ':''}Lüfter ${esc(clFanTxt(s))}${s.compressor?' · Kompressor läuft':''}</div>
-${d.online&&canD(d)&&s.link!==false?`<div class="row" style="gap:6px;margin-top:8px"><button class="bt g s" onclick="clSet('${esc(d.id)}',{target_C:${clStep(s,-1)}})">−</button><button class="bt g s" onclick="clSet('${esc(d.id)}',{target_C:${clStep(s,1)}})">+</button>
+${d.online&&canD(d)&&s.link!==false?`<div class="row" style="gap:6px;margin-top:8px"><button class="bt g s" onclick="clTgt('${esc(d.id)}',-1)">−</button><button class="bt g s" onclick="clTgt('${esc(d.id)}',1)">+</button>
 <select onchange="clSet('${esc(d.id)}',{mode:this.value})" style="width:auto">${clModes(s).map(([k,v])=>`<option value="${k}" ${s.mode==k?'selected':''}>${v}</option>`).join('')}</select>
 <select onchange="clSet('${esc(d.id)}',{fan:this.value})" style="width:auto">${clFans(s).map(([k,v])=>`<option value="${k}" ${s.fan==k?'selected':''}>Lüfter ${v}</option>`).join('')}</select>
 ${!s.extras||s.extras.includes('swing_v')?`<button class="bt ${s.swing_v?'':'g'} s" onclick="clSet('${esc(d.id)}',{swing_v:${!s.swing_v}})">Swing</button>`:''}</div>`:''}</div>`:''}
@@ -345,6 +345,13 @@ function clFans(s){if(!s.fans)return Object.entries(CLF);let n=0;return s.fans.m
 function clFanTxt(s){const f=clFans(s).find(x=>x[0]==s.fan);return f?f[1]:(s.fan||'–')}
 const CLX={swing_v:'Swing ↕',swing_h:'Swing ↔',eco:'Eco',turbo:'Turbo',mute:'Leise',sleep:'Nacht',display:'Anzeige'},CLX_TCL=['swing_v','swing_h','eco','turbo','mute','display'];
 function clStep(s,d){const st=s.step_C||1,mn=s.min_C||16,mx=s.max_C||31;return Math.max(mn,Math.min(mx,Math.round(((s.target_C||24)+d*st)/st)*st))}
+// −/+ sofort anzeigen, mehrere Klicks sammeln und erst nach kurzer Pause einmal senden
+const CLP={};
+function clStat(id){const c=(typeof CL!='undefined'&&CL.find(x=>x.dev==id))||null,d=(typeof DEVS!='undefined'&&DEVS.find(x=>x.id==id))||null,s={...((c||d||{}).status||{})};if(c&&c.rc&&c.rc.wish!=null)s.target_C=c.rc.wish;return s}
+function clTgt(id,dir){const s=clStat(id),p=CLP[id]||(CLP[id]={v:s.target_C??24});p.v=clStep({...s,target_C:p.v},dir);
+document.querySelectorAll(`.cltgt[data-dev="${CSS.escape(id)}"]`).forEach(e=>e.textContent=fmt(p.v,p.v%1?1:0,'°C'));
+const c=CL.find(x=>x.dev==id),z=c&&c.rc&&c.rc.zone;if(z)document.querySelectorAll(`.clzw[data-z="${CSS.escape(z)}"]`).forEach(e=>e.textContent='Heizen auf '+fmt(p.v,p.v%1?1:0,'°C'));
+toast(`Soll ${fmt(p.v,p.v%1?1:0,'°C')}`,true);clearTimeout(p.t);p.t=setTimeout(()=>{const v=p.v;delete CLP[id];clSet(id,{target_C:v})},700)}
 function clSet(id,p){run(async()=>{await api('devices/'+encodeURIComponent(id)+'/climate',{method:'POST',body:p});await loadDevs();if(TAB=='kl')await loadClimates(true)})}
 function setBri(id,b){run(async()=>{await api('devices/'+encodeURIComponent(id)+'/switch',{method:'POST',body:{brightness:b}});await loadDevs()})}
 function devDlg(id){const d=DEVS.find(x=>x.id==id),rooms=[...new Set(DEVS.map(x=>x.room).filter(Boolean))];
@@ -431,7 +438,7 @@ return `<div class="app ${cls} ${f.online?'':'off'}"><div class="ah"><div class=
 <div class="row sp"><span class="l">${hint}</span><span class="row"><a class="lk" style="font-size:12px" onclick="showEn('${esc(f.dev)}')">Verlauf</a><a class="lk admin-only" style="font-size:12px" onclick="frDlg('${esc(f.dev)}')">Einstellen</a></span></div></div>`}
 const FAN_I='<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="9" width="30" height="13" rx="3"/><path d="M9 18h22M12 27c0 3-2 3-2 6M20 27c0 3-2 3-2 6M28 27c0 3-2 3-2 6"/></svg>';
 let CL=[],CLT=0;
-async function loadClimates(force){if(!force&&Date.now()-CLT<15000)return;if(!force&&$('climates').contains(document.activeElement))return;
+async function loadClimates(force){if(!force&&Date.now()-CLT<15000)return;if(!force&&(Object.keys(CLP).length||Object.keys(CZP).length))return;if(!force&&$('climates').contains(document.activeElement))return;
 CLT=Date.now();[CL,CLZ]=await Promise.all([api('climates'),api('climate-zones').catch(()=>({zones:[],walldisplays:[]}))]);
 const pw=CL.reduce((t,c)=>t+(c.meter&&c.meter.online&&c.meter.apower||0),0),e=CL.reduce((t,c)=>t+(c.e_today?c.e_today.wh:0),0);
 $('kl_sum').textContent=CL.some(c=>c.meter)?`jetzt ${fmt(pw,0,'W')} · heute ${kwh(e)}`:'';
@@ -439,11 +446,16 @@ $('climates').innerHTML=CL.length?CLZ.zones.map(clZone).join('')+CL.map(clCard).
 document.querySelectorAll('#climates .clc').forEach(b=>clHover(b,CL.find(c=>c.dev==b.dataset.dev)))}
 let CLZ={zones:[],walldisplays:[]};
 function clZone(z){const n=esc(z.name),w=z.wish,ok=canSw(),names=z.members.map(d=>{const c=CL.find(x=>x.dev==d);return esc(c?c.name||d:d)}).join(', ');
-return `<div class="card" style="grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:14px"><div><div class="l">Ebene ${n}</div><b style="font-size:22px">Heizen auf ${w!=null?fmt(w,w%1?1:0,'°C'):'–'}</b></div>
-${ok?`<div class="row"><button class="bt g" onclick="clZoneSet('${n}',${(w??20)-0.5})">−</button><button class="bt g" onclick="clZoneSet('${n}',${(w??20)+0.5})">+</button></div>`:''}
+return `<div class="card" style="grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:14px"><div><div class="l">Ebene ${n}</div><b style="font-size:22px" class="clzw" data-z="${n}">Heizen auf ${w!=null?fmt(w,w%1?1:0,'°C'):'–'}</b></div>
+${ok?`<div class="row"><button class="bt g" onclick="clZoneStep('${n}',-0.5)">−</button><button class="bt g" onclick="clZoneStep('${n}',0.5)">+</button></div>`:''}
 <div class="l">Raum ${z.room!=null?fmt(z.room,1,'°C'):'?'} · Anlagen: ${names}${z.wd?' · Regler auf dem Wall Display':''}</div>${(()=>{const sc=z.members.flatMap(d=>{const c=CL.find(x=>x.dev==d);return (c&&c.sched||[]).filter(x=>x.enabled&&x.action&&x.action.target_C!=null).map(x=>({...x,dn:c.name||d}))}).sort((a,b)=>(a.today||a.time).localeCompare(b.today||b.time));
 return `<div class="l" style="flex-basis:100%">Zeitplan der Ebene: ${sc.length?sc.map(x=>`${esc(x.today||x.time)} → ${fmt(x.action.target_C,x.action.target_C%1?1:0,'°C')}`).join(' · ')+` <span title="${esc([...new Set(sc.map(x=>x.dn))].join(', '))}">(bearbeiten auf der Karte ${esc([...new Set(sc.map(x=>x.dn))].join(' / '))} → Zeitplan)</span>`:'keiner – Zeitpunkte auf einer der Anlagenkarten anlegen'}</div>`})()}
 <a class="lk admin-only" style="margin-left:auto;font-size:12px" onclick="clZoneDlg('${n}')">Ebene …</a></div>`}
+const CZP={};
+function clZoneStep(n,dv){const z=CLZ.zones.find(x=>x.name==n)||{},p=CZP[n]||(CZP[n]={v:z.wish??20});p.v=Math.max(16,Math.min(26,Math.round((p.v+dv)*2)/2));
+document.querySelectorAll(`.clzw[data-z="${CSS.escape(n)}"]`).forEach(e=>e.textContent='Heizen auf '+fmt(p.v,p.v%1?1:0,'°C'));
+z.members&&z.members.forEach(d=>document.querySelectorAll(`.cltgt[data-dev="${CSS.escape(d)}"]`).forEach(e=>e.textContent=fmt(p.v,p.v%1?1:0,'°C')));
+clearTimeout(p.t);p.t=setTimeout(()=>{const v=p.v;delete CZP[n];clZoneSet(n,v)},700)}
 function clZoneSet(n,w){w=Math.max(16,Math.min(26,Math.round(w*2)/2));run(async()=>{await api('climate-zones/'+encodeURIComponent(n),{method:'POST',body:{wish:w}});await loadClimates(true)})}
 function clZoneDlg(n){const z=CLZ.zones.find(x=>x.name==n)||{};
 dlg(`<h2>Ebene ${esc(n)}</h2><p class="l">Alle Anlagen dieser Ebene regeln auf einen gemeinsamen Wunsch. Karte, Zeitpläne, Fernbedienung und der Regler auf dem Wall Display stellen ihn für alle. Auf dem Wall Display legt die Cloud dafür einen virtuellen Regler „Heizen Ebene“ (number:200) an.</p><div class="f">
@@ -460,7 +472,7 @@ return `<div class="app ${cls}"><div class="ah"><div class="ai" style="color:${o
 <div style="flex:1;min-width:0"><div class="row sp"><span class="dn">${esc(c.name)}</span><span class="l">${esc(c.room||'')}</span></div>
 <div class="st">${st}</div><div class="l">${sub}${c.locked?' · 🔒 Ein/Aus gesperrt':''}</div></div>
 <button class="sw ${on?'on':''}" ${okSw?'':'disabled'} ${c.locked?'title="Nur Anzeige – Ein/Aus von Hand gesperrt"':''} onclick="clSet('${id}',{on:${!on}})">${on?'AN':'AUS'}</button></div>
-${ok?`<div class="row" style="gap:6px"><button class="bt g" onclick="clSet('${id}',{target_C:${clStep(s,-1)}})">−</button><span class="cltgt">${fmt(t,t%1?1:0,'°C')}</span><button class="bt g" onclick="clSet('${id}',{target_C:${clStep(s,1)}})">+</button>
+${ok?`<div class="row" style="gap:6px"><button class="bt g" onclick="clTgt('${id}',-1)">−</button><span class="cltgt" data-dev="${id}">${fmt(t,t%1?1:0,'°C')}</span><button class="bt g" onclick="clTgt('${id}',1)">+</button>
 <select onchange="clSet('${id}',{mode:this.value})" style="width:auto">${clModes(s).map(([k,v])=>`<option value="${k}" ${s.mode==k?'selected':''}>${v}</option>`).join('')}</select>
 <select onchange="clSet('${id}',{fan:this.value})" style="width:auto">${clFans(s).map(([k,v])=>`<option value="${k}" ${s.fan==k?'selected':''}>Lüfter ${v}</option>`).join('')}</select>
 ${(s.extras||[]).includes('display')&&typeof s.display!='boolean'?`<button class="bt g" onclick="clSet('${id}',{display_toggle:true})">Anzeige</button>`:''}</div>
