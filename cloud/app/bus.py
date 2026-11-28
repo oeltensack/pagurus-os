@@ -10,6 +10,7 @@ import time
 import paho.mqtt.client as mqtt
 
 import blu
+import nuki
 import roomctl
 import engine
 import shade
@@ -136,7 +137,8 @@ class Bus:
         self.connected = not rc.is_failure
         if self.connected:
             c.subscribe([("+/online", 0), ("+/info", 0), ("+/status/+", 0), ("+/events/rpc", 0),
-                         (f"{SRC}/rpc", 0), ("shellies/+/sensor/+", 0), ("shellies/announce", 0)])
+                         (f"{SRC}/rpc", 0), ("shellies/+/sensor/+", 0), ("shellies/announce", 0),
+                         ("nuki/+/+", 0)])
 
     def on_message(self, c, userdata, msg):
         try:
@@ -153,6 +155,9 @@ class Bus:
             if w:
                 w[1].append(d)
                 w[0].set()
+            return
+        if topic.startswith("nuki/"):
+            nuki.on_msg(topic, payload, retained)
             return
         if topic.startswith("shellies/"):
             parts = topic.split("/")
@@ -234,6 +239,8 @@ class Bus:
 
     def forget(self, dev):
         """Gespeicherte (retained) Nachrichten eines geloeschten Geraets beim Broker entfernen."""
+        if dev.startswith("nuki-"):
+            return nuki.forget(dev)
         topics = set(self.topics.pop(dev, set()))
         topics |= {f"{dev}/online", f"{dev}/info", f"{dev}/status/sys", f"{dev}/status/wifi",
                    f"{dev}/status/mqtt", f"{dev}/status/switch:0", f"{dev}/status/switch:1",

@@ -16,6 +16,8 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
   Temperatur von Fühlern (Shelly H&T, Add-on …) oder Wetter (Open-Meteo, ohne Schlüssel), optional Innentemperatur,
   Höchstwert-Vorhersage und Sonneneinstrahlung, Verzögerung, Zeitfenster, Frostschutz. Fährt nur nach unten,
   öffnet danach nur, wenn der Rollladen noch dort steht, und lässt von Hand bewegte Rollläden in Ruhe
+- **Nuki Smart Lock über MQTT:** Zustand, Tür, Batterie, letzte Aktion (wer, womit), Abschließen/Aufschließen/
+  Öffnen/Lock 'n' Go, Meldungen (Motor blockiert, Batterie, Türsensor manipuliert), Regel-Ereignisse
 - **Klima-Raumregelung:** Solltemperatur am Innengerät nach externem Raumfühler (BLU, H&T, Wall Display,
   DHT22 am Gerät, Mittelwert mehrerer) nachführen – das Gerät misst unter der Decke zu warm; PI-Regler lernt die
   Abweichung, schaltet bei Erreichen ab, übernimmt Werte von der Fernbedienung; mehrere Anlagen auf einer Ebene
@@ -192,6 +194,7 @@ Sicherung: den Ordner `data/` kopieren.
 | Variable | Bedeutung |
 |---|---|
 | `MQTT_USER`, `MQTT_PASS` | Zugang zum Broker für Geräte und Cloud (leer = Broker ohne Anmeldung) |
+| `NUKI_MQTT_USER`, `NUKI_MQTT_PASS` | Optional: eigener Broker-Zugang für Nuki-Schlösser (je höchstens 32 Zeichen) |
 | `CLOUD_PASSWORD` | Passwort des Benutzers `admin` (leer und keine Benutzer = ohne Anmeldung) |
 | `PUBLIC_BROKER` | IP des Rechners, wird in der Oberfläche unter *Info* angezeigt |
 | `WEB_PORT` | Port der Weboberfläche (Standard 8080) |
@@ -253,3 +256,19 @@ von sich aus, im Portal kann man schalten und Meldungen sehen. Einrichtung: [`po
 | GET | `/api/energy/months?dev=…` | Energie pro Monat |
 | GET | `/api/energy/by_device?days=30` | Verbrauch je Gerät |
 | GET | `/api/alerts` · POST `/api/alerts/ack` | Meldungen, `{"id":…}` oder alle quittieren |
+
+## Nuki Smart Lock (MQTT)
+
+Unterstützt werden Smart Lock 3.0 Pro (ab Firmware 3.5.12) und alle Smart Locks ab der 4. Generation. Das Schloss
+verbindet sich selbst mit dem Broker der Cloud. Eine Nuki Bridge ist nicht nötig.
+
+1. In der `.env` einen eigenen Zugang anlegen. Nuki erlaubt höchstens 32 Zeichen für Benutzer und Passwort:
+   `NUKI_MQTT_USER=nuki` und `NUKI_MQTT_PASS=…`. Danach `docker compose up -d mosquitto`.
+2. Nuki-App → Schloss → **Geräteverwaltung → MQTT**: aktivieren, Host = IP des Cloud-Servers, Benutzer/Passwort von
+   oben. Port 1883 ist fest, TLS gibt es nicht, und der Server muss im LAN liegen.
+   „Home Assistant Discovery“ kann aus bleiben. „Sperren erlauben“ muss an sein, wenn die Cloud schließen soll.
+3. Das Schloss erscheint unter **Geräte** als `nuki-<ID>` mit Zustand, Tür, Batterie und Tasten.
+   Aufschließen und Öffnen werden vor dem Senden bestätigt.
+
+Ereignisse für Regeln (Auslöser „Ereignis“): `locked`, `unlocked`, `unlatched`, `lockngo`, `motor_blocked`,
+`door_open`, `door_closed`, `door_tampered`, `battery_low`, `ring` (Opener).

@@ -34,6 +34,7 @@ import hacompat
 import heizung
 import scripts
 import panel
+import nuki
 import portal
 import roomctl
 import shade
@@ -266,6 +267,7 @@ def startup():
     winopen.start(BUS)
     climate.start(BUS)
     roomctl.start(BUS)
+    nuki.start(BUS)
     heizung.start()
     scripts.start(BUS)
     threading.Thread(target=watchdog, daemon=True).start()
@@ -613,6 +615,24 @@ def climate_sched_delete(dev: str, sid: int, request: Request):
     need(request, "admin")
     q("DELETE FROM climate_sched WHERE id=? AND dev=?", (sid, dev))
     return {"ok": True}
+
+
+@app.post("/api/locks/{dev}/action")
+async def lock_action(dev: str, request: Request):
+    """Nuki: unlock | lock | unlatch | lockngo | lockngo_unlatch | full_lock"""
+    need(request, "user")
+    r = get_dev(dev)
+    not_locked(r)
+    if r["comp"] != "lock:0":
+        raise HTTPException(400, "Kein Türschloss")
+    a = (await request.json()).get("action")
+    try:
+        res = nuki.command(dev, a)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except RuntimeError as e:
+        raise HTTPException(502, str(e))
+    return res
 
 
 @app.get("/api/climate-zones")

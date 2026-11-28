@@ -1,5 +1,21 @@
 # Änderungen
 
+## Pagurus Cloud 1.30.0
+- **Nuki Smart Lock über MQTT** (Nuki-MQTT-API v1.6, ohne Bridge). Unterstützt: Smart Lock 3.0 Pro ab 3.5.12 und
+  alle Smart Locks ab der 4. Generation. Das Schloss verbindet sich selbst mit dem Broker. Die Cloud liest
+  `nuki/<ID>/…` und legt das Gerät `nuki-<id>` an (Komponente `lock:0`).
+- Gerätekarte: Zustand (abgeschlossen/aufgeschlossen/geöffnet/Motor blockiert), Tür auf/zu, Batterie in %, „lädt“,
+  Batteriewarnungen von Schloss, Keypad und Türsensor, letzte Aktion mit Auslöser (App, Taste, Keypad-Code,
+  Auto-Lock, MQTT …). Tasten Abschließen, Aufschließen, Öffnen und Lock 'n' Go. Aufschließen und Öffnen werden
+  vor dem Senden bestätigt. Befehle gehen mit QoS 2 und ohne retain nach `nuki/<ID>/lockAction`.
+- Meldungen: Motor blockiert, Türsensor manipuliert, Batterie fast leer, Befehl abgelehnt. Neue Push-Arten
+  „Türschloss“ und „Batterie schwach“.
+- Regel-Ereignisse: `locked`, `unlocked`, `unlatched`, `lockngo`, `motor_blocked`, `door_open`, `door_closed`,
+  `door_tampered`, `battery_low`, `ring`.
+- Mosquitto: optional ein eigener Zugang `NUKI_MQTT_USER` / `NUKI_MQTT_PASS`, weil Nuki höchstens 32 Zeichen
+  zulässt.
+- Beim Entfernen eines Schlosses löscht die Cloud seine gespeicherten Topics beim Broker.
+
 ## Pagurus Cloud 1.29.1
 - Die Ebenen-Leiste zeigt den Zeitplan der Ebene, z. B. Nachtabsenkung „23:30 → 17 °C · 05:30 → 19 °C“, mit
   Hinweis, auf welcher Anlagenkarte er bearbeitet wird.
