@@ -1,6 +1,16 @@
 # Änderungen
 
 
+## Pagurus OS 1.19.7
+- Flasher: **ESPHome** wird erkannt (Web-Server mit OTA). Weil ESPHome seine WLAN-Daten nicht im ESP ablegt,
+  verlangt der Flasher dort WLAN-Name und Passwort und schreibt sie in Loader bzw. Firmware.
+  Variante wird am Gerätenamen erkannt (SP112, RF Bridge), sonst im Auswahlfeld wählen.
+- Loader: WLAN-Platzhalter wie in Pagurus OS (hat Vorrang); nach Eingabe des WLANs im Zugangspunkt
+  installiert der 1-MB-Loader Pagurus OS nach 60 s selbst (bisher nur nach Neustart).
+- Loader 1 MB: LED als Lebenszeichen – schnell blinkend = Zugangspunkt offen, langsam = verbunden, an = Download
+  (SP112 blau, RF Bridge blau, 1-MB-Steckdose rot).
+- Tasmota-Weg: WLAN aus dem Flasher wird ebenfalls in den Loader eingetragen.
+
 ## Pagurus OS 1.19.6
 - Neues Gerät: **Gosund SP112 v3.4** (`hermit-sp112`, ESP8266 mit 1 MB) – Steckdose (`switch:0`) und
   USB-Anschlüsse (`switch:1`) getrennt schaltbar, Leistungsmessung über BL0937, Taste am ADC, rote/blaue LED.

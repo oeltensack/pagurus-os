@@ -22,7 +22,7 @@ Aufruf:
 Nur Python 3.8+ Standardbibliothek. Der PC muss im selben Netz wie der Shelly sein;
 die Windows-Firewall muss eingehende Verbindungen auf dem Port (Standard 8266) erlauben.
 """
-import argparse, base64, concurrent.futures, gzip, hashlib, http.server, io, ipaddress, json, os, pathlib, socket, sys, threading, time
+import argparse, base64, concurrent.futures, gzip, hashlib, re, http.server, io, ipaddress, json, os, pathlib, socket, sys, threading, time
 import urllib.error, urllib.parse, urllib.request, uuid, zipfile
 
 if getattr(sys, "frozen", False):            # als EXE (PyInstaller): bin/ liegt neben der EXE
@@ -143,6 +143,10 @@ def detect(dev):
     st, body = dev.get("/")
     if st == 200 and is_loader(body):
         return "loader", {}
+    low = (body or b"").lower() if isinstance(body, (bytes, bytearray)) else str(body or "").lower().encode()
+    if st == 200 and (b"esphome" in low or b"<esp-app" in low):
+        m = re.search(rb"<title>(.*?)</title>", body or b"", re.S | re.I)
+        return "esphome", {"title": m.group(1).decode("utf-8", "replace").strip() if m else ""}
     status = jget(dev, "/cm?cmnd=Status%200")
     if status and "Status" in status:
         return "tasmota", status
@@ -187,6 +191,12 @@ def variant_from(dev, kind, info, addon, meter=False, cover=None):
             v = "hermit-1pm"
         elif "shelly 1" in name:
             v = "hermit-1"
+    elif kind == "esphome":                      # nur ueber den Namen des Geraets – sonst Variante waehlen
+        n = str(info.get("title", "")).lower()
+        if "sp112" in n or "gosund" in n:
+            v = "hermit-sp112"
+        elif "bridge" in n:
+            v = "hermit-rfbridge"
     if v and addon:
         if v in ("hermit-plugs", "hermit-plug", "hermit-duo", "hermit-dimmer2", "hermit-25", "hermit-25-cover", "hermit-rfbridge", "hermit-plug1m", "hermit-sp112"):
             die("Plug / Plug S / Duo / Dimmer 2 / Shelly 2.5 / RF Bridge / 1-MB-Steckdosen haben keinen Add-on-Anschluss")
@@ -564,8 +574,51 @@ def tasmota_upload(dev, name, data):
         return b""
 
 
-def flash_tasmota(dev, args, variant, fw):
+def loader_with_wifi(variant, args):
+    """Loader-Datei; mit WLAN-Daten, wenn angegeben (Loader ab 1.19.7 haben den Platzhalter)."""
     name, data = loader_file(variant)
+    if getattr(args, "ssid", None):
+        out = put_wifi(data, args.ssid, getattr(args, "wifi_pass", "") or "")
+        if out is not None:
+            log(f"WLAN „{args.ssid}“ in den Loader eingetragen")
+            return name, out, True
+    return name, data, False
+
+
+def esphome_upload(dev, name, data):
+    try:
+        dev.upload("/update", "update", name, data)
+    except urllib.error.HTTPError as e:
+        if e.code not in (301, 302, 303):
+            log(f"(Antwort nach Upload: HTTP {e.code})")
+    except Exception as e:
+        log(f"(Antwort nach Upload: {e})")
+
+
+def flash_esphome(dev, args, variant, fw):
+    """ESPHome (Web-Server mit OTA): ESPHome legt seine WLAN-Daten nicht im ESP ab – sie muessen mitgegeben werden."""
+    if not getattr(args, "ssid", None):
+        die("Von ESPHome lassen sich keine WLAN-Daten übernehmen – WLAN-Name und Passwort angeben")
+    if variant in ONE_MB:
+        name, data, ok = loader_with_wifi(variant, args)
+        if not ok:
+            die("Loader-Datei ohne WLAN-Platzhalter – aktuelle Dateien (ab 1.19.7) verwenden")
+        log("ESPHome erkannt – spiele Pagurus Loader (1 MB) mit WLAN-Daten auf …")
+        esphome_upload(dev, name, data)
+        time.sleep(10)
+        if not wait_for(lambda: is_loader(dev.get("/")[1]), 180, "Pagurus Loader"):
+            die("Loader meldet sich nicht unter der alten IP – er installiert Pagurus OS nach 60 s selbst aus dem "
+                "Internet; danach erscheint das Gerät als hermit-… im Netz (Scanner)")
+        flash_loader(dev, args, variant, fw)
+        return
+    log("ESPHome erkannt – spiele Pagurus OS auf …")
+    esphome_upload(dev, f"{variant}.bin", fw)
+    time.sleep(8)
+    wait_hermit(dev, 180, getattr(args, "mac", ""))
+
+
+def flash_tasmota(dev, args, variant, fw):
+    name, data, _ = loader_with_wifi(variant, args)
     log("Tasmota erkannt – spiele Pagurus Loader auf …")
     body = tasmota_upload(dev, name, data)
     if variant in ONE_MB and (b"space" in body.lower() or b"failed" in body.lower()):
@@ -661,6 +714,7 @@ def main():
     args.mac = device_mac(dev, kind, info)
     {"stock": lambda: flash_stock(dev, args, info, variant, fw),
      "tasmota": lambda: flash_tasmota(dev, args, variant, fw),
+     "esphome": lambda: flash_esphome(dev, args, variant, fw),
      "loader": lambda: flash_loader(dev, args, variant, fw),
      "hermit": lambda: flash_hermit(dev, args, variant, fw)}[kind]()
 

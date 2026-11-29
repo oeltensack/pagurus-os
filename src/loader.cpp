@@ -37,6 +37,33 @@ ESP8266WebServer server(80);
 DNSServer dns;
 String devId, msg, wSsid;
 bool apOn = false;
+
+// WLAN-Daten vom Flash-Tool (wie in Pagurus OS): tools/pagurus_flash.py traegt "MARKER\0ssid\0pass\0" ein.
+// Noetig, wenn die Vorgaenger-Firmware ihre WLAN-Daten nicht im ESP ablegt (z. B. ESPHome).
+#define PROV_MARK "PAGURUS-WLAN-SLOT1"
+static const char provSlot[128] PROGMEM __attribute__((used, aligned(4))) = PROV_MARK;
+static bool provWifi(String& ss, String& pw) {
+  char b[129] = {0};
+  const char* p = provSlot;
+  asm volatile("" : "+r"(p));
+  memcpy_P(b, p, 128);
+  const size_t m = sizeof(PROV_MARK);
+  if (memcmp(b, PROV_MARK, m) || !b[m]) return false;
+  ss = String(b + m);
+  size_t o = m + ss.length() + 1;
+  pw = o < 128 ? String(b + o) : String();
+  return ss.length() > 0 && ss.length() <= 32;
+}
+
+// Lebenszeichen auf einer LED (nur Loader mit bekannter LED): schnell = Zugangspunkt, langsam = verbunden, an = Download
+#ifdef LOADER_LED
+#ifndef LOADER_LED_ON
+#define LOADER_LED_ON LOW
+#endif
+void ledSet(bool on) { digitalWrite(LOADER_LED, on ? LOADER_LED_ON : !LOADER_LED_ON); }
+#else
+void ledSet(bool) {}
+#endif
 uint32_t rebootAt = 0;
 
 static String esc(const String& s) {
@@ -159,6 +186,7 @@ void autoInstall() {
   Serial.println("Lade " + url);
   msg = "Lade " + url + " …";
   busy = true;
+  ledSet(true);
   String e = fetchFlash(url, sha);
   busy = false;
   if (e.length()) { msg = "Automatische Installation fehlgeschlagen: " + e + " – Datei unten hochladen."; Serial.println(msg); return; }
@@ -170,6 +198,9 @@ void autoInstall() {
 
 void setup() {
   Serial.begin(115200);
+#ifdef LOADER_LED
+  pinMode(LOADER_LED, OUTPUT); ledSet(true);
+#endif
   char b[7]; snprintf(b, sizeof b, "%06x", ESP.getChipId());
   devId = String("hermit-loader-") + b;
   WiFi.persistent(true);              // Zugangsdaten im WLAN-Speicher des ESP ablegen
@@ -180,7 +211,11 @@ void setup() {
   server.on("/wifi", HTTP_POST, []() {
     wSsid = server.arg("s");
     WiFi.begin(wSsid, server.arg("p"));
-    msg = waitSta(20000) ? "Verbunden mit " + wSsid + " - IP " + WiFi.localIP().toString() : "Verbindung mit " + wSsid + " fehlgeschlagen";
+    bool ok = waitSta(20000);
+    msg = ok ? "Verbunden mit " + wSsid + " - IP " + WiFi.localIP().toString() : "Verbindung mit " + wSsid + " fehlgeschlagen";
+#ifdef LOADER_AUTO
+    if (ok && !busy) { autoAt = millis() + 60000; msg += " - installiert Pagurus OS in 60 s aus dem Internet (oder Datei hochladen)"; }
+#endif
     redirectHome();
   });
   server.on("/upload", HTTP_POST, []() {
@@ -211,12 +246,14 @@ void setup() {
   });
   server.begin();
 
-  // 1. im ESP gespeicherte WLAN-Daten, 2. Tasmota-Einstellungen, sonst Access-Point
+  // 1. WLAN vom Flash-Tool, 2. im ESP gespeicherte WLAN-Daten, 3. Tasmota-Einstellungen, sonst Access-Point
   String src;
+  { String ps, pp;
+    if (provWifi(ps, pp)) { wSsid = ps; WiFi.begin(ps, pp); if (waitSta(20000)) src = "WLAN vom Flash-Tool (" + ps + ")"; } }
   struct station_config sc;
   wifi_station_get_config_default(&sc);
-  wSsid = String((char*)sc.ssid);
-  if (wSsid.length()) { WiFi.begin(); if (waitSta(20000)) src = "gespeichertem WLAN"; }
+  if (!src.length()) wSsid = String((char*)sc.ssid);
+  if (!src.length() && wSsid.length()) { WiFi.begin(); if (waitSta(20000)) src = "gespeichertem WLAN"; }
   if (!src.length()) {
     String ts, tp;
     if (tasimport::readWifi(ts, tp)) {
@@ -244,6 +281,10 @@ void setup() {
 
 void loop() {
   server.handleClient();
+#ifdef LOADER_LED
+  { static uint32_t t = 0; static bool st = false; const uint32_t per = apOn ? 150 : 1000;
+    if (millis() - t >= per) { t = millis(); st = !st; ledSet(st); } }
+#endif
 #ifdef LOADER_AUTO
   if (autoAt && (int32_t)(millis() - autoAt) >= 0) { autoAt = 0; autoInstall(); }
 #endif

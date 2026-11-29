@@ -16,7 +16,7 @@ import pagurus_flash as hf  # noqa: E402
 
 VARIANTS = ["automatisch", "hermit-1", "hermit-1-addon", "hermit-1pm", "hermit-1pm-addon", "hermit-plugs", "hermit-plug", "hermit-duo", "hermit-dimmer2", "hermit-25", "hermit-25-cover", "hermit-rfbridge", "hermit-plug1m", "hermit-sp112",
             "hermit-1pm-meter", "hermit-plugs-meter", "hermit-plug-meter"]
-KIND_NAMES = {"stock": "Original-Shelly-Firmware", "tasmota": "Tasmota", "loader": "Pagurus Loader", "hermit": "Pagurus OS"}
+KIND_NAMES = {"stock": "Original-Shelly-Firmware", "tasmota": "Tasmota", "esphome": "ESPHome", "loader": "Pagurus Loader", "hermit": "Pagurus OS"}
 
 
 class App:
@@ -280,6 +280,8 @@ class App:
                 extra = f" · {info.get('fw_id')}"
             elif kind == "stock":
                 extra = f" · {info.get('fw', '')}"
+            elif kind == "esphome":
+                extra = f" · „{info.get('title', '')}“ – WLAN unten eintragen"
             if kind != "hermit" and not self.ssid.get().strip():
                 ss = hf.device_ssid(dev, kind, info)
                 if ss:
@@ -312,6 +314,8 @@ class App:
             if kind == "stock":
                 warn = ("\n\nDabei wird per WLAN der Bootloader ersetzt. Strom während des Vorgangs nicht trennen. "
                         "Die Windows-Firewall muss Port " + str(a.port) + " zulassen.")
+            if kind == "esphome" and not ssid:
+                hf.die("ESPHome gibt seine WLAN-Daten nicht heraus – bitte oben „WLAN für das Gerät“ und Passwort eintragen")
             if not self.ask(f"Gefunden: {KIND_NAMES[kind]}\nInstalliert wird: {variant}\nGerät: {a.ip}{warn}\n\nFortfahren?"):
                 hf.log("Abgebrochen")
                 return
@@ -323,6 +327,7 @@ class App:
             a.mac = hf.device_mac(dev, kind, info)
             {"stock": lambda: hf.flash_stock(dev, a, info, variant, fw),
              "tasmota": lambda: hf.flash_tasmota(dev, a, variant, fw),
+             "esphome": lambda: hf.flash_esphome(dev, a, variant, fw),
              "loader": lambda: hf.flash_loader(dev, a, variant, fw),
              "hermit": lambda: hf.flash_hermit(dev, a, variant, fw)}[kind]()
         self.thread(job, "Installiere …", installing=True)
