@@ -40,7 +40,8 @@ GEN1_MODELS = {"SHSW-1": ("Shelly1", "hermit-1"), "SHSW-PM": ("Shelly1PM", "herm
                "SHBDUO-1": ("ShellyBulbDuo", "hermit-duo"),
                "SHDM-2": ("ShellyDimmer2", "hermit-dimmer2"),
                "SHSW-25": ("Shelly25", "hermit-25")}
-ONE_MB = {"hermit-rfbridge": "hermit-loader-1m", "hermit-plug1m": "hermit-loader-1m-plug1m"}   # 1 MB: .bin.gz, Umweg ueber den 1-MB-Loader
+ONE_MB = {"hermit-rfbridge": "hermit-loader-1m", "hermit-plug1m": "hermit-loader-1m-plug1m",
+          "hermit-sp112": "hermit-loader-1m-sp112"}   # 1 MB: .bin.gz, Umweg ueber den 1-MB-Loader
 TASMOTA_MINIMAL = "http://ota.tasmota.com/tasmota/release/tasmota-minimal.bin.gz"
 
 
@@ -168,7 +169,9 @@ def variant_from(dev, kind, info, addon, meter=False, cover=None):
     elif kind == "tasmota":
         t = jget(dev, "/cm?cmnd=Template") or {}
         name = str(t.get("NAME", "")).lower()
-        if "plug s" in name:
+        if "gosund" in name and "112" in name or "sp112" in name:
+            v = "hermit-sp112"                   # Gosund SP112 v3.4 (1 MB, Steckdose + USB)
+        elif "plug s" in name:
             v = "hermit-plugs"
         elif "plug" in name and "us" not in name.split():
             v = "hermit-plug"
@@ -185,8 +188,8 @@ def variant_from(dev, kind, info, addon, meter=False, cover=None):
         elif "shelly 1" in name:
             v = "hermit-1"
     if v and addon:
-        if v in ("hermit-plugs", "hermit-plug", "hermit-duo", "hermit-dimmer2", "hermit-25", "hermit-25-cover", "hermit-rfbridge"):
-            die("Plug / Plug S / Duo / Dimmer 2 / Shelly 2.5 / RF Bridge haben keinen Add-on-Anschluss")
+        if v in ("hermit-plugs", "hermit-plug", "hermit-duo", "hermit-dimmer2", "hermit-25", "hermit-25-cover", "hermit-rfbridge", "hermit-plug1m", "hermit-sp112"):
+            die("Plug / Plug S / Duo / Dimmer 2 / Shelly 2.5 / RF Bridge / 1-MB-Steckdosen haben keinen Add-on-Anschluss")
         v += "-addon"
     if v and cover is not None and v.startswith("hermit-25"):
         v = "hermit-25-cover" if cover else "hermit-25"
@@ -625,7 +628,7 @@ def main():
     ap.add_argument("--meter", action="store_true", help="Messfirmware (1PM / Plug S / Plug): nur Energiemessung, Reset nur am Taster/SW")
     ap.add_argument("--cover", action="store_true", default=None, help="Shelly 2.5: Rollladen-Firmware (hermit-25-cover)")
     ap.add_argument("--switch", dest="cover", action="store_false", help="Shelly 2.5: Schalter-Firmware mit zwei Kanälen (hermit-25)")
-    ap.add_argument("--variant", help="z. B. hermit-1pm, hermit-1pm-addon, hermit-1pm-meter, hermit-plugs-meter, hermit-rfbridge (sonst automatisch)")
+    ap.add_argument("--variant", help="z. B. hermit-1pm, hermit-1pm-addon, hermit-1pm-meter, hermit-plugs-meter, hermit-rfbridge, hermit-plug1m, hermit-sp112 (sonst automatisch)")
     ap.add_argument("--bin", help="eigene .bin statt bin/<variante>.bin")
     ap.add_argument("--user", default="admin")
     ap.add_argument("--password", default="")

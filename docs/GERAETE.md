@@ -19,7 +19,7 @@
 | Abschaltleistung ab Werk | – | 3500 W | 2500 W | 3500 W | – | 250 W |
 | Nach Stromausfall ab Werk | aus | aus | aus | aus | **an** | letzter Zustand |
 
-Alle Shellys: ESP8266, 2 MB Flash. Die Sonoff RF Bridge hat 1 MB (siehe unten). Die Oberfläche zeigt unter
+Alle Shellys: ESP8266, 2 MB Flash. Die Sonoff RF Bridge und die Gosund SP112 haben 1 MB (siehe unten). Die Oberfläche zeigt unter
 Status → Flash die echte Chipgröße.
 
 ---
@@ -273,3 +273,22 @@ Schlägt es fehl, bleibt der Loader mit seiner Seite zum Hochladen (`hermit-rfbr
 | WLAN | Netzsuche, DHCP/statisch, Passwort des Zugangspunkts |
 | System | Name, Zeitzone, NTP, LED, Passwort, Kalibrierung, Auto-Update, Firmware, Neustart, Werkseinstellungen |
 | RPC | Konsole für alle Methoden |
+
+## Gosund SP112 (v3.4, EU)
+
+Steckdose mit Leistungsmessung und zwei USB-Anschlüssen. Neuere SP112 kommen mit einem Tuya-Modul ohne ESP –
+nur die Ausführung mit ESP8266/ESP8285 (1 MB) passt.
+
+| | |
+|---|---|
+| Firmware | `hermit-sp112` (1 MB, Update über `hermit-loader-1m-sp112`, siehe RF Bridge) |
+| Pagurus-Modell | `HERMIT-SP112` |
+| Gen2-Komponenten | `switch:0` = Steckdose, `switch:1` = USB-Anschlüsse, `input:0` = Taste |
+| Relais | Steckdose GPIO14, USB GPIO13 (invertiert) |
+| Taste | am ADC (A0) – gedrückt = deutliche Abweichung vom Ruhewert |
+| LED | GPIO0 rot = Relais, GPIO2 blau = WLAN (beide invertiert) |
+| Messchip | BL0937: CF GPIO5, CF1 GPIO4, SEL GPIO12 (invertiert) – Leistung kalibrieren |
+| Abschaltleistung ab Werk | 2500 W (10 A) |
+
+**Aufspielen:** Mit Tasmota: Flasher erkennt das Gerät am Vorlagennamen („Gosund 112v3.4“ / „SP112new“),
+sonst `--variant hermit-sp112`. Mit Tuya-Original-Firmware nur per Kabel (RX/TX/GND/3,3 V, GPIO0 beim Start an GND).

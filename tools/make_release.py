@@ -25,9 +25,11 @@ VARIANTS = {               # PlatformIO-Env -> Name in bin/ und Schluessel in up
     "plug_meter": "hermit-plug-meter",
     "rfbridge": "hermit-rfbridge",
     "plug1m": "hermit-plug1m",
+    "sp112": "hermit-sp112",
 }
 # 1 MB Flash: Update ueber den passenden 1-MB-Loader, Datei gepackt
-ONE_MB = {"hermit-rfbridge": "hermit-loader-1m", "hermit-plug1m": "hermit-loader-1m-plug1m"}
+ONE_MB = {"hermit-rfbridge": "hermit-loader-1m", "hermit-plug1m": "hermit-loader-1m-plug1m",
+          "hermit-sp112": "hermit-loader-1m-sp112"}
 
 ini = (ROOT / "platformio.ini").read_text()
 version = re.search(r'FW_VERSION=\\"([0-9.]+)\\"', ini).group(1)
@@ -74,7 +76,8 @@ for env, (name, chip, boot) in ESP32.items():
                     "0xe000", str(boot_app0), "0x10000", str(b32 / "firmware.bin")], check=True, stdout=subprocess.DEVNULL)
 
 # Pagurus Loader – fuer den Wechsel von Tasmota; der 1-MB-Loader zusaetzlich als Zwischenstufe beim Update
-for env, name in (("loader", "hermit-loader"), ("loader_1m", "hermit-loader-1m"), ("loader_1m_plug1m", "hermit-loader-1m-plug1m")):
+for env, name in (("loader", "hermit-loader"), ("loader_1m", "hermit-loader-1m"), ("loader_1m_plug1m", "hermit-loader-1m-plug1m"),
+                  ("loader_1m_sp112", "hermit-loader-1m-sp112")):
     shutil.copy(ROOT / ".pio" / "build" / env / "firmware.bin", bindir / f"{name}.bin")
     with gzip.open(bindir / f"{name}.bin.gz", "wb", compresslevel=9) as g:
         g.write((bindir / f"{name}.bin").read_bytes())
@@ -122,6 +125,7 @@ MODELS = {
     "Shelly-2.5":    ["hermit-25", "hermit-25-cover"],
     "Sonoff-RF-Bridge": ["hermit-rfbridge"],
     "Steckdose-1MB-ESP8285": ["hermit-plug1m"],
+    "Gosund-SP112": ["hermit-sp112"],
 }
 EXTRA = {"Klima-TCL-ESP32": ["hermit-tclac-esp32.bin", "hermit-tclac-esp32-factory.bin"],
          "Klima-Midea-ESP32-C3": ["hermit-midea-esp32c3.bin", "hermit-midea-esp32c3-factory.bin"],

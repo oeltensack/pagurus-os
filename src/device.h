@@ -184,6 +184,38 @@
   #define DEF_IN_FILTER "dc"
   #define HAS_MGOS     0      // keine Shelly-Original-Firmware als Vorgaenger
   #define PWR_CAL_DEFAULT 1.0f
+#elif defined(DEVICE_SP112)
+  // Gosund SP112 (v3.4, EU): Steckdose mit 2 USB-Anschluessen, ESP8266 mit 1 MB, BL0937.
+  // Tasmota-Template {"NAME":"Gosund 112v3.4","GPIO":[56,0,57,0,132,134,0,0,131,30,21,0,0],"FLAG":4,"BASE":18}
+  // GPIO14 = Relais Steckdose (switch:0), GPIO13 = Relais USB (switch:1, invertiert),
+  // GPIO0 rote LED (Relais), GPIO2 blaue LED (WLAN), beide invertiert; Taste am ADC (A0)
+  #define DEV_PREFIX   "hermit-sp112"
+  #define DEV_MODEL    "HERMIT-SP112"
+  #define DEV_APP      "SP112"
+  #define GEN1_TYPE    "SP112"
+  #define FLASH_1M     1
+  #define NCH          2
+  #define PIN_RELAY    14     // Steckdose
+  #define PIN_RELAY2   13     // USB-Anschluesse
+  #define RELAY_INV_MASK 0x02 // Kanal 1 (USB) schaltet bei LOW
+  #define PIN_INPUT    17     // A0 – Taste am ADC
+  #define INPUT_ADC    1
+  #define PIN_LED      0      // rot = Relais, invertiert
+  #define PIN_LED_LINK 2      // blau = WLAN, invertiert
+  #define PIN_CF       5      // BL0937 CF  (Wirkleistung)
+  #define PIN_CF1      4      // BL0937 CF1 (Spannung/Strom)
+  #define PIN_SEL      12     // BL0937 SEL, invertiert angeschlossen
+  #define SEL_VOLT_LEVEL LOW  // SELi: LOW = Spannung (ggf. per Kalibrierung pruefen)
+  #define PWR_CAL_DEFAULT 1.706586f
+  #define HAS_PM       1
+  #define HAS_CF1      1
+  #define HAS_TEMP     0
+  #define HAS_LED      1
+  #define DEF_IN_TYPE   "button"
+  #define DEF_IN_MODE   "momentary"
+  #define DEF_IN_FILTER "dc"
+  #define DEF_POWER_LIMIT 2500     // 10 A
+  #define HAS_MGOS     0      // Tuya-Firmware als Vorgaenger, kein Shelly
 #else
   #error "DEVICE_SHELLY1 oder DEVICE_SHELLY1PM definieren"
 #endif
@@ -250,6 +282,12 @@
 #endif
 #ifndef HAS_CF1
   #define HAS_CF1 0
+#endif
+#ifndef INPUT_ADC
+  #define INPUT_ADC 0         // Taste haengt am ADC (A0) statt an einem GPIO
+#endif
+#ifndef RELAY_INV_MASK
+  #define RELAY_INV_MASK 0    // Bit je Kanal: Relais schaltet bei LOW
 #endif
 #ifndef INPUT_ACTIVE_LOW
   #define INPUT_ACTIVE_LOW 0

@@ -685,7 +685,7 @@ bool setRelayC(int c, bool on, const String& src, float toggleAfter = -1) {
   k.on = on;
   k.src = src;
 #if HAS_RELAY
-  digitalWrite(RELAY_PIN[c], on ? HIGH : LOW);
+  digitalWrite(RELAY_PIN[c], (on != (bool)((RELAY_INV_MASK >> c) & 1)) ? HIGH : LOW);
 #endif
 #if HAS_LIGHT || HAS_DIM
   lightUpdate();
@@ -1113,7 +1113,7 @@ void handleLed() {
 }
 
 // ======================= Eingang (AC-tauglich) =======================
-#if HAS_INPUT
+#if HAS_INPUT && !INPUT_ADC
 IRAM_ATTR void inIsr() {
   if (((GPI >> PIN_INPUT) & 1) == inActiveLevel) inPulse = true;
 }
@@ -1230,9 +1230,24 @@ void onInputEdge(bool st) {
 #endif
 }
 
+#if INPUT_ADC
+// Taste am ADC: Ruhewert beim Start messen, gedrueckt = deutliche Abweichung davon (Richtung egal)
+int adcIdle = -1; uint32_t adcLastMs = 0; bool adcPressed = false;
+int adcRead() { return analogRead(A0); }
+#endif
+
 bool sampleInput(uint32_t now) {
 #if !HAS_INPUT
   return false;
+#elif INPUT_ADC
+  if (now - adcLastMs >= 15) {
+    adcLastMs = now;
+    int v = adcRead();
+    if (adcIdle < 0) adcIdle = v;
+    adcPressed = abs(v - adcIdle) > 250;
+    if (!adcPressed) adcIdle = (adcIdle * 15 + v) / 16;   // Ruhewert langsam nachfuehren
+  }
+  return adcPressed != cfg.inInvert;
 #else
   if (cfg.inFilter == "dc") { inPulse = false; return ((GPI >> PIN_INPUT) & 1) == inActiveLevel; }
   if (inPulse || (((GPI >> PIN_INPUT) & 1) == inActiveLevel)) { inPulse = false; inLastActiveMs = now; }
@@ -2804,7 +2819,7 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
 #endif
   if (m == "input.getstatus") { inputStatus(out.to<JsonObject>()); return 0; }
   if (m == "input.getconfig") { inputConfig(out.to<JsonObject>()); return 0; }
-#if HAS_INPUT
+#if HAS_INPUT && !INPUT_ADC
   if (m == "input.diag") {
     // 200 ms den rohen Pin abtasten (ca. alle 100 µs): Anteil HIGH, Flanken -> Netzfrequenz?
     uint32_t hi = 0, n = 0, edges = 0;
@@ -3295,11 +3310,12 @@ void setup() {
 #if HAS_RELAY
   for (int c = 0; c < NCH; c++) {
     uint8_t pin = RELAY_PIN[c];
-    relayLatched[c] = softReset && (GPE & (1UL << pin)) && (GPO & (1UL << pin));
+    const bool inv = (RELAY_INV_MASK >> c) & 1;
+    relayLatched[c] = softReset && (GPE & (1UL << pin)) && (((GPO >> pin) & 1) != inv);
 #if IS_COVER
     relayLatched[c] = false;                 // Rollladen: nach Neustart steht der Motor (Position waere unbekannt)
 #endif
-    digitalWrite(pin, relayLatched[c] ? HIGH : LOW);
+    digitalWrite(pin, (relayLatched[c] != inv) ? HIGH : LOW);
     pinMode(pin, OUTPUT);
   }
 #endif
@@ -3420,8 +3436,12 @@ void setup() {
 #if HAS_INPUT
   // Eingang
   inActiveLevel = (cfg.inInvert != (bool)INPUT_ACTIVE_LOW) ? LOW : HIGH;
+#if INPUT_ADC
+  { long a = 0; for (int i = 0; i < 8; i++) { a += adcRead(); delay(2); } adcIdle = a / 8; }
+#else
   pinMode(PIN_INPUT, INPUT_ACTIVE_LOW ? INPUT_PULLUP : INPUT);
   attachInterrupt(digitalPinToInterrupt(PIN_INPUT), inIsr, CHANGE);
+#endif
   inLastActiveMs = millis() - 1000;
   uint32_t t0 = millis();
   while (millis() - t0 < 80) { inState = inCand = sampleInput(millis()); delay(1); }

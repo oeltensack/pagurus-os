@@ -1,5 +1,12 @@
 # Änderungen
 
+
+## Pagurus OS 1.19.6
+- Neues Gerät: **Gosund SP112 v3.4** (`hermit-sp112`, ESP8266 mit 1 MB) – Steckdose (`switch:0`) und
+  USB-Anschlüsse (`switch:1`) getrennt schaltbar, Leistungsmessung über BL0937, Taste am ADC, rote/blaue LED.
+  Update über den eigenen 1-MB-Loader `hermit-loader-1m-sp112`. Flasher erkennt die SP112 unter Tasmota.
+- Firmware-Unterbau: Relais mit invertierter Ansteuerung je Kanal, Taste am ADC.
+- Alle Varianten einheitlich 1.19.6 (Midea war vorab 1.19.5).
 ## Pagurus Cloud 1.30.3
 - Neue Bezeichnungen: Der Reiter „Klima“ heißt jetzt **„Heizen/Kühlen“**, „Heizung“ heißt **„Warmwasser“**.
 - Die Heizgeräte (Heizlüfter, Konvektor) stehen jetzt unter Heizen/Kühlen unterhalb der Klimaanlagen, mit eigenem
