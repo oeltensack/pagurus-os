@@ -11,7 +11,7 @@ case "$TZ" in CET-1CEST*) unset TZ ;; esac          # falls von einer aelteren F
 now() { TZ="$LOCAL_TZ" date "$@"; }
 REPO="$(dirname "$CLOUD")"
 DATA="$CLOUD/data"
-SRC_TGZ="https://codeload.github.com/oeltensack/pagurus-os/tar.gz/refs/heads/main"
+SRC_TGZ="https://codeload.github.com/riffos-dev/pagurus/tar.gz/refs/heads/main"
 mkdir -p "$DATA"
 [ -f "$CLOUD/docker-compose.yml" ] || { echo "Falscher Pfad $CLOUD – docker compose im Ordner cloud/ starten"; sleep 3600; exit 1; }
 

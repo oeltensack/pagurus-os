@@ -53,7 +53,7 @@ Energiemessung, Relais bleibt an, Reset nach Überlast nur am Gerät).
 
 ## Download
 
-- **Fertige Pakete** je Modell (Firmware, Flasher, Anleitung): **[Releases](https://github.com/oeltensack/pagurus-os/releases)**
+- **Fertige Pakete** je Modell (Firmware, Flasher, Anleitung): **[Releases](https://github.com/riffos-dev/pagurus/releases)**
 - **Einzelne Firmware-Dateien:** Ordner **[bin/](bin/)** – immer die aktuelle Version
 - **Pagurus Cloud:** Ordner **[cloud/](cloud/)**
 
@@ -169,7 +169,7 @@ Pagurus Cloud: FastAPI (MIT), Uvicorn (BSD), paho-mqtt (EPL-2.0/EDL-1.0), Eclips
 ## Mitmachen
 
 Fehler, Wünsche und Erfahrungen mit weiteren Gen1-Modellen gern als
-**[Issue](https://github.com/oeltensack/pagurus-os/issues)**. Hilfreich ist dabei die Ausgabe von
+**[Issue](https://github.com/riffos-dev/pagurus/issues)**. Hilfreich ist dabei die Ausgabe von
 `http://<ip>/rpc/Shelly.GetDeviceInfo` und `http://<ip>/rpc/Shelly.GetStatus`.
 Pull Requests sind willkommen – bitte mit `pio run` bauen und am Gerät testen.
 

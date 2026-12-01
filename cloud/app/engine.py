@@ -503,7 +503,7 @@ def _auto_backups():
 
 
 # ======================= Firmware =======================
-HERMIT_UPDATE_URL = "https://raw.githubusercontent.com/oeltensack/pagurus-os/main/update.json"
+HERMIT_UPDATE_URL = "https://raw.githubusercontent.com/riffos-dev/pagurus/main/update.json"
 FW = {"hermit": None, "checked": 0, "gen2": {}}
 
 
