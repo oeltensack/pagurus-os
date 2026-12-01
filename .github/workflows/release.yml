@@ -1,0 +1,102 @@
+# Baut alle Firmware-Varianten (wie tools/make_release.py lokal), committet bin/, update/ und
+# update.json nach main – dort holen die Geraete ihre Updates – und legt ein GitHub-Release mit
+# den Modell-Zips an.
+#
+# Ausloeser: Push auf main, bei dem FW_VERSION in platformio.ini von der Version in update.json
+# abweicht (also nach einem Versionssprung). Von Hand: Actions -> Release -> "Run workflow".
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [platformio.ini]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Auch bauen, wenn update.json schon diese Version hat"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version pruefen
+        id: ver
+        run: |
+          ini=$(grep -oP 'FW_VERSION=\\"\K[0-9.]+' platformio.ini | head -1)
+          cur=$(python3 -c 'import json;print(json.load(open("update.json"))["version"])')
+          echo "version=$ini" >> "$GITHUB_OUTPUT"
+          if [ "$ini" != "$cur" ] || [ "${{ inputs.force }}" = "true" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            echo "Baue $ini (update.json: $cur)"
+          else
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "update.json hat schon $ini – nichts zu tun"
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.ver.outputs.build == 'true'
+        with:
+          python-version: "3.11"
+
+      - name: PlatformIO-Cache
+        if: steps.ver.outputs.build == 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/pip
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini', 'esp32/platformio.ini') }}
+          restore-keys: pio-${{ runner.os }}-
+
+      - name: PlatformIO installieren
+        if: steps.ver.outputs.build == 'true'
+        run: pip install --upgrade platformio pyserial intelhex
+
+      - name: Bauen (tools/make_release.py)
+        if: steps.ver.outputs.build == 'true'
+        run: python3 tools/make_release.py
+
+      - name: Nach main committen
+        if: steps.ver.outputs.build == 'true'
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git add -A bin update update.json esp32/platformio.ini
+          if git diff --cached --quiet; then echo "Keine Aenderung"; exit 0; fi
+          git commit -m "Release $VERSION: Firmware gebaut (GitHub Actions)"
+          for i in 1 2 3 4; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
+
+      - name: GitHub-Release anlegen
+        if: steps.ver.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          # Abschnitt "## Pagurus OS <Version>" bis zum naechsten "## Pagurus OS" aus dem CHANGELOG
+          awk -v v="$VERSION" '
+            /^## Pagurus OS / { if (on) exit; if ($0 ~ ("^## Pagurus OS " v "( |$)")) on = 1 }
+            on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "Pagurus OS $VERSION" > notes.md
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            gh release upload "$VERSION" dist/*.zip --clobber
+          else
+            gh release create "$VERSION" dist/*.zip --target "$(git rev-parse HEAD)" \
+              --title "Pagurus OS $VERSION" --notes-file notes.md
+          fi
