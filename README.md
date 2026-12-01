@@ -176,7 +176,7 @@ Diese Bibliotheken behalten ihre eigenen Lizenzen.
 ## Mitmachen
 
 Fehler, Wünsche und Erfahrungen mit weiteren Gen1-Modellen gern als
-**[Issue](https://github.com/oeltensack/pagurus-os/issues)**. Hilfreich ist dabei die Ausgabe von
+**[Issue](https://github.com/riffos-dev/pagurus/issues)**. Hilfreich ist dabei die Ausgabe von
 `http://<ip>/rpc/Shelly.GetDeviceInfo` und `http://<ip>/rpc/Shelly.GetStatus`.
 Pull Requests sind willkommen – bitte mit `pio run` bauen und am Gerät testen. Mit einem Pull Request
 erklärst du dich einverstanden, dass dein Beitrag unter der Projektlizenz steht und vom Rechteinhaber
