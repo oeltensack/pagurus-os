@@ -5,11 +5,11 @@
 //   wemo – jeder Kanal als Belkin-WeMo-Steckdose (nur An/Aus). Kanal 1 auf Port 80, weitere ab 49153.
 //   hue  – Hue-Bridge (API v1) auf Port 80, alle Kanaele als Lampen; Dimmer/Duo mit Helligkeit (Duo auch Farbtemperatur).
 // Suche per SSDP (UDP 1900, 239.255.255.250). Kein Cloud-Skill noetig: "Alexa, suche Geräte".
-// Wird aus main.cpp eingebunden (nutzt dort cfg, CH, setRelayC, Licht- und RF-Funktionen).
+// Wird aus main.cpp eingebunden (nutzt dort cfg, CH, setRelayC und die Licht-Funktionen).
 #pragma once
 #include <WiFiUdp.h>
 
-// 1-MB-Geraete: nur Hue (WeMo kostet Flash, das 1-MB-Update braucht Platz fuer Loader + Firmware)
+// 1-MB-Geraete (1-MB-Steckdose, SP112): nur Hue (WeMo kostet Flash, das 1-MB-Update braucht Platz fuer Loader + Firmware)
 #ifndef AX_WEMO
 #define AX_WEMO (!FLASH_1M)
 #endif
@@ -27,19 +27,6 @@ static bool axWemo() { return AX_WEMO && cfg.alexa == "wemo"; }
 static bool axHue() { return cfg.alexa == "hue"; }
 
 // ---- Geraeteliste: Index i = 0..axN()-1, axKey(i) = feste Nummer (Hue-Lampe axKey+1) ----
-#if HAS_RF
-static RfEntry* axRf(int i) {
-  int n = 0;
-  for (auto& e : rfList) if (e.type == "switch" && n++ == i) return &e;
-  return nullptr;
-}
-static int axN() { int n = 0; for (auto& e : rfList) if (e.type == "switch") n++; return n; }
-static int axKey(int i) { RfEntry* e = axRf(i); return e ? e->id : -1; }
-static String axName(int i) { RfEntry* e = axRf(i); return e && e->name.length() ? e->name : "Funk " + String(axKey(i)); }
-static bool axOn(int i) { RfEntry* e = axRf(i); return e && e->state == 1; }
-static int axDim() { return 0; }
-static void axSet(int i, int on, int, int) { RfEntry* e = axRf(i); if (e && on >= 0) rfSwitch(*e, on, "alexa"); }
-#else
 static int axN() { return NCH; }
 static int axKey(int i) { return i; }
 static String axName(int i) {
@@ -63,7 +50,6 @@ static void axSet(int, int on, int bri, int) {
 #else
 static int axDim() { return 0; }
 static void axSet(int i, int on, int, int) { if (on >= 0) setRelayC(i, on, "alexa"); }
-#endif
 #endif
 static int axIdx(int key) { for (int i = 0; i < axN(); i++) if (axKey(i) == key) return i; return -1; }
 static int axWemoN() { int n = axN(); return n > AX_MAX_WEMO ? AX_MAX_WEMO : n; }
