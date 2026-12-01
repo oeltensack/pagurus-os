@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus OS 1.20.0
+- Neu: **Alexa ohne Cloud** als Zwischenlösung bis zur eigenen Sprachsteuerung (wie Tasmota *Emulation*), abschaltbar,
+  Standard aus. *System → Alexa (lokal)* bzw. `Alexa.SetConfig`:
+  `wemo` = je Kanal eine Belkin-WeMo-Steckdose (An/Aus), `hue` = Hue Bridge mit Lampen (Dimmer 2 mit Helligkeit,
+  Duo mit Helligkeit und Farbtemperatur). RF Bridge: Funk-Schalter als Geräte. Nicht bei Rollladen und Messfirmware.
+  Beschreibung in [docs/API.md](docs/API.md#alexa-lokal-optional).
+
 ## Pagurus OS 1.19.11 (vorab: nur IR-Sender)
 - Ventilator: Mit Umschalt-Tasten (Licht, An/Aus) meldet das Gerät keinen angenommenen Zustand mehr
   (`light_toggle`, `power_toggle` statt `light`/`output`) – es weiß ohne getrennte Codes nicht, was gerade ist.

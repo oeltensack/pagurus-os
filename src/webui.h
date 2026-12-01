@@ -207,6 +207,11 @@ code{background:var(--bg);padding:1px 5px;border-radius:4px;font-size:12px}
 <div class="row"><div><label>Benutzer</label><input id="q_user"></div><div><label>Passwort</label><input id="q_pass" type="password"></div></div>
 <div class="l">Topics wie Shelly Gen2: &lt;präfix&gt;/rpc, /events/rpc, /status/…, /online. Aus = keine Verbindung, das Gerät arbeitet wie bisher.</div>
 <button class="bt" onclick="saveMq()">Speichern</button></div>
+<div class="card" id="ax" style="display:none"><h2>Alexa (lokal)</h2>
+<div class="v" id="a_st" style="font-size:16px">–</div><div class="l" id="a_dev"></div>
+<label>Emulation</label><select id="a_mode"><option value="off">Aus</option><option value="wemo">Belkin WeMo – nur An/Aus</option><option value="hue">Hue Bridge – An/Aus, Helligkeit</option></select>
+<div class="l">Ohne Cloud-Skill: nach dem Speichern „Alexa, suche Geräte“. Name = Kanalname (sonst Gerätename). Die Alexa-Endpunkte sind ohne Passwort erreichbar. Zwischenlösung bis zur eigenen Sprachsteuerung.</div>
+<button class="bt" onclick="saveAx()">Speichern</button></div>
 <div class="card"><h2>Firmware manuell</h2>
 <form method="POST" action="/update" enctype="multipart/form-data"><input type="file" name="firmware" accept=".bin">
 <button class="bt">Hochladen &amp; flashen</button></form></div>
@@ -298,7 +303,7 @@ const x=c['input:100'];if(x){AO=true;$('x_name').value=x.name||'';$('x_type').va
 const w=c.wifi.sta;$('w_ssid').value=w.ssid||'';$('w_mode').value=w.ipv4mode;$('w_ip').value=w.ip||'';$('w_nm').value=w.netmask||'';$('w_gw').value=w.gw||'';$('w_dns').value=w.nameserver||'';stat();if(c.wifi.roam){$('w_roam').checked=c.wifi.roam.enable;$('w_rthr').value=c.wifi.roam.rssi_thr}
 const d=await rpc('Shelly.GetDeviceInfo');$('t').textContent=d.name||d.id;$('ver').textContent='Pagurus OS '+d.ver+' · '+d.model+' · '+d.id;document.title=d.name||d.id;
 showUpd(c.sys.updates,d.ver);showMq(c.mqtt);$('y_auth').placeholder=d.auth_en?'Passwort ist gesetzt':'kein Passwort gesetzt';
-const lm=await rpc('Shelly.ListMethods');$('r_list').innerHTML=lm.methods.map(m=>`<option>${m}</option>`).join('')}
+const lm=await rpc('Shelly.ListMethods');$('r_list').innerHTML=lm.methods.map(m=>`<option>${m}</option>`).join('');if(lm.methods.includes('Alexa.GetStatus')){$('ax').style.display='block';showAx(await rpc('Alexa.GetStatus'))}}
 function saveEx(){run(()=>rpc('Input.SetConfig',{id:100,config:{name:$('x_name').value,type:$('x_type').value,relay_action:$('x_rel').value,invert:$('x_inv').checked,addon_out_invert:$('x_out').checked}}),'Gespeichert')}
 async function stmLine(){try{const t=await rpc('Pagurus.Stm');$('stm').textContent='STM32: '+(t.online?(t.proto=='stock'?'Original-Firmware ':'quelloffene Firmware ')+'v'+t.version:'keine Antwort')+' · Rohwert Helligkeit '+t.brightness_raw+'/1000'}catch(e){}}
 function diag(id){run(async()=>{const r=await rpc('Input.Diag',{id:id});$('i_diag').style.display='block';$('i_diag').textContent='HIGH-Anteil: '+r.high_pct+' %\nFlanken in 200 ms: '+r.edges+'  (≈ '+r.approx_hz+' Hz)\nErkannter Zustand: '+(r.state?'AN':'AUS')+'  ·  Filter '+r.filter+(r.invert?' · invertiert':'')})}
@@ -325,6 +330,8 @@ function calib(p){run(async()=>{p.id=calCh();const r=await rpc(CV?'Switch.Calibr
 function showUpd(u,ver){if(!u)return;$('u_mode').value=u.mode;$('u_hour').value=u.hour;$('u_url').value=u.url;$('u_tok').placeholder=u.token_set?'gesetzt – leer lassen = unverändert':'kein Token';
 $('u_st').textContent=u.available?'Neue Version '+u.available+' verfügbar':'Aktuell ('+ver+')';$('u_inst').style.display=u.available?'':'none';
 $('u_info').textContent='Variante '+u.variant+(u.last_check?' · zuletzt geprüft '+new Date(u.last_check*1000).toLocaleString('de-DE'):'')+(u.last_error?' · '+u.last_error:'')+(u.state!='idle'?' · '+u.state:'')}
+function showAx(a){$('a_mode').value=a.mode;$('a_st').textContent=a.mode=='off'?'aus':(a.active?'aktiv':'wartet auf WLAN')+' · '+(a.mode=='hue'?'Hue Bridge':'WeMo');$('a_dev').textContent=a.mode=='off'?'':(a.devices.length?a.devices.map(d=>d.name+(d.port?' (Port '+d.port+')':' (Lampe '+d.light+')')).join(' · '):'keine Geräte')+(a.skipped?' · '+a.skipped+' weitere nur mit Hue':'')}
+function saveAx(){run(async()=>{await rpc('Alexa.SetConfig',{config:{mode:$('a_mode').value}});setTimeout(async()=>showAx(await rpc('Alexa.GetStatus')),1500)},'Gespeichert')}
 function showMq(m){if(!m)return;$('q_en').checked=m.enable;$('q_srv').value=m.server||'';$('q_pre').value=m.topic_prefix||'';$('q_user').value=m.user||'';$('q_pass').value='';$('q_pass').placeholder=m.pass_set?'gesetzt – leer lassen = unverändert':'kein Passwort'}
 function saveMq(){run(async()=>{const c={enable:$('q_en').checked,server:$('q_srv').value,topic_prefix:$('q_pre').value,user:$('q_user').value||null};if($('q_pass').value)c.pass=$('q_pass').value;if(!c.user)c.pass=null;await rpc('MQTT.SetConfig',{config:c});showMq(await rpc('MQTT.GetConfig'))},'Gespeichert')}
 async function loadUpd(){const c=await rpc('Sys.GetConfig');const d=await rpc('Shelly.GetDeviceInfo');showUpd(c.updates,d.ver)}
