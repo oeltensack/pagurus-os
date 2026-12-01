@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus OS 1.19.8 (vorab: nur `pagurus-ir-esp32`)
+- Neue Variante **`pagurus-ir-esp32`**: IR-Sender am ESP32, IR-Diode an GPIO4 (D4). Sendet NEC, Samsung, Sony,
+  RC5/RC6, LG, Panasonic, JVC, Klima-Protokolle (Zustand als Hex), RAW und Pronto (IRremoteESP8266 2.8.6).
+  Tasten speichern (bis 40), Einträge vom Typ Schalter als `switch:<n>` für Cloud und Automationen.
+  Optional IR-Empfänger zum Anlernen (Pin in der Weboberfläche), empfangene Codes als `NotifyEvent`.
+  Anleitung in [esp32/README.md](esp32/README.md).
 
 ## Pagurus OS 1.19.7
 - Flasher: **ESPHome** wird erkannt (Web-Server mit OTA). Weil ESPHome seine WLAN-Daten nicht im ESP ablegt,

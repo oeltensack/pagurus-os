@@ -1,4 +1,4 @@
-# Pagurus OS für ESP32 – Klimaanlagen und Heizungsanzeige
+# Pagurus OS für ESP32 – Klimaanlagen, Heizungsanzeige, IR-Sender
 
 Ersetzt das WLAN-Modul bzw. ESPHome auf einem ESP32 am UART der Klimaanlage. Spricht dieselbe
 Schnittstelle wie Pagurus OS auf den Shellys (JSON-RPC über HTTP und MQTT im Gen2-Format) und
@@ -130,3 +130,51 @@ oder per Update – dann bleibt alles erhalten.
 
 Danach mit `pagurus-aztouch-xxxxxx` verbinden → `http://192.168.33.1` → *WLAN* → Netz und Passwort →
 nach dem Neustart unter der neuen IP Reiter *Anzeige* (Adressen) und *MQTT* (Cloud).
+
+## IR-Sender (`pagurus-ir-esp32`)
+
+ESP32 (DevKit) mit IR-Diode an **GPIO4 (D4)**, optional IR-Empfänger (TSOP/VS1838B, 38 kHz) zum Anlernen.
+Pins im Reiter *Anschluss* änderbar (Neustart). Protokolle aus
+[crankyoldgit/IRremoteESP8266](https://github.com/crankyoldgit/IRremoteESP8266) 2.8.6 (LGPL-2.1).
+
+| Code-Schreibweise | |
+| :--- | :--- |
+| `NEC:0x20DF10EF` | Protokoll:Wert (Hex), Bits und Wiederholungen nach Standard des Protokolls |
+| `SONY:0xA90:12:2` | Protokoll:Wert:Bits:Wiederholungen |
+| `DAIKIN:11DA2700C5…` | Klima-Protokolle: kompletter Zustand als Hex-Bytes |
+| `RAW:38:9000,4500,560,…` | Trägerfrequenz in kHz, Puls/Pause in µs |
+| `PRONTO:0000 006D 0022 …` | Pronto-Hex |
+
+Protokollnamen wie in IRremoteESP8266 (`NEC`, `SAMSUNG`, `SONY`, `RC5`, `RC6`, `PANASONIC`, `LG`, `JVC`, `SHARP`,
+`DENON`, `NIKAI`, …; vollständige Liste über `IR.Protocols`). Empfangene Codes erscheinen in derselben
+Schreibweise und können direkt gespeichert werden; unbekannte Signale als `RAW`.
+
+| `ir:0` | |
+| :--- | :--- |
+| Status | `tx_pin`, `rx_pin`, `sent`, `failed`, `last` (`code`, `ago_s`), `last_error`, `entries`; `IR.GetStatus` zusätzlich `recent` (letzte 10 empfangene Codes) |
+| Config | `tx_pin` (Standard 4), `rx_pin` (-1 = kein Empfänger), `repeats` (0 = Standard), `entries` |
+| RPC | `IR.Send` – `{code}`, `{protocol, value, bits?}` oder `{id, on?}`, jeweils optional `repeats`; `IR.Add`/`IR.Update` (`name`, `type` button/switch, `code1`, `code2`), `IR.Delete` (`id`), `IR.Protocols`, `IR.ClearRecent`, `IR.GetConfig`, `IR.SetConfig` |
+| Schalter | Einträge vom Typ `switch` erscheinen als `switch:<id>` (`Switch.Set`, `Switch.Toggle`, `Switch.GetStatus`) – Zustand angenommen; ohne `code2` schaltet `code1` in beide Richtungen (TV-Power) |
+| Ereignis | mit Empfänger: `NotifyEvent` `ir_received` mit `code` (und `entry`/`name`, wenn der Code gespeichert ist) |
+
+Beispiele:
+
+```
+http://<IP>/rpc/IR.Send?code=NEC:0x20DF10EF
+http://<IP>/rpc/IR.Send?protocol=SAMSUNG&value=0xE0E040BF
+http://<IP>/rpc/Switch.Set?id=0&on=true
+```
+
+Bis zu 40 Einträge (lange RAW-Codes zählen mehr). Eine IR-LED direkt am GPIO reicht nur wenige Meter;
+für Raumreichweite über einen Transistor (z. B. BC337/2N2222 + Vorwiderstand an 5 V) treiben – die Logik bleibt
+gleich (aktiv high).
+
+Erstes Aufspielen per USB:
+
+```
+esptool.py --chip esp32 --port COM5 write_flash 0x0 pagurus-ir-esp32-factory.bin
+```
+
+Danach mit `pagurus-ir-xxxxxx` verbinden → `http://192.168.33.1` → *WLAN* → Netz und Passwort →
+nach dem Neustart unter der neuen IP Reiter *IR* und *MQTT* (Cloud). Spätere Versionen per Update oder
+*System* → *Firmware-Datei hochladen* (`pagurus-ir-esp32.bin`).

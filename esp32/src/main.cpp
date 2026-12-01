@@ -3,6 +3,7 @@
 // Pagurus OS fuer ESP32 – Klimaanlagen am UART des WLAN-Moduls. Gemeinsamer Kern, die Anlage selbst
 // steckt in ac_tcl.h (TCL/Kesser, ESP32 mit DHT22) bzw. ac_midea.h (Midea/Dimstal, ESP32-C3).
 // Variante DEV_DISPLAY: Heizungsanzeige auf dem AZ-Touch MOD (disp_aztouch.h) statt Klimaanlage.
+// Variante DEV_IR: IR-Sender an GPIO4 (ir_send.h), optional mit IR-Empfaenger zum Anlernen.
 // Spricht dieselbe Schnittstelle wie Pagurus OS auf den Shellys: JSON-RPC ueber HTTP und MQTT
 // (Gen2-Format), Updates aus update.json mit SHA-256-Pruefung.
 //   climate:0      Klimaanlage (output = an/aus, mode, target_C, current_C, fan, swing …)
@@ -23,6 +24,8 @@
 #include <time.h>
 #ifdef DEV_DISPLAY
 #include "webui_disp_gz.h"
+#elif defined(DEV_IR)
+#include "webui_ir_gz.h"
 #else
 #include "webui_gz.h"
 #endif
@@ -42,6 +45,13 @@
 #define DEV_MODEL   "PAGURUS-AZTOUCH-ESP32"
 #define DEV_VARIANT "pagurus-aztouch-esp32"
 #define DEV_APP     "HeatDisplay"
+#define DEF_BEEP    false
+#elif defined(DEV_IR)
+// IR-Sender am ESP32 – IR-Diode an GPIO4 (D4)
+#define DEV_PREFIX  "pagurus-ir"
+#define DEV_MODEL   "PAGURUS-IR-ESP32"
+#define DEV_VARIANT "pagurus-ir-esp32"
+#define DEV_APP     "IrBlaster"
 #define DEF_BEEP    false
 #elif defined(AC_MIDEA)
 // Midea/Dimstal am ESP32-C3 – Belegung wie in der bisherigen ESPHome-Konfiguration
@@ -63,6 +73,10 @@
 #define PIN_DHT     18
 #define HAS_DHT     1
 #define DEF_BEEP    true
+#endif
+
+#if defined(DEV_DISPLAY) || defined(DEV_IR)
+#define NO_CLIMATE 1                    // keine Klimaanlage: kein climate:0
 #endif
 
 #ifdef HAS_DHT
@@ -140,6 +154,8 @@ int idxOf(const char* const* arr, int n, const String& s) { for (int i = 0; i < 
 
 #if defined(DEV_DISPLAY)
 #include "disp_aztouch.h"
+#elif defined(DEV_IR)
+#include "ir_send.h"
 #elif defined(AC_MIDEA)
 #include "ac_midea.h"
 #else
@@ -147,7 +163,7 @@ int idxOf(const char* const* arr, int n, const String& s) { for (int i = 0; i < 
 #endif
 
 // ======================= Status =======================
-#ifndef DEV_DISPLAY
+#ifndef NO_CLIMATE
 void climateStatus(JsonObject o) {
   o["id"] = 0;
   acStatus(o);
@@ -197,6 +213,8 @@ void fullStatus(JsonObject o) {
   o["mqtt"]["connected"] = mq.connected();
 #ifdef DEV_DISPLAY
   dispStatus(o["display:0"].to<JsonObject>());
+#elif defined(DEV_IR)
+  irFullStatus(o);
 #else
   climateStatus(o["climate:0"].to<JsonObject>());
 #endif
@@ -215,6 +233,8 @@ void fullConfig(JsonObject o) {
   o["wifi"]["sta"]["ssid"] = cfg.ssid;
 #ifdef DEV_DISPLAY
   dispConfig(o["display:0"].to<JsonObject>());
+#elif defined(DEV_IR)
+  irConfig(o["ir:0"].to<JsonObject>());
 #else
   acConfig(o["climate:0"].to<JsonObject>());
 #endif
@@ -237,6 +257,8 @@ void mqPub(const String& topic, JsonDocument& d, bool retain = false) {
 void mqStatusAll() {
 #ifdef DEV_DISPLAY
   JsonDocument a; dispStatus(a.to<JsonObject>()); mqPub(mqPre() + "/status/display:0", a, true);
+#elif defined(DEV_IR)
+  irMqStatus();
 #else
   JsonDocument a; climateStatus(a.to<JsonObject>()); mqPub(mqPre() + "/status/climate:0", a, true);
 #endif
@@ -250,6 +272,8 @@ void mqStatusAll() {
   n["params"]["ts"] = (double)time(nullptr);
 #ifdef DEV_DISPLAY
   dispStatus(n["params"]["display:0"].to<JsonObject>());
+#elif defined(DEV_IR)
+  irFullStatus(n["params"].as<JsonObject>());
 #else
   climateStatus(n["params"]["climate:0"].to<JsonObject>());
 #endif
@@ -412,7 +436,7 @@ int rpcCall(const String& method, JsonVariantConst p, JsonDocument& out, String&
     for (const char* x : {"Shelly.GetDeviceInfo", "Shelly.GetStatus", "Shelly.GetConfig", "Shelly.Reboot",
                           "Shelly.CheckForUpdate", "Shelly.Update", "Sys.GetStatus", "Sys.SetConfig",
                           "WiFi.GetStatus", "WiFi.SetConfig", "WiFi.Scan", "MQTT.GetConfig", "MQTT.SetConfig",
-#ifndef DEV_DISPLAY
+#ifndef NO_CLIMATE
                           "Climate.GetStatus", "Climate.Set", "Climate.Toggle", "Climate.SetConfig",
 #endif
                           AC_METHODS
@@ -464,7 +488,7 @@ int rpcCall(const String& method, JsonVariantConst p, JsonDocument& out, String&
     return 0;
   }
   if (m == "shelly.update") { updPending = true; return 0; }
-#ifndef DEV_DISPLAY
+#ifndef NO_CLIMATE
   if (m == "climate.getstatus") { climateStatus(o); return 0; }
   if (m == "climate.set") { String e = acSet(p); if (e.length()) ERR(-103, e); o["was_on"] = acPower(); return 0; }
   if (m == "climate.toggle") {
@@ -561,6 +585,8 @@ void setup() {
   loadCfg();
 #ifdef DEV_DISPLAY
   dispBegin();
+#elif defined(DEV_IR)
+  irBegin();
 #else
   acBegin();
 #endif
@@ -618,6 +644,8 @@ void loop() {
   handleWifi();
 #ifdef DEV_DISPLAY
   dispLoop();
+#elif defined(DEV_IR)
+  irLoop();
 #else
   acLoop();
 #endif
