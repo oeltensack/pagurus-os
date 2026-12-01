@@ -100,3 +100,21 @@ jobs:
             gh release create "$VERSION" dist/*.zip --target "$(git rev-parse HEAD)" \
               --title "Pagurus OS $VERSION" --notes-file notes.md
           fi
+
+      # Sicherung nach Google Drive ("Pagurus Sicherung/Releases/<Version>"): Modell-Zips + Quellcode
+      # (ohne bin/). Laeuft nur, wenn das Secret RCLONE_DRIVE_TOKEN gesetzt ist; ein Fehler hier
+      # bricht das Release nicht ab.
+      - name: Backup nach Google Drive
+        if: steps.ver.outputs.build == 'true'
+        continue-on-error: true
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          RCLONE_CONFIG_GDRIVE_TYPE: drive
+          RCLONE_CONFIG_GDRIVE_SCOPE: drive
+          RCLONE_CONFIG_GDRIVE_TOKEN: ${{ secrets.RCLONE_DRIVE_TOKEN }}
+          RCLONE_CONFIG_GDRIVE_ROOT_FOLDER_ID: ${{ vars.DRIVE_RELEASES_FOLDER_ID || '12n-EPauga2K_tUo_VfY2fNgTySiXREld' }}
+        run: |
+          if [ -z "$RCLONE_CONFIG_GDRIVE_TOKEN" ]; then echo "Secret RCLONE_DRIVE_TOKEN fehlt – kein Drive-Backup"; exit 0; fi
+          curl -fsSL https://rclone.org/install.sh | sudo bash
+          git archive --format=zip -9 --prefix="pagurus-$VERSION/" -o "dist/pagurus-quellcode-$VERSION.zip" HEAD ':(exclude)bin'
+          rclone copy dist "gdrive:$VERSION" --include "*.zip" -v
