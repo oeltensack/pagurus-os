@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 D.Koch – Pagurus OS
 // IR-Sender (Variante DEV_IR): IR-Diode an GPIO4 (D4), optional IR-Empfaenger zum Anlernen.
 // Protokolle aus crankyoldgit/IRremoteESP8266 (LGPL-2.1): NEC, Samsung, Sony, RC5/RC6, Panasonic, LG,

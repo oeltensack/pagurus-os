@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright (C) 2026 D.Koch – Pagurus OS
 """Heizung: Warmwasser (Oelkessel mit Shelly-Logik-Script), Zirkulationspumpe und Raumheizer
 (Heizluefter/Badheizer mit Script v11, Konvektor mit Logik v1.6) an einer Stelle bedienen.

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright (C) 2026 D.Koch – Pagurus OS
 """Scripte der Shelly Gen2+ zentral verwalten: Uebersicht mit Version und Zustand, Code ansehen und bearbeiten,
 auf ein Geraet uebertragen, starten/stoppen, Autostart. Vor jedem Ueberschreiben sichert die Cloud den alten Code

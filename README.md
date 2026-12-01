@@ -153,37 +153,48 @@ committen und pushen. Die Geräte finden die neue Version über `update.json`.
 
 ## Lizenz
 
-Copyright (C) 2026 D.Koch
+Copyright (C) 2026 Daniel Koch
 
-Pagurus OS ist freie Software: Du kannst es unter den Bedingungen der **GNU General Public License**, wie von
-der Free Software Foundation veröffentlicht, weitergeben und/oder verändern – entweder gemäß **Version 3**
-der Lizenz oder (nach deiner Wahl) jeder späteren Version (`GPL-3.0-or-later`).
+Pagurus OS steht unter der **[PolyForm Noncommercial License 1.0.0](LICENSE)**.
 
-Pagurus OS wird in der Hoffnung verbreitet, dass es nützlich ist, aber **ohne jede Gewährleistung** – sogar
-ohne die implizite Gewährleistung der Marktfähigkeit oder der Eignung für einen bestimmten Zweck.
-Den vollständigen Lizenztext enthält [LICENSE](LICENSE).
+- ✅ **Erlaubt:** private Nutzung, Basteln, Ändern und Weitergeben für nicht-kommerzielle Zwecke – auch für
+  Vereine, Schulen, gemeinnützige und öffentliche Einrichtungen.
+- ❌ **Nicht erlaubt:** jede kommerzielle Nutzung, z. B. Verkauf, Einbau in Produkte, bezahlte Installation
+  oder Betrieb als kostenpflichtiger Dienst.
+- 💼 **Kommerzielle Lizenz:** auf Anfrage an [info@dakonet.de](mailto:info@dakonet.de).
+
+Pagurus OS wird **ohne jede Gewährleistung** bereitgestellt.
+
+> **Hinweis:** Versionen bis einschließlich Commit `e776a8a` wurden unter `GPL-3.0-or-later` veröffentlicht
+> und bleiben für diese Stände unter der GPL verfügbar. Alle späteren Versionen stehen ausschließlich unter
+> der PolyForm-Noncommercial-Lizenz.
 
 Verwendete Bibliotheken: ESP8266-Arduino-Core (LGPL-2.1), ArduinoJson (MIT), PubSubClient (MIT).
 Pagurus Cloud: FastAPI (MIT), Uvicorn (BSD), paho-mqtt (EPL-2.0/EDL-1.0), Eclipse Mosquitto (EPL-2.0/EDL-1.0).
+Diese Bibliotheken behalten ihre eigenen Lizenzen.
 
 ## Mitmachen
 
 Fehler, Wünsche und Erfahrungen mit weiteren Gen1-Modellen gern als
-**[Issue](https://github.com/oeltensack/pagurus-os/issues)**. Hilfreich ist dabei die Ausgabe von
+**[Issue](https://github.com/riffos-dev/pagurus/issues)**. Hilfreich ist dabei die Ausgabe von
 `http://<ip>/rpc/Shelly.GetDeviceInfo` und `http://<ip>/rpc/Shelly.GetStatus`.
-Pull Requests sind willkommen – bitte mit `pio run` bauen und am Gerät testen.
+Pull Requests sind willkommen – bitte mit `pio run` bauen und am Gerät testen. Mit einem Pull Request
+erklärst du dich einverstanden, dass dein Beitrag unter der Projektlizenz steht und vom Rechteinhaber
+zusätzlich unter anderen (auch kommerziellen) Lizenzen weitergegeben werden darf.
 
 ## English summary
 
-Pagurus OS is a free replacement firmware for first-generation **Shelly devices** (Shelly 1, 1PM, Plug,
+Pagurus OS is a source-available replacement firmware for first-generation **Shelly devices** (Shelly 1, 1PM, Plug,
 Plug S, Duo – ESP8266, 2 MB). It exposes the **Shelly Gen2/Gen3 RPC API** (`/rpc/Switch.Set`, `Switch.GetStatus`,
 webhooks, Gen2-style MQTT), so Gen2/Gen3 scripts can control old devices like new ones. It can be flashed
 over the air from the stock firmware or Tasmota with the included flasher, updates itself from this
 repository, and comes with an optional self-hosted **Pagurus Cloud** (Docker). UI and docs are in German.
+Licensed under the PolyForm Noncommercial License 1.0.0 – commercial use requires a separate license.
 
 ## Danke
 
 - **Tasmota** – Pinbelegungen, BL0937-Formeln und das Einstellungsformat, auf dem der WLAN-Import beruht
-- **mgos-to-tasmota** (Mark Dornbach, GPL-3.0) – der Flasher lädt es und ändert nur die Download-Adresse
+- **mgos-to-tasmota** (Mark Dornbach, GPL-3.0) – der Flasher lädt es zur Laufzeit und ändert nur die Download-Adresse
+  (das so erzeugte mg2hermit bleibt GPL-3.0 und ist nicht Teil dieses Repositorys)
   („mg2hermit“), um von der Original-Firmware direkt zu Pagurus OS zu wechseln
 - **ESPHome**-Gerätedatenbank – Pinbelegung der Duo

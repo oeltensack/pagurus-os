@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright (C) 2026 D.Koch – Pagurus OS
 """Shelly BLU (Bluetooth, BTHome) ueber Gen2+/Gen3-Shellys als Gateway – lokal, ohne Shelly Cloud.
 

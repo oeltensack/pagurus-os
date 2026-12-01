@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 D.Koch – Pagurus OS
 // Pagurus OS fuer ESP32 – Klimaanlagen am UART des WLAN-Moduls. Gemeinsamer Kern, die Anlage selbst
 // steckt in ac_tcl.h (TCL/Kesser, ESP32 mit DHT22) bzw. ac_midea.h (Midea/Dimstal, ESP32-C3).

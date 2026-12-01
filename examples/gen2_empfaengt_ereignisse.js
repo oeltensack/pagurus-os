@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 D.Koch – Pagurus OS
 // Script fuer Shelly Gen2/Gen3: empfaengt Ereignisse vom Altgeraet.
 //

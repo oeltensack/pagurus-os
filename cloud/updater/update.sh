@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Pagurus Cloud Updater: wartet auf data/update.request (von der Cloud-App angelegt),
 # holt den neuen Stand von GitHub und baut die Container neu.
 CLOUD="${HERMIT_CLOUD_DIR:?HERMIT_CLOUD_DIR fehlt}"
