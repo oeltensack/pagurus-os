@@ -1,6 +1,6 @@
 # Änderungen
 
-## Pagurus OS (unveröffentlicht): Alexa lokal
+## Pagurus OS 1.20.0
 - Neu: **Alexa ohne Cloud** als Zwischenlösung bis zur eigenen Sprachsteuerung (wie Tasmota *Emulation*), abschaltbar,
   Standard aus. *System → Alexa (lokal)* bzw. `Alexa.SetConfig`:
   `wemo` = je Kanal eine Belkin-WeMo-Steckdose (An/Aus), `hue` = Hue Bridge mit Lampen (Dimmer 2 mit Helligkeit,
