@@ -20,7 +20,7 @@
 #include <time.h>
 #include <vector>
 #include "device.h"
-#include "webui.h"
+#include "webui_gz.h"          // aus src/webui.h gepackt (esp32/gzip_ui.py vor dem Bauen)
 #include "tasmota_import.h"
 #include "mgos_import.h"
 #if HAS_DIM
@@ -44,7 +44,7 @@
 #endif
 
 // Alexa lokal (WeMo-/Hue-Emulation) – nicht bei Rollladen, Messfirmware und RF Bridge
-#define HAS_ALEXA (!IS_COVER && !IS_METER && !HAS_RF)
+#define HAS_ALEXA (!IS_COVER && !IS_METER && !HAS_RF && !LITE)
 
 // ======================= Konfiguration =======================
 struct Hook {
@@ -180,8 +180,10 @@ static const char* METHODS[] = {
 #endif
   "Sys.GetStatus", "Sys.GetConfig", "Sys.SetConfig",
   "WiFi.GetStatus", "WiFi.GetConfig", "WiFi.SetConfig", "WiFi.Scan",
+#if !LITE
   "Webhook.List", "Webhook.Create", "Webhook.Update", "Webhook.Delete",
   "Webhook.DeleteAll", "Webhook.ListSupported",
+#endif
   "MQTT.GetStatus", "MQTT.GetConfig", "MQTT.SetConfig",
 #if HAS_ALEXA
   "Alexa.GetStatus", "Alexa.GetConfig", "Alexa.SetConfig",
@@ -456,8 +458,10 @@ void fireHook(const Hook& h, const String& ev) {
 void mqttEvent(const String& ev, int cid);
 void fireEvent(const String& ev, int cid = 0) {
   mqttEvent(ev, cid);
+#if !LITE
   for (auto& h : cfg.hooks)
     if (h.enable && h.event == ev && h.cid == cid) fireHook(h, ev);
+#endif
 }
 
 void processQueue() {
@@ -1451,6 +1455,7 @@ void handlePm() {
 #endif
   }
   if (minute) { minuteStartMs = now; minuteTs = validTime() ? (time(nullptr) / 60) * 60 : 0; }
+#if !LITE
   for (auto& h : cfg.hooks) {
     if (!h.enable || !h.hasThr) continue;
     float ap = CH[(h.cid >= 0 && h.cid < NCH) ? h.cid : 0].apower;
@@ -1465,6 +1470,7 @@ void handlePm() {
       else if (ap > h.thr * 1.05f + 0.5f) h.armed = true;
     }
   }
+#endif
   bool dirty = false;
   for (int c = 0; c < NCH; c++) if (CH[c].energyWh - CH[c].energySavedWh > 0.01) dirty = true;
   if (now - lastEnergySaveMs > 900000UL && dirty) saveEnergy();
@@ -2287,6 +2293,7 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     for (auto s : METHODS) a.add(s);
     return 0;
   }
+#if !LITE
   if (m == "hermit.gpio") {
     // Diagnose: {"pin":5,"value":512} PWM 0..1023 ausgeben | {"pin":5} Pegel als Eingang lesen
     // | {"scan":true} alle freien Pins als Eingang lesen
@@ -2315,6 +2322,7 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     }
     return 0;
   }
+#endif
   if (m == "hermit.testimport") {
     // Diagnose: WLAN-Uebernahme erneut ausfuehren (aendert nichts). Passwort wird nie ausgegeben.
     String ss, pw;
@@ -2963,6 +2971,7 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
   }
 
   // ---- Webhook ----
+#if !LITE
   if (m == "webhook.listsupported") {
     JsonObject t = out["types"].to<JsonObject>();
     for (auto e : EVENTS) t[e].to<JsonObject>();
@@ -3018,6 +3027,7 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     out["rev"] = cfg.hookRev;
     return 0;
   }
+#endif
 
   err = "No handler for " + m;
   return 404;
@@ -3257,7 +3267,8 @@ void handleNotFound() {
 void setupServer() {
   server.on("/", HTTP_GET, []() {
     if (!checkAuth()) return;
-    server.send_P(200, "text/html; charset=utf-8", INDEX_HTML);
+    server.sendHeader("Content-Encoding", "gzip");
+    server.send_P(200, "text/html; charset=utf-8", (const char*)INDEX_HTML_GZ, INDEX_HTML_GZ_LEN);
   });
   server.on("/rpc", HTTP_POST, handleRpcPost);
   server.on("/rpc", HTTP_OPTIONS, []() {
