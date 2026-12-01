@@ -2226,6 +2226,7 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     if (c["mode"].is<const char*>()) {
       String v = c["mode"].as<const char*>();
       if (v != "off" && v != "wemo" && v != "hue") ERR(-103, "mode: off|wemo|hue");
+      if (v == "wemo" && !AX_WEMO) ERR(-103, "WeMo gibt es auf 1-MB-Geräten nicht – bitte hue");
       cfg.alexa = v;
     }
     saveCfg();

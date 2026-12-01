@@ -237,7 +237,7 @@ danach „Alexa, suche Geräte“. Nicht in der Rollladen- und der Messfirmware.
 | `wemo` | je Kanal eine Belkin-WeMo-Steckdose (An/Aus) | Kanal 1 auf Port 80, weitere auf 49153, 49154 … (max. 8) |
 | `hue` | Hue Bridge (API v1) auf Port 80, je Kanal eine Lampe | Dimmer 2: Helligkeit, Duo: Helligkeit + Farbtemperatur |
 
-Name in Alexa = Kanalname, sonst Gerätename (Shelly 2.5: „Name 1“/„Name 2“). RF Bridge: alle Einträge vom Typ
+Auf 1-MB-Geräten (RF Bridge, 1-MB-Steckdose, SP112) gibt es nur `hue` (Flash). Name in Alexa = Kanalname, sonst Gerätename (Shelly 2.5: „Name 1“/„Name 2“). RF Bridge: alle Einträge vom Typ
 Schalter (bei vielen Funksteckdosen besser `hue`). Nach einer Namensänderung erneut suchen lassen.
 Geschaltet wird mit Quelle `alexa` (Webhooks, MQTT und Cloud sehen das wie jede andere Schaltung).
 

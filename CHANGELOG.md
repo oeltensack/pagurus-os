@@ -1,6 +1,9 @@
 # Änderungen
 
-## Pagurus OS 1.20.1
+## Pagurus OS 1.20.2
+(1.20.1 wurde nicht veröffentlicht: die RF-Bridge-Firmware passte nicht mehr ins 1-MB-Update.)
+- 1-MB-Geräte (RF Bridge, 1-MB-Steckdose, SP112): Alexa nur als **Hue** – WeMo braucht zu viel Flash für das
+  Update über den Loader. War dort WeMo eingestellt, läuft Hue.
 - Alexa (WeMo/Hue): Geräte wurden vom Echo nicht gefunden. SSDP-Suche wie Tasmota tolerant ausgewertet
   (`ST` als Teilstring), Antwort mit kurzer Zufallspause, WLAN-Modem-Schlaf aus, solange Alexa an ist
   (sonst gehen Multicast-Pakete verloren). `setup.xml` wie Tasmota mit `presentationURL` und `metainfo`-Dienst.
