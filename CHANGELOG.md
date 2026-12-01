@@ -1,5 +1,8 @@
 # Änderungen
 
+## Pagurus OS 1.20.3
+- RF Bridge: Alexa entfernt (wird dort nicht gebraucht) – mehr Platz für das 1-MB-Update.
+
 ## Pagurus OS 1.20.2
 (1.20.1 wurde nicht veröffentlicht: die RF-Bridge-Firmware passte nicht mehr ins 1-MB-Update.)
 - 1-MB-Geräte (RF Bridge, 1-MB-Steckdose, SP112): Alexa nur als **Hue** – WeMo braucht zu viel Flash für das

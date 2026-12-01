@@ -43,8 +43,8 @@
 #define FW_VERSION "1.8.7"
 #endif
 
-// Alexa lokal (WeMo-/Hue-Emulation) – nicht bei Rollladen und Messfirmware
-#define HAS_ALEXA (!IS_COVER && !IS_METER)
+// Alexa lokal (WeMo-/Hue-Emulation) – nicht bei Rollladen, Messfirmware und RF Bridge
+#define HAS_ALEXA (!IS_COVER && !IS_METER && !HAS_RF)
 
 // ======================= Konfiguration =======================
 struct Hook {
