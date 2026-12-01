@@ -225,6 +225,31 @@ Format wie Shelly Gen2/Gen3. Eingeschaltet über die Oberfläche (*System → Cl
 Präfix und Client-ID sind standardmäßig die Geräte-ID (`hermit-1pm-a1b2c3`). Status wird bei jeder Änderung
 und sonst alle 15 s (Geräte mit Messung) bzw. 60 s gesendet. Ohne TLS – für das eigene Netz oder über WireGuard.
 
+## Alexa (lokal, optional)
+
+Zwischenlösung bis zur eigenen Sprachsteuerung – wie Tasmota *Emulation*. Kein Skill, keine Cloud: das Echo findet
+das Gerät per SSDP (UDP 1900) im eigenen Netz. Einschalten über *System → Alexa (lokal)* oder `Alexa.SetConfig`,
+danach „Alexa, suche Geräte“. Nicht in der Rollladen- und der Messfirmware.
+
+| Modus | Geräte in Alexa | |
+|---|---|---|
+| `off` | – | Standard, UDP 1900 bleibt zu |
+| `wemo` | je Kanal eine Belkin-WeMo-Steckdose (An/Aus) | Kanal 1 auf Port 80, weitere auf 49153, 49154 … (max. 8) |
+| `hue` | Hue Bridge (API v1) auf Port 80, je Kanal eine Lampe | Dimmer 2: Helligkeit, Duo: Helligkeit + Farbtemperatur |
+
+Name in Alexa = Kanalname, sonst Gerätename (Shelly 2.5: „Name 1“/„Name 2“). RF Bridge: alle Einträge vom Typ
+Schalter (bei vielen Funksteckdosen besser `hue`). Nach einer Namensänderung erneut suchen lassen.
+Geschaltet wird mit Quelle `alexa` (Webhooks, MQTT und Cloud sehen das wie jede andere Schaltung).
+
+| Methode | Parameter | |
+|---|---|---|
+| `Alexa.GetConfig` | – | `mode` |
+| `Alexa.SetConfig` | `config:{mode:"off"\|"wemo"\|"hue"}` | sofort wirksam |
+| `Alexa.GetStatus` | – | `mode`, `active`, `devices:[{name, port \| light, output}]` |
+
+Die Endpunkte `/setup.xml`, `/upnp/control/basicevent1`, `/description.xml` und `/api/…` sind ohne Passwort
+erreichbar (Alexa kann sich nicht anmelden) – nur bei eingeschalteter Emulation.
+
 ## Gen1-Endpunkte
 
 | Endpunkt | Wirkung |

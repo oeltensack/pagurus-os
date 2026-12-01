@@ -43,6 +43,9 @@
 #define FW_VERSION "1.8.7"
 #endif
 
+// Alexa lokal (WeMo-/Hue-Emulation) – nicht bei Rollladen und Messfirmware
+#define HAS_ALEXA (!IS_COVER && !IS_METER)
+
 // ======================= Konfiguration =======================
 struct Hook {
   int id = 0;
@@ -117,6 +120,7 @@ struct Cfg {
   String mqUser, mqPass;
   String mqClientId, mqPrefix;     // leer = Geraete-ID
   bool mqRpcNtf = true, mqStatusNtf = true;
+  String alexa = "off";            // Alexa lokal: off | wemo | hue
   std::vector<Hook> hooks;
   int nextHookId = 1;
   int hookRev = 0;
@@ -178,7 +182,10 @@ static const char* METHODS[] = {
   "WiFi.GetStatus", "WiFi.GetConfig", "WiFi.SetConfig", "WiFi.Scan",
   "Webhook.List", "Webhook.Create", "Webhook.Update", "Webhook.Delete",
   "Webhook.DeleteAll", "Webhook.ListSupported",
-  "MQTT.GetStatus", "MQTT.GetConfig", "MQTT.SetConfig"
+  "MQTT.GetStatus", "MQTT.GetConfig", "MQTT.SetConfig",
+#if HAS_ALEXA
+  "Alexa.GetStatus", "Alexa.GetConfig", "Alexa.SetConfig",
+#endif
 };
 
 // ======================= Laufzeit =======================
@@ -307,6 +314,7 @@ void saveCfg() {
   { JsonObject q = d["mq"].to<JsonObject>();
     q["en"] = cfg.mqEnable; q["srv"] = cfg.mqServer; q["u"] = cfg.mqUser; q["p"] = cfg.mqPass;
     q["cid"] = cfg.mqClientId; q["pre"] = cfg.mqPrefix; q["rn"] = cfg.mqRpcNtf; q["sn"] = cfg.mqStatusNtf; }
+  d["alexa"] = cfg.alexa;
   d["hnext"] = cfg.nextHookId; d["hrev"] = cfg.hookRev; d["rev"] = cfg.cfgRev;
   JsonArray ha = d["hooks"].to<JsonArray>();
   for (auto& h : cfg.hooks) {
@@ -367,6 +375,7 @@ void loadCfg() {
     cfg.mqEnable = q["en"] | false; cfg.mqServer = jstr(q["srv"], ""); cfg.mqUser = jstr(q["u"], ""); cfg.mqPass = jstr(q["p"], "");
     cfg.mqClientId = jstr(q["cid"], ""); cfg.mqPrefix = jstr(q["pre"], "");
     cfg.mqRpcNtf = q["rn"] | true; cfg.mqStatusNtf = q["sn"] | true; }
+  cfg.alexa = jstr(d["alexa"], "off");
   cfg.nextHookId = d["hnext"] | 1; cfg.hookRev = d["hrev"] | 0; cfg.cfgRev = d["rev"] | 0;
   cfg.hooks.clear();
   for (JsonObjectConst o : d["hooks"].as<JsonArrayConst>()) {
@@ -1815,6 +1824,10 @@ void handleUpdate() {
   }
 }
 
+#if HAS_ALEXA
+#include "alexa.h"
+#endif
+
 // ======================= Status-Objekte =======================
 void deviceInfo(JsonObject o) {
   if (cfg.name.length()) o["name"] = cfg.name; else o["name"] = nullptr;
@@ -2204,6 +2217,22 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     return 0;
   }
   if (m == "mqtt.getstatus") { mqttStatus(out.to<JsonObject>()); return 0; }
+#if HAS_ALEXA
+  if (m == "alexa.getstatus") { alexaStatus(out.to<JsonObject>()); return 0; }
+  if (m == "alexa.getconfig") { out["mode"] = cfg.alexa; return 0; }
+  if (m == "alexa.setconfig") {
+    JsonVariantConst c = p["config"];
+    if (!c.is<JsonObjectConst>()) ERR(-103, "config fehlt");
+    if (c["mode"].is<const char*>()) {
+      String v = c["mode"].as<const char*>();
+      if (v != "off" && v != "wemo" && v != "hue") ERR(-103, "mode: off|wemo|hue");
+      cfg.alexa = v;
+    }
+    saveCfg();
+    out["restart_required"] = false;
+    return 0;
+  }
+#endif
   if (m == "mqtt.getconfig") { mqttConfig(out.to<JsonObject>()); return 0; }
   if (m == "mqtt.setconfig") {
     JsonVariantConst c = p["config"];
@@ -3142,6 +3171,9 @@ void gen1Status() {
 void handleNotFound() {
   String uri = server.uri();
   if (uri.startsWith("/rpc/")) { handleRpcGet(uri.substring(5)); return; }
+#if HAS_ALEXA
+  if (alexaHttp()) return;                  // ohne Passwort, Alexa kann sich nicht anmelden
+#endif
 #if IS_COVER
   if (uri == "/roller/0" || uri == "/roller") {
     // Gen1: go=open|close|stop|to_pos (roller_pos=0..100), duration=s
@@ -3740,6 +3772,9 @@ void loop() {
   handleLed();
   processQueue();
   handleMqtt();
+#if HAS_ALEXA
+  alexaLoop();
+#endif
   handleUpdate();
   if (rebootAt && (int32_t)(millis() - rebootAt) >= 0) {
     saveEnergy();
