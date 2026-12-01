@@ -368,7 +368,7 @@ bool updCheck() {
   http.end();
   if (e) { updErr = String("update.json ungültig (") + e.c_str() + ")"; return false; }
   JsonVariantConst f = d["files"][DEV_VARIANT];
-  String ver = jstr(d["version"], "");
+  String ver = jstr(f["version"], jstr(d["version"], "").c_str());   // eigene Version je Variante (Vorab-Stand) hat Vorrang
   if (!ver.length() || !f["url"].is<const char*>()) { updErr = "Keine Datei für " DEV_VARIANT; return false; }
   if (verCmp(ver, FW_VERSION) > 0) {
     updAvailVer = ver; updAvailUrl = resolveUrl(cfg.updUrl, f["url"].as<const char*>());

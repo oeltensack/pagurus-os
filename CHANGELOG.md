@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus OS 1.19.9 (vorab: nur `pagurus-ir-esp32`)
+- ESP32: Eine Variante kann in `update.json` eine eigene `version` haben (Vorab-Stand einzelner Varianten,
+  ohne dass alle anderen Geräte ein Update angeboten bekommen). Gilt ab dieser Firmware.
+- IR-Sender: Ventilatoren mit An/Aus + Plus/Minus, Signal invertierbar.
+
 ## Pagurus OS 1.19.8 (vorab: nur `pagurus-ir-esp32`)
 - Neue Variante **`pagurus-ir-esp32`**: IR-Sender am ESP32, IR-Diode an GPIO4 (D4). Sendet NEC, Samsung, Sony,
   RC5/RC6, LG, Panasonic, JVC, Klima-Protokolle (Zustand als Hex), RAW und Pronto (IRremoteESP8266 2.8.6).
