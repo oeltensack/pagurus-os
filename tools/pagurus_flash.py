@@ -599,22 +599,18 @@ def flash_esphome(dev, args, variant, fw):
     """ESPHome (Web-Server mit OTA): ESPHome legt seine WLAN-Daten nicht im ESP ab – sie muessen mitgegeben werden."""
     if not getattr(args, "ssid", None):
         die("Von ESPHome lassen sich keine WLAN-Daten übernehmen – WLAN-Name und Passwort angeben")
-    if variant in ONE_MB:
-        name, data, ok = loader_with_wifi(variant, args)
-        if not ok:
-            die("Loader-Datei ohne WLAN-Platzhalter – aktuelle Dateien (ab 1.19.7) verwenden")
-        log("ESPHome erkannt – spiele Pagurus Loader (1 MB) mit WLAN-Daten auf …")
-        esphome_upload(dev, name, data)
-        time.sleep(10)
-        if not wait_for(lambda: is_loader(dev.get("/")[1]), 180, "Pagurus Loader"):
-            die("Loader meldet sich nicht unter der alten IP – er installiert Pagurus OS nach 60 s selbst aus dem "
-                "Internet; danach erscheint das Gerät als hermit-… im Netz (Scanner)")
-        flash_loader(dev, args, variant, fw)
-        return
-    log("ESPHome erkannt – spiele Pagurus OS auf …")
-    esphome_upload(dev, f"{variant}.bin", fw)
-    time.sleep(8)
-    wait_hermit(dev, 180, getattr(args, "mac", ""))
+    # Immer ueber den Loader: ESPHome-Builds fuer Shelly sind oft mit 1-MB-Layout (esp01_1m) gebaut –
+    # dann passt Pagurus OS (~630 KB) nicht als OTA-Bild hinein und ESPHome verwirft es ohne Meldung.
+    name, data, ok = loader_with_wifi(variant, args)
+    if not ok:
+        die("Loader-Datei ohne WLAN-Platzhalter – aktuelle Dateien (ab 1.19.7) verwenden")
+    log("ESPHome erkannt – spiele Pagurus Loader mit WLAN-Daten auf …")
+    esphome_upload(dev, name, data)
+    time.sleep(10)
+    if not wait_for(lambda: is_loader(dev.get("/")[1]), 180, "Pagurus Loader"):
+        die("Loader meldet sich nicht unter der alten IP – im WLAN nach hermit-loader-… suchen (Scanner) "
+            "oder Zugangspunkt hermit-loader-… → http://192.168.33.1")
+    flash_loader(dev, args, variant, fw)
 
 
 def flash_tasmota(dev, args, variant, fw):
