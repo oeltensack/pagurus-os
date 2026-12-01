@@ -527,6 +527,7 @@ void handleRpcGet(const String& method) {
   for (int i = 0; i < server.args(); i++) {
     String k = server.argName(i), v = server.arg(i);
     if (v == "true" || v == "false") p[k] = v == "true";
+    else if (v.length() && (isdigit(v[0]) || v[0] == '-') && v.indexOf('.') < 0 && String(v.toInt()) == v) p[k] = v.toInt();   // ganze Zahl (id=0)
     else if (v.length() && (isdigit(v[0]) || v[0] == '-') && v.toFloat() == v.toFloat()) p[k] = v.toFloat();
     else if (v.startsWith("{") || v.startsWith("[")) { JsonDocument t; if (!deserializeJson(t, v)) p[k] = t; else p[k] = v; }
     else p[k] = v;

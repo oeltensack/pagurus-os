@@ -1,5 +1,8 @@
 # Änderungen
 
+## Pagurus OS 1.19.10 (vorab: nur `pagurus-ir-esp32`)
+- ESP32: RPC per GET liest ganze Zahlen als Ganzzahl (`/rpc/Fan.Toggle?id=0` fand die id 0 nicht).
+
 ## Pagurus OS 1.19.9 (vorab: nur `pagurus-ir-esp32`)
 - ESP32: Eine Variante kann in `update.json` eine eigene `version` haben (Vorab-Stand einzelner Varianten,
   ohne dass alle anderen Geräte ein Update angeboten bekommen). Gilt ab dieser Firmware.
