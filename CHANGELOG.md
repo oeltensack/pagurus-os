@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus OS 1.20.1
+- Alexa (WeMo/Hue): Geräte wurden vom Echo nicht gefunden. SSDP-Suche wie Tasmota tolerant ausgewertet
+  (`ST` als Teilstring), Antwort mit kurzer Zufallspause, WLAN-Modem-Schlaf aus, solange Alexa an ist
+  (sonst gehen Multicast-Pakete verloren). `setup.xml` wie Tasmota mit `presentationURL` und `metainfo`-Dienst.
+- `Alexa.GetStatus` zeigt eine Diagnose (`diag`: Suchanfragen, beantwortet, `setup.xml` abgerufen, geschaltet,
+  letzter Absender) – auch in der Karte *Alexa (lokal)*.
+
 ## Pagurus OS 1.20.0
 - Neu: **Alexa ohne Cloud** als Zwischenlösung bis zur eigenen Sprachsteuerung (wie Tasmota *Emulation*), abschaltbar,
   Standard aus. *System → Alexa (lokal)* bzw. `Alexa.SetConfig`:

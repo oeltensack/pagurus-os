@@ -15,6 +15,9 @@ WiFiUDP axUdp;
 bool axUdpUp = false;
 IPAddress axIp;
 std::vector<ESP8266WebServer*> axSrv;         // WeMo ab Kanal 2 (Port 49153 …)
+// Diagnose fuer Alexa.GetStatus: wo bleibt die Suche haengen?
+struct { uint32_t search = 0, answered = 0, setup = 0, control = 0; String st, from, last; uint32_t lastMs = 0; } axDiag;
+static void axNote(const String& what) { axDiag.last = what; axDiag.lastMs = millis(); }
 
 static bool axWemo() { return cfg.alexa == "wemo"; }
 static bool axHue() { return cfg.alexa == "hue"; }
@@ -76,28 +79,34 @@ static String axBody(ESP8266WebServer& s) { return s.arg("plain"); }
 
 // ======================= WeMo =======================
 static void wemoSetup(ESP8266WebServer& s, int i) {
+  axDiag.setup++; axNote("setup.xml " + String(i) + " von " + s.client().remoteIP().toString());
   String x = F("<?xml version=\"1.0\"?><root xmlns=\"urn:Belkin:device-1-0\"><device>"
                "<deviceType>urn:Belkin:device:controllee:1</deviceType><friendlyName>");
   x += axXml(axName(i));
   x += F("</friendlyName><manufacturer>Belkin International Inc.</manufacturer><modelName>Socket</modelName>"
          "<modelNumber>3.1415</modelNumber><modelDescription>Belkin Plugin Socket 1.0</modelDescription><UDN>uuid:Socket-1_0-");
   x += axSerial(i); x += F("</UDN><serialNumber>"); x += axSerial(i);
-  x += F("</serialNumber><binaryState>"); x += axOn(i) ? '1' : '0';
+  x += F("</serialNumber><presentationURL>http://"); x += WiFi.localIP().toString();
+  x += F(":80/</presentationURL><binaryState>"); x += axOn(i) ? '1' : '0';
   x += F("</binaryState><serviceList><service><serviceType>urn:Belkin:service:basicevent:1</serviceType>"
          "<serviceId>urn:Belkin:serviceId:basicevent1</serviceId><controlURL>/upnp/control/basicevent1</controlURL>"
          "<eventSubURL>/upnp/event/basicevent1</eventSubURL><SCPDURL>/eventservice.xml</SCPDURL></service>"
-         "</serviceList></device></root>");
+         "<service><serviceType>urn:Belkin:service:metainfo:1</serviceType><serviceId>urn:Belkin:serviceId:metainfo1</serviceId>"
+         "<controlURL>/upnp/control/metainfo1</controlURL><eventSubURL>/upnp/event/metainfo1</eventSubURL>"
+         "<SCPDURL>/metainfoservice.xml</SCPDURL></service></serviceList></device></root>");
   s.send(200, "text/xml", x);
 }
 
 static void wemoControl(ESP8266WebServer& s, int i) {
   String b = axBody(s);
+  axDiag.control++;
   const char* act = "Get";
   if (b.indexOf("SetBinaryState") >= 0) {
     act = "Set";
     int p = b.indexOf("<BinaryState>");
     if (p >= 0) { char v = b.charAt(p + 13); if (v == '1') axSet(i, 1, -1, -1); else if (v == '0') axSet(i, 0, -1, -1); }
   }
+  axNote(String(act) + "BinaryState " + String(i) + " von " + s.client().remoteIP().toString());
   String x = F("<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" "
                "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body><u:");
   x += act; x += F("BinaryStateResponse xmlns:u=\"urn:Belkin:service:basicevent:1\"><BinaryState>");
@@ -115,12 +124,21 @@ static const char WEMO_SCPD[] PROGMEM =
   "</actionList><serviceStateTable><stateVariable sendEvents=\"yes\"><name>BinaryState</name><dataType>Boolean</dataType>"
   "<defaultValue>0</defaultValue></stateVariable></serviceStateTable></scpd>";
 
+static const char WEMO_META[] PROGMEM =
+  "<?xml version=\"1.0\"?><scpd xmlns=\"urn:Belkin:service-1-0\"><specVersion><major>1</major><minor>0</minor></specVersion>"
+  "<actionList><action><name>GetMetaInfo</name><argumentList><retval/><name>GetMetaInfo</name>"
+  "<relatedStateVariable>MetaInfo</relatedStateVariable><direction>in</direction></argumentList></action></actionList>"
+  "<serviceStateTable><stateVariable sendEvents=\"yes\"><name>MetaInfo</name><dataType>string</dataType>"
+  "<defaultValue>0</defaultValue></stateVariable></serviceStateTable></scpd>";
+
 static bool wemoHttp(ESP8266WebServer& s, int i) {
   if (i >= axN()) return false;
   const String& u = s.uri();
   if (u == "/setup.xml") { wemoSetup(s, i); return true; }
   if (u == "/upnp/control/basicevent1") { wemoControl(s, i); return true; }
   if (u == "/eventservice.xml") { s.send_P(200, "text/xml", WEMO_SCPD); return true; }
+  if (u == "/metainfoservice.xml") { s.send_P(200, "text/xml", WEMO_META); return true; }
+  if (u == "/upnp/control/metainfo1") { s.send(200, "text/xml", ""); return true; }
   if (u == "/upnp/event/basicevent1") { s.send(200, "text/plain", ""); return true; }
   return false;
 }
@@ -168,6 +186,7 @@ static void hueErr(ESP8266WebServer& s, int type, const String& addr, const Stri
 }
 
 static void hueState(ESP8266WebServer& s, int key, int i) {
+  axDiag.control++; axNote("Lampe " + String(key + 1) + " schalten von " + s.client().remoteIP().toString());
   JsonDocument req, res;
   if (deserializeJson(req, axBody(s)) || !req.is<JsonObject>()) { hueErr(s, 2, "/lights/" + String(key + 1) + "/state", "body contains invalid json"); return; }
   res.to<JsonArray>();
@@ -203,6 +222,7 @@ static const char HUE_DESC[] PROGMEM =
 static bool hueHttp(ESP8266WebServer& s) {
   String u = s.uri();
   if (u == "/description.xml") {
+    axDiag.setup++; axNote("description.xml von " + s.client().remoteIP().toString());
     String x = FPSTR(HUE_DESC);
     String m = macStr; m.toLowerCase();
     x.replace("%IP%", WiFi.localIP().toString()); x.replace("%SN%", m); x.replace("%UUID%", axHueUuid());
@@ -260,7 +280,7 @@ static void axSend(const String& r) {
 
 static void wemoAnswer(const String& st) {
   String ip = WiFi.localIP().toString();
-  bool belkin = st.indexOf("urn:belkin:device") >= 0;
+  bool belkin = st.indexOf("belkin") >= 0;
   for (int i = 0; i < axWemoN(); i++) {
     String sti = belkin ? "urn:Belkin:device:**" : "upnp:rootdevice";
     String r = F("HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=86400\r\nDATE: Fri, 15 Apr 2016 04:56:29 GMT\r\nEXT:\r\nLOCATION: http://");
@@ -293,14 +313,19 @@ static void axSsdp() {
   if (n <= 0) return;
   b[n] = 0;
   String p(b); p.toLowerCase();
-  if (!p.startsWith("m-search")) return;
-  int k = p.indexOf("\nst:");
-  if (k < 0) return;
-  int e = p.indexOf('\r', k);
-  String st = p.substring(k + 4, e < 0 ? p.length() : e); st.trim();
-  bool any = st == "ssdp:all" || st == "upnp:rootdevice" || st == "ssdp:discover";
-  if (axWemo() && (any || st.startsWith("urn:belkin:device"))) wemoAnswer(st);
-  else if (axHue() && (any || st == "urn:schemas-upnp-org:device:basic:1")) hueAnswer();
+  if (p.indexOf("m-search") < 0) return;
+  axDiag.search++;
+  int k = p.indexOf("st:");
+  while (k > 0 && p[k - 1] != '\n') k = p.indexOf("st:", k + 1);   // Kopfzeile "ST:", nicht "HOST:"
+  int e = k < 0 ? -1 : p.indexOf('\r', k);
+  String st = k < 0 ? "" : p.substring(k + 3, e < 0 ? p.length() : e); st.trim();
+  axDiag.st = st; axDiag.from = axUdp.remoteIP().toString() + ":" + String(axUdp.remotePort());
+  // wie Tasmota: nach Teilstrings suchen (Echos schreiben ST unterschiedlich)
+  bool any = st.indexOf("rootdevice") >= 0 || st.indexOf("ssdp:all") >= 0 || st.indexOf("ssdpsearch:all") >= 0;
+  bool ok = false;
+  if (axWemo() && (any || st.indexOf("belkin") >= 0)) { delay(random(5, 40)); wemoAnswer(st); ok = true; }
+  else if (axHue() && (any || st.indexOf(":device:basic:1") >= 0)) { delay(random(5, 40)); hueAnswer(); ok = true; }
+  if (ok) { axDiag.answered++; axNote("Suche beantwortet: " + st + " an " + axDiag.from); }
 }
 
 // ======================= Ein/Aus, Schleife =======================
@@ -309,11 +334,12 @@ static void axStopSrv() { for (auto s : axSrv) { s->stop(); delete s; } axSrv.cl
 void alexaLoop() {
   bool want = cfg.alexa != "off" && WiFi.status() == WL_CONNECTED && !apActive && axN() > 0;
   if (!want || axIp != WiFi.localIP()) {
-    if (axUdpUp) { axUdp.stop(); axUdpUp = false; }
+    if (axUdpUp) { axUdp.stop(); axUdpUp = false; if (!want) WiFi.setSleepMode(WIFI_MODEM_SLEEP); }
     axStopSrv();
     if (!want) return;
   }
   if (!axUdpUp) {
+    WiFi.setSleepMode(WIFI_NONE_SLEEP);        // im Modem-Schlaf gehen Multicast-Pakete (SSDP) verloren
     axIp = WiFi.localIP();
     axUdpUp = axUdp.beginMulticast(axIp, IPAddress(239, 255, 255, 250), 1900);
     if (!axUdpUp) return;
@@ -345,4 +371,9 @@ void alexaStatus(JsonObject o) {
     x["output"] = axOn(i);
   }
   if (axWemo() && axN() > AX_MAX_WEMO) o["skipped"] = axN() - AX_MAX_WEMO;
+  if (axUdpUp) o["ip"] = axIp.toString();
+  JsonObject g = o["diag"].to<JsonObject>();
+  g["searches"] = axDiag.search; g["answered"] = axDiag.answered; g["setup_fetched"] = axDiag.setup; g["controls"] = axDiag.control;
+  if (axDiag.st.length()) { g["last_st"] = axDiag.st; g["last_from"] = axDiag.from; }
+  if (axDiag.last.length()) { g["last"] = axDiag.last; g["last_ago"] = (millis() - axDiag.lastMs) / 1000; }
 }
