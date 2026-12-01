@@ -9,6 +9,10 @@
 #pragma once
 #include <WiFiUdp.h>
 
+// 1-MB-Geraete: nur Hue (WeMo kostet Flash, das 1-MB-Update braucht Platz fuer Loader + Firmware)
+#ifndef AX_WEMO
+#define AX_WEMO (!FLASH_1M)
+#endif
 #define AX_MAX_WEMO 8                         // je WeMo ein eigener Port – bei mehr Geraeten Hue verwenden
 
 WiFiUDP axUdp;
@@ -19,7 +23,7 @@ std::vector<ESP8266WebServer*> axSrv;         // WeMo ab Kanal 2 (Port 49153 …
 struct { uint32_t search = 0, answered = 0, setup = 0, control = 0; String st, from, last; uint32_t lastMs = 0; } axDiag;
 static void axNote(const String& what) { axDiag.last = what; axDiag.lastMs = millis(); }
 
-static bool axWemo() { return cfg.alexa == "wemo"; }
+static bool axWemo() { return AX_WEMO && cfg.alexa == "wemo"; }
 static bool axHue() { return cfg.alexa == "hue"; }
 
 // ---- Geraeteliste: Index i = 0..axN()-1, axKey(i) = feste Nummer (Hue-Lampe axKey+1) ----
@@ -332,6 +336,7 @@ static void axSsdp() {
 static void axStopSrv() { for (auto s : axSrv) { s->stop(); delete s; } axSrv.clear(); }
 
 void alexaLoop() {
+  if (!AX_WEMO && cfg.alexa == "wemo") cfg.alexa = "hue";   // 1 MB: WeMo-Einstellung von 1.20.0 weiterfuehren
   bool want = cfg.alexa != "off" && WiFi.status() == WL_CONNECTED && !apActive && axN() > 0;
   if (!want || axIp != WiFi.localIP()) {
     if (axUdpUp) { axUdp.stop(); axUdpUp = false; if (!want) WiFi.setSleepMode(WIFI_MODEM_SLEEP); }
@@ -362,6 +367,7 @@ void alexaLoop() {
 
 void alexaStatus(JsonObject o) {
   o["mode"] = cfg.alexa; o["active"] = axUdpUp;
+  JsonArray md = o["modes"].to<JsonArray>(); md.add("off"); if (AX_WEMO) md.add("wemo"); md.add("hue");
   JsonArray a = o["devices"].to<JsonArray>();
   int n = axWemo() ? axWemoN() : axN();
   for (int i = 0; i < n; i++) {
