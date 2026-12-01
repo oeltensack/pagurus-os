@@ -411,6 +411,19 @@ async def dev_switch(dev: str, request: Request):
     return {"result": res}
 
 
+@app.post("/api/devices/{dev}/fan")
+async def dev_fan(dev: str, request: Request):
+    """Deckenventilator (Pagurus OS IR-Sender): an/aus, Stufe, Plus/Minus, Licht, Drehrichtung."""
+    need(request, "user")
+    not_locked(get_dev(dev))
+    d = await request.json()
+    try:
+        res = await asyncio.to_thread(BUS.fan, dev, str(d.get("action") or ""), d.get("speed"))
+    except Exception as e:
+        raise HTTPException(502, str(e))
+    return {"result": res}
+
+
 @app.post("/api/devices/{dev}/climate")
 async def dev_climate(dev: str, request: Request):
     """Klimaanlage (Pagurus OS ESP32): Modus, Solltemperatur, Luefter, Swing, Eco/Turbo/Leise/Nacht."""

@@ -22,7 +22,7 @@ MQTT_PORT = int(os.environ.get("MQTT_PORT", "1883"))
 MQTT_USER = os.environ.get("MQTT_USER", "")
 MQTT_PASS = os.environ.get("MQTT_PASS", "")
 SRC = "hermit-cloud"
-MAIN_COMPS = ("switch:", "cct:", "light:", "cover:", "climate:", "pm1:")
+MAIN_COMPS = ("switch:", "cct:", "light:", "cover:", "climate:", "pm1:", "fan:")   # fan: Deckenventilator (Pagurus IR)
 METER_COMPS = ("pm1:",)                   # reine Messgeraete (Plus PM Mini, Mini PM G3): kein Schalten
 
 
@@ -244,7 +244,8 @@ class Bus:
         topics = set(self.topics.pop(dev, set()))
         topics |= {f"{dev}/online", f"{dev}/info", f"{dev}/status/sys", f"{dev}/status/wifi",
                    f"{dev}/status/mqtt", f"{dev}/status/switch:0", f"{dev}/status/switch:1",
-                   f"{dev}/status/input:0", f"{dev}/status/cover:0", f"{dev}/status/light:0", f"{dev}/status/cct:0"}
+                   f"{dev}/status/input:0", f"{dev}/status/cover:0", f"{dev}/status/light:0", f"{dev}/status/cct:0",
+                   f"{dev}/status/fan:0", f"{dev}/status/ir:0"}
         if self.connected:
             for t in topics:
                 self.c.publish(t, b"", retain=True)
@@ -340,6 +341,36 @@ class Bus:
         finally:
             self.wait.pop(rid, None)
 
+    # ---- Deckenventilator (Pagurus OS IR-Sender, fan:<n>) ----
+    def fan(self, dev, action, speed=None):
+        """action: toggle | on | off | up | down | speed | light | light_on | light_off | reverse"""
+        r = q("SELECT comp FROM devices WHERE id=?", (dev,), one=True)
+        if not r or not (r["comp"] or "").startswith("fan:"):
+            raise RuntimeError(f"{dev_name(dev)} ist kein Ventilator")
+        comp = r["comp"]
+        p = {"id": int(comp.split(":")[1])}
+        if action == "toggle":
+            res = self.rpc(dev, "Fan.Toggle", p)
+        elif action in ("on", "off"):
+            res = self.rpc(dev, "Fan.Set", {**p, "on": action == "on"}, timeout=10)
+        elif action == "speed":
+            res = self.rpc(dev, "Fan.Set", {**p, "speed": int(speed)}, timeout=10)   # Plus/Minus: mehrere Tastendruecke
+        elif action in ("up", "down"):
+            res = self.rpc(dev, "Fan.Up" if action == "up" else "Fan.Down", p)
+        elif action == "light":
+            res = self.rpc(dev, "Fan.LightToggle", p)
+        elif action in ("light_on", "light_off"):
+            res = self.rpc(dev, "Fan.Set", {**p, "light": action == "light_on"})
+        elif action == "reverse":
+            res = self.rpc(dev, "Fan.Reverse", p)
+        else:
+            raise RuntimeError(f"Unbekannte Aktion {action}")
+        try:
+            set_status(dev, comp, self.rpc(dev, "Fan.GetStatus", p), merge=True)
+        except Exception:
+            pass
+        return res
+
     # ---- Schalten (fuer Oberflaeche, Zeitplaene, Regeln) ----
     def switch(self, dev, on=None, brightness=None, cover=None, pos=None):
         r = q("SELECT comp, status FROM devices WHERE id=?", (dev,), one=True)
@@ -365,7 +396,7 @@ class Bus:
             except Exception:
                 pass
             return res
-        m = {"switch": "Switch", "cct": "CCT", "light": "Light", "climate": "Climate"}.get(kind, "Switch")
+        m = {"switch": "Switch", "cct": "CCT", "light": "Light", "climate": "Climate", "fan": "Fan"}.get(kind, "Switch")
         if brightness is not None and kind in ("light", "cct"):
             b = max(0, min(100, int(round(float(brightness)))))
             p = {"id": int(cid), "brightness": b} if b > 0 else {"id": int(cid), "on": False}
