@@ -6,3 +6,4 @@ dist/
 __pycache__/
 *.pyc
 android/
+src/webui_gz.h

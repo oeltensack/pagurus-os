@@ -192,6 +192,7 @@
   #define DEV_PREFIX   "hermit-sp112"
   #define DEV_MODEL    "HERMIT-SP112"
   #define DEV_APP      "SP112"
+  #define LITE         1      // abgespeckt: keine Aktionen (Webhooks), kein Alexa – alles kommt aus der Cloud
   #define GEN1_TYPE    "SP112"
   #define FLASH_1M     1
   #define NCH          2
@@ -347,6 +348,9 @@
 #endif
 #ifndef HAS_RF
   #define HAS_RF 0
+#endif
+#ifndef LITE
+  #define LITE 0
 #endif
 #ifndef FLASH_1M
   #define FLASH_1M 0

@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus OS 1.20.4
+- Weboberfläche wird gepackt (gzip) ausgeliefert: alle ESP8266-Geräte ca. 36 KB kleiner, mehr Reserve für das 1-MB-Update.
+- Gosund SP112 abgespeckt: keine Aktionen (Webhooks, auch Leistungsschwellen) und kein Alexa, keine GPIO-Diagnose.
+  Schalten, Messung, MQTT/RPC, Gen1-Status und Updates bleiben – Abläufe kommen aus der Cloud.
+  Der Reiter *Aktionen* wird ausgeblendet. Zusammen ca. 53 KB kleiner.
+
 ## Pagurus OS 1.20.3
 - RF Bridge: Alexa entfernt (wird dort nicht gebraucht) – mehr Platz für das 1-MB-Update.
 
