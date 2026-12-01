@@ -44,9 +44,9 @@ textarea{width:100%;padding:9px;border-radius:6px;border:1px solid var(--b);back
 <div class="row"><button class="bt p" onclick="saveE()">Speichern</button><button class="bt" onclick="clrE()">Leeren</button><button class="bt" id="e_ts" onclick="run(()=>rpc('IR.Send',{code:$('e_1').value}),'Gesendet')">Code testen</button></div></div>
 </section>
 <section class="tab" id="d"><div class="card"><h2>Anschluss</h2>
-<div class="g2"><div><label>IR-Diode (Sender) GPIO</label><input id="d_tx" type="number" min="0" max="33"><div class="row" style="align-items:center;margin:6px 0 0"><input type="checkbox" id="d_inv" style="width:auto"><span class="l">Signal invertieren (Treiber aktiv low)</span></div></div><div><label>IR-Empfänger GPIO (-1 = keiner)</label><input id="d_rx" type="number" min="-1" max="39"></div></div>
+<div class="g2"><div><label>IR-Diode (Sender) GPIO</label><input id="d_tx" type="number" min="0" max="39"><div class="row" style="align-items:center;margin:6px 0 0"><input type="checkbox" id="d_inv" style="width:auto"><span class="l">Signal invertieren (Treiber aktiv low)</span></div></div><div><label>IR-Empfänger GPIO (-1 = keiner)</label><input id="d_rx" type="number" min="-1" max="39"></div></div>
 <label>Wiederholungen (0 = Standard des Protokolls)</label><input id="d_rp" type="number" min="0" max="20">
-<div class="l">Standard: Sender an GPIO4 (D4). Empfänger z. B. TSOP/VS1838B an GPIO 14 oder 34. Pin-Änderung startet neu.</div>
+<div class="l">ESP32 DevKit: Sender GPIO4 (D4), Empfänger z. B. GPIO14 oder 34. D1 mini: Sender GPIO14 (D5), Empfänger z. B. GPIO4 (D2) oder GPIO5 (D1). Pin-Änderung startet neu.</div>
 <div class="row"><button class="bt p" onclick="saveD()">Speichern</button></div></div></section>
 <section class="tab" id="w"><div class="card"><h2>WLAN</h2>
 <div id="ws" class="l"></div><label>Netz</label><select id="w_s"></select><button class="bt" style="margin-top:6px" onclick="scan()">Netze suchen</button>

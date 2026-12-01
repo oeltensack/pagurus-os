@@ -10,18 +10,36 @@
 //   temperature:0  DHT22 (nur TCL-Variante)
 //   humidity:0     DHT22 (nur TCL-Variante)
 #include <Arduino.h>
+#ifdef ESP8266
+// ESP8266 (z. B. Wemos D1 mini) – nur Variante DEV_IR. Gleiche Schnittstellen ueber kleine Anpassungen.
+#include <ESP8266WiFi.h>
+#include <ESP8266WebServer.h>
+#include <ESP8266mDNS.h>
+#include <ESP8266HTTPClient.h>
+#include <WiFiClientSecureBearSSL.h>
+#include <bearssl/bearssl_hash.h>
+typedef ESP8266WebServer WebServer;
+typedef BearSSL::WiFiClientSecure WiFiClientSecure;
+#define UPDATE_SIZE_UNKNOWN ((ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000)
+#else
 #include <WiFi.h>
 #include <WebServer.h>
-#include <DNSServer.h>
 #include <ESPmDNS.h>
-#include <Preferences.h>
-#include <PubSubClient.h>
-#include <ArduinoJson.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <Update.h>
 #include <mbedtls/sha256.h>
+#endif
+#include <DNSServer.h>
+#include <Preferences.h>
+#include <PubSubClient.h>
+#include <ArduinoJson.h>
 #include <time.h>
+#ifdef ESP8266
+inline void updAbort() { Update.end(false); }        // ESP8266: kein abort(), end() ohne Abschluss verwirft
+#else
+inline void updAbort() { Update.abort(); }
+#endif
 #ifdef DEV_DISPLAY
 #include "webui_disp_gz.h"
 #elif defined(DEV_IR)
@@ -45,6 +63,13 @@
 #define DEV_MODEL   "PAGURUS-AZTOUCH-ESP32"
 #define DEV_VARIANT "pagurus-aztouch-esp32"
 #define DEV_APP     "HeatDisplay"
+#define DEF_BEEP    false
+#elif defined(DEV_IR) && defined(ESP8266)
+// IR-Sender am Wemos D1 mini (ESP8266) – IR-Diode an GPIO14 (D5)
+#define DEV_PREFIX  "pagurus-ir"
+#define DEV_MODEL   "PAGURUS-IR-D1MINI"
+#define DEV_VARIANT "pagurus-ir-d1mini"
+#define DEV_APP     "IrBlaster"
 #define DEF_BEEP    false
 #elif defined(DEV_IR)
 // IR-Sender am ESP32 – IR-Diode an GPIO4 (D4)
@@ -188,7 +213,11 @@ void deviceInfo(JsonObject o) {
 
 void sysStatus(JsonObject o) {
   o["mac"] = mac; o["uptime"] = millis() / 1000;
+#ifdef ESP8266
+  o["ram_free"] = ESP.getFreeHeap(); o["ram_size"] = 81920;
+#else
   o["ram_free"] = ESP.getFreeHeap(); o["ram_size"] = ESP.getHeapSize();
+#endif
   o["fs_size"] = 0; o["fs_free"] = 0;
   JsonObject u = o["available_updates"].to<JsonObject>();
   if (updAvailVer.length()) u["stable"]["version"] = updAvailVer;
@@ -203,7 +232,9 @@ void wifiStatus(JsonObject o) {
   o["status"] = c ? "got ip" : "disconnected";
   o["ssid"] = c ? WiFi.SSID() : (const char*)nullptr;
   if (c) o["rssi"] = WiFi.RSSI();
+#ifndef ESP8266
   o["tx_dbm"] = WiFi.getTxPower() / 4.0;
+#endif
   o["ap"] = apActive;
 }
 
@@ -351,7 +382,11 @@ int verCmp(const String& a, const String& b) {
 bool openUrl(HTTPClient& http, WiFiClientSecure& sec, WiFiClient& plain, const String& url) {
   http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
   http.setTimeout(15000);
+#ifdef ESP8266
+  if (url.startsWith("https")) { sec.setInsecure(); sec.setBufferSizes(16384, 512); return http.begin(sec, url); }
+#else
   if (url.startsWith("https")) { sec.setInsecure(); return http.begin(sec, url); }   // Echtheit ueber SHA-256
+#endif
   return http.begin(plain, url);
 }
 
@@ -388,7 +423,11 @@ String updInstall() {
   if (code != 200) { http.end(); updState = "idle"; return "Download: HTTP " + String(code); }
   int len = http.getSize();
   if (!Update.begin(len > 0 ? len : UPDATE_SIZE_UNKNOWN)) { http.end(); updState = "idle"; return "Kein Platz für das Update"; }
+#ifdef ESP8266
+  br_sha256_context ctx; br_sha256_init(&ctx);
+#else
   mbedtls_sha256_context ctx; mbedtls_sha256_init(&ctx); mbedtls_sha256_starts(&ctx, 0);
+#endif
   WiFiClient* s = http.getStreamPtr();
   uint8_t buf[1024]; int got = 0; uint32_t last = millis();
   // weiterlesen, solange Daten im Puffer sind – GitHub schliesst die Verbindung oft vor dem letzten Lesen
@@ -397,16 +436,24 @@ String updInstall() {
     int n = s->available();
     if (n > 0) n = s->read(buf, min(n, (int)sizeof buf));     // read() statt readBytes(): kehrt sofort zurueck
     if (n > 0) {
+#ifdef ESP8266
+      br_sha256_update(&ctx, buf, n);
+#else
       mbedtls_sha256_update(&ctx, buf, n);
+#endif
       if (Update.write(buf, n) != (size_t)n) break;
       got += n; last = millis();
     } else delay(2);
   }
   http.end();
+#ifdef ESP8266
+  uint8_t h[32]; br_sha256_out(&ctx, h);
+#else
   uint8_t h[32]; mbedtls_sha256_finish(&ctx, h); mbedtls_sha256_free(&ctx);
+#endif
   char hex[65]; for (int i = 0; i < 32; i++) sprintf(hex + i * 2, "%02x", h[i]);
   if ((len > 0 && got != len) || (updAvailSha.length() && updAvailSha != hex)) {
-    Update.abort(); updState = "idle";
+    updAbort(); updState = "idle";
     return (len > 0 && got != len) ? "Download abgebrochen (" + String(got) + "/" + String(len) + ")"
                                    : "SHA-256 stimmt nicht – Update verworfen";
   }
@@ -596,14 +643,22 @@ void setup() {
 #endif
 
   WiFi.persistent(false);
+#ifdef ESP8266
+  WiFi.hostname(devId);
+#else
   WiFi.setHostname(devId.c_str());
+#endif
   WiFi.mode(WIFI_STA);
   applyTx();
   if (cfg.ssid.length()) WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());
   else startAP();
   applyTx();
   WiFi.setAutoReconnect(true);
+#ifdef ESP8266
+  WiFi.setSleepMode(WIFI_NONE_SLEEP);
+#else
   WiFi.setSleep(false);                     // kein Modem-Sleep: sonst antwortet die Weboberflaeche traege
+#endif
   configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "pool.ntp.org", "time.cloudflare.com");
 
   server.on("/", HTTP_GET, []() {             // Seite gepackt ausliefern (spart ~70 %)
@@ -625,7 +680,7 @@ void setup() {
     if (u.status == UPLOAD_FILE_START) Update.begin(UPDATE_SIZE_UNKNOWN);
     else if (u.status == UPLOAD_FILE_WRITE) Update.write(u.buf, u.currentSize);
     else if (u.status == UPLOAD_FILE_END) Update.end(true);
-    else if (u.status == UPLOAD_FILE_ABORTED) Update.abort();
+    else if (u.status == UPLOAD_FILE_ABORTED) updAbort();
   });
   server.on("/shelly", HTTP_GET, []() { JsonDocument d; deviceInfo(d.to<JsonObject>()); sendJson(200, d); });
   server.onNotFound([]() {
@@ -641,6 +696,9 @@ void setup() {
 
 void loop() {
   server.handleClient();
+#ifdef ESP8266
+  MDNS.update();
+#endif
   if (apActive) dns.processNextRequest();
   handleWifi();
 #ifdef DEV_DISPLAY

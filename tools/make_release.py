@@ -63,7 +63,8 @@ for env, name in VARIANTS.items():
 ESP32 = {"tclac": ("hermit-tclac-esp32", "esp32", "0x1000"),
          "midea_c3": ("hermit-midea-esp32c3", "esp32c3", "0x0"),
          "aztouch": ("pagurus-aztouch-esp32", "esp32", "0x1000"),
-         "irsend": ("pagurus-ir-esp32", "esp32", "0x1000")}
+         "irsend": ("pagurus-ir-esp32", "esp32", "0x1000"),
+         "ir_d1mini": ("pagurus-ir-d1mini", "esp8266", None)}   # ESP8266: firmware.bin ab 0x0 ist schon komplett
 boot_app0 = next(pathlib.Path.home().glob(".platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin"))
 esptool = str(next(pathlib.Path.home().glob(".platformio/packages/tool-esptoolpy/esptool.py")))
 for env, (name, chip, boot) in ESP32.items():
@@ -71,6 +72,8 @@ for env, (name, chip, boot) in ESP32.items():
     shutil.copy(b32 / "firmware.bin", bindir / f"{name}.bin")
     data = (bindir / f"{name}.bin").read_bytes()
     files[name] = {"url": f"bin/{name}.bin", "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
+    if chip == "esp8266":
+        continue
     subprocess.run([sys.executable, esptool, "--chip", chip, "merge_bin", "-o", str(bindir / f"{name}-factory.bin"),
                     "--flash_mode", "dio", "--flash_size", "4MB",
                     boot, str(b32 / "bootloader.bin"), "0x8000", str(b32 / "partitions.bin"),
@@ -131,7 +134,8 @@ MODELS = {
 EXTRA = {"Klima-TCL-ESP32": ["hermit-tclac-esp32.bin", "hermit-tclac-esp32-factory.bin"],
          "Klima-Midea-ESP32-C3": ["hermit-midea-esp32c3.bin", "hermit-midea-esp32c3-factory.bin"],
          "Heizungsanzeige-AZ-Touch": ["pagurus-aztouch-esp32.bin", "pagurus-aztouch-esp32-factory.bin"],
-         "IR-Sender-ESP32": ["pagurus-ir-esp32.bin", "pagurus-ir-esp32-factory.bin"]}
+         "IR-Sender-ESP32": ["pagurus-ir-esp32.bin", "pagurus-ir-esp32-factory.bin"],
+         "IR-Sender-D1-mini": ["pagurus-ir-d1mini.bin"]}
 dist = ROOT / "dist"
 dist.mkdir(exist_ok=True)
 for f in dist.glob("*.zip"):

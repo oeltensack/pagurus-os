@@ -190,3 +190,14 @@ esptool.py --chip esp32 --port COM5 write_flash 0x0 pagurus-ir-esp32-factory.bin
 Danach mit `pagurus-ir-xxxxxx` verbinden → `http://192.168.33.1` → *WLAN* → Netz und Passwort →
 nach dem Neustart unter der neuen IP Reiter *IR* und *MQTT* (Cloud). Spätere Versionen per Update oder
 *System* → *Firmware-Datei hochladen* (`pagurus-ir-esp32.bin`).
+
+### IR-Sender auf dem Wemos D1 mini (`pagurus-ir-d1mini`)
+
+Gleiche Firmware für den ESP8266: IR-Diode an **GPIO14 (D5)**, Empfänger z. B. an GPIO4 (D2) oder GPIO5 (D1).
+Einstellungen liegen im LittleFS. Die Datei `pagurus-ir-d1mini.bin` ist schon das komplette Abbild:
+
+- von **ESPHome** (mit `web_server` und `ota: platform: web_server`): `http://<IP>` → *OTA Update* → Datei hochladen
+- von **Tasmota**: *Firmware-Upgrade* → *Upgrade by file upload*
+- per USB: `esptool.py --chip esp8266 --port COM5 write_flash 0x0 pagurus-ir-d1mini.bin`
+
+Danach mit `pagurus-ir-xxxxxx` verbinden → `http://192.168.33.1` → *WLAN*.

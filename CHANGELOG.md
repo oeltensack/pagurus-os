@@ -1,6 +1,7 @@
 # Änderungen
 
-## Pagurus OS 1.19.10 (vorab: nur `pagurus-ir-esp32`)
+## Pagurus OS 1.19.10 (vorab: nur `pagurus-ir-esp32`, `pagurus-ir-d1mini`)
+- Neue Variante **`pagurus-ir-d1mini`**: IR-Sender auf dem Wemos D1 mini (ESP8266), IR-Diode an GPIO14 (D5).
 - ESP32: RPC per GET liest ganze Zahlen als Ganzzahl (`/rpc/Fan.Toggle?id=0` fand die id 0 nicht).
 
 ## Pagurus OS 1.19.9 (vorab: nur `pagurus-ir-esp32`)

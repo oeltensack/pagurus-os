@@ -30,7 +30,9 @@ String mqPre();
                    "Switch.Set", "Switch.Toggle", "Fan.GetStatus", "Fan.GetConfig", "Fan.SetConfig", "Fan.Set", \
                    "Fan.Toggle", "Fan.LightToggle", "Fan.Reverse", "Fan.Up", "Fan.Down",
 
-#define IR_DEF_TX     4               // D4
+#ifndef IR_DEF_TX
+#define IR_DEF_TX     4               // ESP32 DevKit: D4 (D1 mini: 14 = D5, per build_flags)
+#endif
 #define IR_MAX_ENTRIES 40
 #define IR_MAX_STORE  12000           // Bytes JSON im NVS
 #define IR_RECENT     10
@@ -421,7 +423,11 @@ void irLoop() {
 }
 
 // ---------- RPC ----------
+#ifdef ESP8266
+bool irPinOk(int p, bool) { return p >= 0 && p <= 16 && !(p >= 6 && p <= 11); }
+#else
 bool irPinOk(int p, bool out) { return p >= 0 && p <= 39 && !(p >= 6 && p <= 11) && (!out || p <= 33); }
+#endif
 
 bool acRpc(const String& m, JsonVariantConst p, JsonObject o, String& e) {
   if (m == "ir.getstatus") { irStatus(o, true); return true; }
@@ -429,8 +435,8 @@ bool acRpc(const String& m, JsonVariantConst p, JsonObject o, String& e) {
   if (m == "ir.setconfig") {
     JsonVariantConst c = p["config"];
     bool reboot = false;
-    if (c["tx_pin"].is<int>()) { int v = c["tx_pin"]; if (!irPinOk(v, true)) { e = "tx_pin: GPIO 0–33 (nicht 6–11)"; return true; } reboot |= v != irTxPin; irTxPin = v; }
-    if (c["rx_pin"].is<int>()) { int v = c["rx_pin"]; if (v != -1 && !irPinOk(v, false)) { e = "rx_pin: -1 oder GPIO 0–39 (nicht 6–11)"; return true; } reboot |= v != irRxPin; irRxPin = v; }
+    if (c["tx_pin"].is<int>()) { int v = c["tx_pin"]; if (!irPinOk(v, true)) { e = "tx_pin ungültig"; return true; } reboot |= v != irTxPin; irTxPin = v; }
+    if (c["rx_pin"].is<int>()) { int v = c["rx_pin"]; if (v != -1 && !irPinOk(v, false)) { e = "rx_pin: -1 oder gültiger GPIO"; return true; } reboot |= v != irRxPin; irRxPin = v; }
     if (irRxPin >= 0 && irRxPin == irTxPin) { e = "tx_pin und rx_pin gleich"; return true; }
     if (c["repeats"].is<int>()) irRepeats = constrain(c["repeats"].as<int>(), 0, 20);
     if (c["tx_inverted"].is<bool>()) { reboot |= c["tx_inverted"].as<bool>() != irTxInv; irTxInv = c["tx_inverted"]; }
