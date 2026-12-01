@@ -110,7 +110,7 @@ print(f"update.json fuer Version {version} geschrieben")
 
 # Kleine update.json pro Variante: alte Firmware (bis 1.17) liest die ganze Datei in den RAM und
 # scheitert an der grossen Gesamtdatei. Adressen absolut, weil die Datei in einem Unterordner liegt.
-RAW = "https://raw.githubusercontent.com/oeltensack/pagurus-os/main/"
+RAW = "https://raw.githubusercontent.com/riffos-dev/pagurus/main/"
 udir = ROOT / "update"; udir.mkdir(exist_ok=True)
 for old in udir.glob("*.json"):
     old.unlink()

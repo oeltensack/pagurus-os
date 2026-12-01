@@ -55,7 +55,7 @@ inline void updAbort() { Update.abort(); }
 #ifndef FW_VERSION
 #define FW_VERSION "0.0.0"
 #endif
-#define DEF_UPD_URL "https://raw.githubusercontent.com/oeltensack/pagurus-os/main/update.json"
+#define DEF_UPD_URL "https://raw.githubusercontent.com/riffos-dev/pagurus/main/update.json"
 
 #if defined(DEV_DISPLAY)
 // Heizungsanzeige AZ-Touch MOD 2,4" (ESP32)
@@ -149,6 +149,8 @@ void loadCfg() {
   cfg.mqPass = prefs.getString("mqPass", "");
   cfg.mqPrefix = prefs.getString("mqPre", "");
   cfg.updUrl = prefs.getString("updUrl", DEF_UPD_URL);
+  // Repo ist nach riffos-dev/pagurus umgezogen: gespeicherte alte Update-URL einmalig umstellen
+  cfg.updUrl.replace("oeltensack/pagurus-os", "riffos-dev/pagurus");
   cfg.updMode = prefs.getString("updMode", "check");
   cfg.beep = prefs.getBool("beep", DEF_BEEP);
   cfg.tOffset = prefs.getFloat("tOff", 0);

@@ -45,7 +45,7 @@ from core import (DATA, dev_name, KEEP_POWER_DAYS, OFFLINE_AFTER, TZ, alert, now
 
 VERSION = json.loads((Path(__file__).parent / "version.json").read_text())["version"]
 UPDATE_URL = os.environ.get("UPDATE_URL",
-                            "https://raw.githubusercontent.com/oeltensack/pagurus-os/main/cloud/app/version.json")
+                            "https://raw.githubusercontent.com/riffos-dev/pagurus/main/cloud/app/version.json")
 PASSWORD = os.environ.get("CLOUD_PASSWORD", "")
 STATIC = Path(__file__).parent / "static"
 

@@ -107,7 +107,7 @@ struct Cfg {
   String tz = "CET-1CEST,M3.5.0,M10.5.0/3";
   String sntp = "pool.ntp.org";
   // Auto-Update
-  String updUrl = "https://raw.githubusercontent.com/oeltensack/pagurus-os/main/update.json";
+  String updUrl = "https://raw.githubusercontent.com/riffos-dev/pagurus/main/update.json";
   String updToken;                 // optional: GitHub-Token fuer privates Repo
   String updMode = "check";        // off | check | install
   int updHour = 3;                 // taegliche Pruefung um diese Stunde
@@ -362,6 +362,8 @@ void loadCfg() {
   cfg.stmFade = d["sfade"] | 3; cfg.btnFade = d["bfade"] | 3;
   cfg.authPass = jstr(d["auth"], ""); cfg.tz = jstr(d["tz"], cfg.tz); cfg.sntp = jstr(d["sntp"], cfg.sntp);
   cfg.updUrl = jstr(d["uurl"], cfg.updUrl); cfg.updToken = jstr(d["utok"], "");
+  // Repo ist nach riffos-dev/pagurus umgezogen: gespeicherte alte Update-URL einmalig umstellen
+  cfg.updUrl.replace("oeltensack/pagurus-os", "riffos-dev/pagurus");
   cfg.updMode = jstr(d["umode"], cfg.updMode); cfg.updHour = d["uhour"] | cfg.updHour;
   { JsonObjectConst q = d["mq"];
     cfg.mqEnable = q["en"] | false; cfg.mqServer = jstr(q["srv"], ""); cfg.mqUser = jstr(q["u"], ""); cfg.mqPass = jstr(q["p"], "");

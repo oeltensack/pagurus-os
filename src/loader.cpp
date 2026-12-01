@@ -27,7 +27,7 @@
 #ifndef LOADER_VARIANT
 #define LOADER_VARIANT "hermit-rfbridge"
 #endif
-#define LOADER_UPD_URL "https://raw.githubusercontent.com/oeltensack/pagurus-os/main/update.json"
+#define LOADER_UPD_URL "https://raw.githubusercontent.com/riffos-dev/pagurus/main/update.json"
 uint32_t autoAt = 0;
 bool autoFromRtc = false, busy = false;
 UpdHandoff ho;

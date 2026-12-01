@@ -1,5 +1,11 @@
 # Änderungen
 
+## Unveröffentlicht – Repo-Umzug nach `riffos-dev/pagurus`
+- Update-Adressen zeigen auf `https://raw.githubusercontent.com/riffos-dev/pagurus/main/` (Firmware ESP8266/ESP32,
+  Loader, Pagurus Cloud, Cloud-Updater, `update/*.json`, `tools/make_release.py`).
+- Firmware: Eine gespeicherte alte Update-URL (`oeltensack/pagurus-os`) wird beim Start automatisch umgestellt.
+- Bis zum nächsten Release funktionieren ältere Geräte weiter über die GitHub-Weiterleitung des alten Repo-Namens.
+
 ## Pagurus OS 1.19.11 (vorab: nur IR-Sender)
 - Ventilator: Mit Umschalt-Tasten (Licht, An/Aus) meldet das Gerät keinen angenommenen Zustand mehr
   (`light_toggle`, `power_toggle` statt `light`/`output`) – es weiß ohne getrennte Codes nicht, was gerade ist.
