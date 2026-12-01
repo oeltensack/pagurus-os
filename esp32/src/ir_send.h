@@ -13,7 +13,7 @@
 //
 //   ir:0        Sender/Empfaenger, zuletzt gesendet/empfangen
 //   switch:<n>  gespeicherte Eintraege vom Typ "switch" (z. B. TV an/aus) – Zustand angenommen
-//   fan:<n>     Deckenventilatoren (Typ "fan"): Aus, Stufen 1–6, Licht, Drehrichtung – Zustand angenommen,
+//   fan:<n>     Deckenventilatoren (Typ "fan"): feste Stufen 1–6 oder An/Aus + Plus/Minus, Licht, Drehrichtung – Zustand angenommen,
 //               mit Empfaenger wird er von der Original-Fernbedienung nachgefuehrt
 #pragma once
 #include <IRremoteESP8266.h>
@@ -28,7 +28,7 @@ String mqPre();
 #define AC_METHODS "IR.GetStatus", "IR.GetConfig", "IR.SetConfig", "IR.Send", "IR.Add", "IR.Update", "IR.Delete", \
                    "IR.Protocols", "IR.ClearRecent", "Switch.GetStatus", "Switch.GetConfig", "Switch.SetConfig", \
                    "Switch.Set", "Switch.Toggle", "Fan.GetStatus", "Fan.GetConfig", "Fan.SetConfig", "Fan.Set", \
-                   "Fan.Toggle", "Fan.LightToggle", "Fan.Reverse",
+                   "Fan.Toggle", "Fan.LightToggle", "Fan.Reverse", "Fan.Up", "Fan.Down",
 
 #define IR_DEF_TX     4               // D4
 #define IR_MAX_ENTRIES 40
@@ -37,16 +37,18 @@ String mqPre();
 
 struct IrEntry {
   int id = 0; String name, type = "button", code1, code2; int8_t state = -1; String src;
-  String fc;                                    // Ventilator: Codes als JSON {off, s1..s6, light, light_on, light_off, rev}
+  String fc;                                    // Ventilator: Codes als JSON {off, s1..s6, power, up, down, light, light_on, light_off, rev, n}
   int8_t speed = 0, lastSpeed = 1, light = 0, dir = 0;
 };
-static const char* const FAN_KEYS[] = {"off", "s1", "s2", "s3", "s4", "s5", "s6", "light", "light_on", "light_off", "rev"};
+static const char* const FAN_KEYS[] = {"off", "s1", "s2", "s3", "s4", "s5", "s6", "power", "up", "down", "light", "light_on", "light_off", "rev"};
+#define FAN_STEP_MS 350                         // Pause zwischen Plus/Minus-Tastendruecken
 struct IrSeen { String code; uint32_t at; };
 
 IRsend* irTx = nullptr;
 IRrecv* irRx = nullptr;
 decode_results irRes;
 int irTxPin = IR_DEF_TX, irRxPin = -1, irRepeats = 0;   // 0 = Standard des Protokolls
+bool irTxInv = false;                                  // Sender invertiert (Treiber aktiv low)
 std::vector<IrEntry> irList;
 std::vector<IrSeen> irRecent;
 uint32_t irSent = 0, irFailed = 0, irLastAt = 0;
@@ -55,7 +57,7 @@ String irLastCode, irLastErr;
 // ---------- Speichern ----------
 void irSave() {
   JsonDocument d;
-  d["tx"] = irTxPin; d["rx"] = irRxPin; d["rep"] = irRepeats;
+  d["tx"] = irTxPin; d["rx"] = irRxPin; d["rep"] = irRepeats; d["inv"] = irTxInv;
   JsonArray a = d["e"].to<JsonArray>();
   for (auto& e : irList) {
     JsonObject o = a.add<JsonObject>();
@@ -78,7 +80,7 @@ void irLoad() {
   if (!n) return;
   JsonDocument d;
   if (deserializeJson(d, s)) return;
-  irTxPin = d["tx"] | IR_DEF_TX; irRxPin = d["rx"] | -1; irRepeats = d["rep"] | 0;
+  irTxPin = d["tx"] | IR_DEF_TX; irRxPin = d["rx"] | -1; irRepeats = d["rep"] | 0; irTxInv = d["inv"] | false;
   irList.clear();
   for (JsonObjectConst o : d["e"].as<JsonArrayConst>()) {
     IrEntry e; e.id = o["i"] | 0; e.name = jstr(o["n"], ""); e.type = jstr(o["t"], "button");
@@ -237,17 +239,50 @@ String fanCode(const IrEntry& e, const char* key) {
   JsonDocument d; if (deserializeJson(d, e.fc)) return "";
   return jstr(d[key], "");
 }
+bool fanAbs(const IrEntry& e) { return fanCode(e, "s1").length() > 0; }   // feste Stufen-Tasten
 int fanSpeeds(const IrEntry& e) {
   JsonDocument d; if (deserializeJson(d, e.fc)) return 0;
   int n = 0; while (n < 6 && d["s" + String(n + 1)].is<const char*>() && strlen(d["s" + String(n + 1)].as<const char*>())) n++;
-  return n;
+  if (n) return n;
+  if (d["up"].is<const char*>() || d["down"].is<const char*>()) return constrain((int)(d["n"] | 3), 1, 10);
+  return d["power"].is<const char*>() ? 1 : 0;
 }
 bool fanHasLight(const IrEntry& e) { return fanCode(e, "light").length() || fanCode(e, "light_on").length(); }
+
+// Plus/Minus-Fernbedienung: An/Aus (Umschalter) und schrittweise auf die Stufe
+String fanRel(IrEntry& e, int sp, const String& src) {
+  String err;
+  if (sp == 0) {
+    if (!e.speed) return "";
+    String c = fanCode(e, "off"); if (!c.length()) c = fanCode(e, "power");
+    if (!c.length()) return "Kein Aus-/An-Aus-Code";
+    if ((err = irSend(c)).length()) return err;
+    e.speed = 0; e.src = src; return "";
+  }
+  if (!e.speed) {                                   // einschalten: Ventilator laeuft mit der letzten Stufe an
+    String c = fanCode(e, "power");
+    if (!c.length()) return "Kein An/Aus-Code";
+    if ((err = irSend(c)).length()) return err;
+    e.speed = e.lastSpeed; e.src = src;
+    delay(FAN_STEP_MS);
+  }
+  int diff = sp - e.speed;
+  String c = fanCode(e, diff > 0 ? "up" : "down");
+  if (diff && !c.length()) return diff > 0 ? "Kein Plus-Code" : "Kein Minus-Code";
+  for (int i = 0; i < abs(diff); i++) {
+    if (i) delay(FAN_STEP_MS);
+    if ((err = irSend(c)).length()) return err;
+    e.speed += diff > 0 ? 1 : -1; e.lastSpeed = e.speed;
+  }
+  e.src = src;
+  return "";
+}
 
 // Stufe 0 = aus. Leerer String = ok.
 String fanSpeed(IrEntry& e, int sp, const String& src) {
   int n = fanSpeeds(e);
   if (sp < 0 || sp > n) return "Stufe 0–" + String(n);
+  if (!fanAbs(e)) return fanRel(e, sp, src);
   String c = fanCode(e, sp ? ("s" + String(sp)).c_str() : "off");
   if (!c.length()) return sp ? "Kein Code für Stufe " + String(sp) : "Kein Aus-Code";
   String err = irSend(c);
@@ -274,6 +309,7 @@ void fanStatus(JsonObject o, const IrEntry& e) {
   o["id"] = e.id; o["output"] = e.speed > 0; o["speed"] = e.speed; o["speeds"] = fanSpeeds(e);
   if (fanHasLight(e)) o["light"] = (bool)e.light;
   if (fanCode(e, "rev").length()) o["reverse"] = (bool)e.dir;
+  if (!fanAbs(e)) o["relative"] = true;
   o["source"] = e.src.length() ? e.src : "init";
 }
 
@@ -287,6 +323,9 @@ bool irTrack(const String& c) {
         String key = k; hit = true; e.src = "remote";
         if (key == "off") e.speed = 0;
         else if (key[0] == 's') { e.speed = key.substring(1).toInt(); e.lastSpeed = e.speed; }
+        else if (key == "power") e.speed = e.speed ? 0 : e.lastSpeed;
+        else if (key == "up") { if (e.speed) e.speed = min(e.speed + 1, fanSpeeds(e)); e.lastSpeed = max<int>(e.speed, 1); }
+        else if (key == "down") { if (e.speed) e.speed = max(e.speed - 1, 1); e.lastSpeed = max<int>(e.speed, 1); }
         else if (key == "light") e.light = !e.light;
         else if (key == "light_on") e.light = 1;
         else if (key == "light_off") e.light = 0;
@@ -318,7 +357,7 @@ void irStatus(JsonObject o, bool full = false) {
 }
 
 void irConfig(JsonObject o) {
-  o["id"] = 0; o["tx_pin"] = irTxPin; o["rx_pin"] = irRxPin; o["repeats"] = irRepeats;
+  o["id"] = 0; o["tx_pin"] = irTxPin; o["tx_inverted"] = irTxInv; o["rx_pin"] = irRxPin; o["repeats"] = irRepeats;
   JsonArray a = o["entries"].to<JsonArray>();
   for (auto& e : irList) {
     JsonObject x = a.add<JsonObject>();
@@ -350,7 +389,7 @@ void irMqStatus() {
 // ---------- Start / Loop ----------
 void irBegin() {
   irLoad();
-  irTx = new IRsend(irTxPin);
+  irTx = new IRsend(irTxPin, irTxInv);
   irTx->begin();
   if (irRxPin >= 0) {
     irRx = new IRrecv(irRxPin, 1024, 50, true);          // 50 ms Pause: reicht fuer lange Klima-Rahmen
@@ -394,6 +433,7 @@ bool acRpc(const String& m, JsonVariantConst p, JsonObject o, String& e) {
     if (c["rx_pin"].is<int>()) { int v = c["rx_pin"]; if (v != -1 && !irPinOk(v, false)) { e = "rx_pin: -1 oder GPIO 0–39 (nicht 6–11)"; return true; } reboot |= v != irRxPin; irRxPin = v; }
     if (irRxPin >= 0 && irRxPin == irTxPin) { e = "tx_pin und rx_pin gleich"; return true; }
     if (c["repeats"].is<int>()) irRepeats = constrain(c["repeats"].as<int>(), 0, 20);
+    if (c["tx_inverted"].is<bool>()) { reboot |= c["tx_inverted"].as<bool>() != irTxInv; irTxInv = c["tx_inverted"]; }
     irSave();
     if (reboot) rebootAt = millis() + 1500;
     o["restart_required"] = reboot;
@@ -454,10 +494,14 @@ bool acRpc(const String& m, JsonVariantConst p, JsonObject o, String& e) {
         if (v.indexOf(':') <= 0) { *x = old; e = String("codes.") + k + " ungültig"; return true; }
         f[k] = v;
       }
+      if (p["steps"].is<int>()) f["n"] = constrain(p["steps"].as<int>(), 1, 10);
+      else { JsonDocument o2; if (!deserializeJson(o2, old.fc) && o2["n"].is<int>()) f["n"] = o2["n"]; }
       x->fc = ""; serializeJson(f, x->fc);
+    } else if (p["steps"].is<int>() && x->fc.length()) {
+      JsonDocument f; if (!deserializeJson(f, x->fc)) { f["n"] = constrain(p["steps"].as<int>(), 1, 10); x->fc = ""; serializeJson(f, x->fc); }
     }
     if (x->type == "fan") {
-      if (!fanSpeeds(*x)) { *x = old; e = "Ventilator: mindestens Code für Stufe 1"; return true; }
+      if (!fanSpeeds(*x)) { *x = old; e = "Ventilator: Code für Stufe 1 oder An/Aus nötig"; return true; }
       x->code1 = ""; x->code2 = "";
     } else if (!x->code1.length() || x->code1.indexOf(':') <= 0) { *x = old; e = "code1 fehlt oder ungültig"; return true; }
     if (x->code2.length() && x->code2.indexOf(':') <= 0) { *x = old; e = "code2 ungültig"; return true; }
@@ -497,6 +541,14 @@ bool acRpc(const String& m, JsonVariantConst p, JsonObject o, String& e) {
     else if (m == "fan.reverse") {
       String c = fanCode(*x, "rev");
       if (!c.length()) e = "Kein Richtungs-Code"; else { e = irSend(c); if (!e.length()) x->dir = !x->dir; }
+    } else if (m == "fan.up" || m == "fan.down") {
+      bool up = m == "fan.up";
+      if (fanAbs(*x)) e = fanSpeed(*x, constrain(x->speed + (up ? 1 : -1), up ? 1 : 1, fanSpeeds(*x)), "rpc");
+      else {
+        String c = fanCode(*x, up ? "up" : "down");
+        if (!c.length()) e = up ? "Kein Plus-Code" : "Kein Minus-Code";
+        else if (!(e = irSend(c)).length() && x->speed) { x->speed = constrain(x->speed + (up ? 1 : -1), 1, fanSpeeds(*x)); x->lastSpeed = x->speed; x->src = "rpc"; }
+      }
     } else return false;
     o["was_on"] = was;
     return true;

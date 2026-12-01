@@ -44,7 +44,7 @@ textarea{width:100%;padding:9px;border-radius:6px;border:1px solid var(--b);back
 <div class="row"><button class="bt p" onclick="saveE()">Speichern</button><button class="bt" onclick="clrE()">Leeren</button><button class="bt" id="e_ts" onclick="run(()=>rpc('IR.Send',{code:$('e_1').value}),'Gesendet')">Code testen</button></div></div>
 </section>
 <section class="tab" id="d"><div class="card"><h2>Anschluss</h2>
-<div class="g2"><div><label>IR-Diode (Sender) GPIO</label><input id="d_tx" type="number" min="0" max="33"></div><div><label>IR-Empfänger GPIO (-1 = keiner)</label><input id="d_rx" type="number" min="-1" max="39"></div></div>
+<div class="g2"><div><label>IR-Diode (Sender) GPIO</label><input id="d_tx" type="number" min="0" max="33"><div class="row" style="align-items:center;margin:6px 0 0"><input type="checkbox" id="d_inv" style="width:auto"><span class="l">Signal invertieren (Treiber aktiv low)</span></div></div><div><label>IR-Empfänger GPIO (-1 = keiner)</label><input id="d_rx" type="number" min="-1" max="39"></div></div>
 <label>Wiederholungen (0 = Standard des Protokolls)</label><input id="d_rp" type="number" min="0" max="20">
 <div class="l">Standard: Sender an GPIO4 (D4). Empfänger z. B. TSOP/VS1838B an GPIO 14 oder 34. Pin-Änderung startet neu.</div>
 <div class="row"><button class="bt p" onclick="saveD()">Speichern</button></div></div></section>
@@ -76,8 +76,8 @@ async function run(f,ok){try{await f();if(ok)toast(ok,1)}catch(e){toast(e.messag
 const kv=a=>a.map(([l,v])=>`<div><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let P=[];
-const FK=[['off','Aus'],['s1','Stufe 1'],['s2','Stufe 2'],['s3','Stufe 3'],['s4','Stufe 4'],['s5','Stufe 5'],['s6','Stufe 6'],['light','Licht (Umschalten)'],['light_on','Licht an'],['light_off','Licht aus'],['rev','Drehrichtung']];
-function buildFan(){$('e_ff').innerHTML=FK.map(([k,l])=>`<label>${l}</label><div style="display:flex;gap:6px"><input id="f_${k}" style="font:12px ui-monospace,monospace"><button class="bt" title="zuletzt empfangen" onclick="learn('${k}')">↓</button><button class="bt" title="testen" onclick="tst('${k}')">▶</button></div>`).join('')}
+const FK=[['power','An/Aus (Umschalter)'],['up','Stufe + (Plus)'],['down','Stufe − (Minus)'],['off','Aus'],['s1','Stufe 1'],['s2','Stufe 2'],['s3','Stufe 3'],['s4','Stufe 4'],['s5','Stufe 5'],['s6','Stufe 6'],['light','Licht (Umschalten)'],['light_on','Licht an'],['light_off','Licht aus'],['rev','Drehrichtung']];
+function buildFan(){$('e_ff').innerHTML=`<label>Anzahl Stufen (nur bei Plus/Minus-Fernbedienung)</label><input id="f_n" type="number" min="1" max="10" value="3">`+FK.map(([k,l])=>`<label>${l}</label><div style="display:flex;gap:6px"><input id="f_${k}" style="font:12px ui-monospace,monospace"><button class="bt" title="zuletzt empfangen" onclick="learn('${k}')">↓</button><button class="bt" title="testen" onclick="tst('${k}')">▶</button></div>`).join('')}
 function learn(k){const r=S&&S['ir:0']&&S['ir:0'].recent;if(!r||!r.length)return toast(S&&S['ir:0']&&S['ir:0'].rx_pin>=0?'Noch nichts empfangen':'Kein Empfänger eingerichtet (Reiter Anschluss)');$('f_'+k).value=r[0].code;toast('Übernommen: '+r[0].code,1)}
 function tst(k){const c=$('f_'+k).value.trim();if(!c)return toast('Feld leer');run(()=>rpc('IR.Send',{code:c}),'Gesendet')}
 function eType(){const f=$('e_t').value=='fan';$('e_fan').style.display=f?'':'none';$('e_cd').style.display=f?'none':'';$('e_ts').style.display=f?'none':''}
@@ -88,10 +88,10 @@ function codeX(){const c=$('x_c').value.trim();if(c)return c;const p=$('x_p').va
 function sendX(){const c=codeX();if(!c)return toast('Code eingeben');run(async()=>{await rpc('IR.Send',{code:c});$('x_st').textContent='Gesendet: '+c;load()})}
 function pSel(){const p=$('x_p').value,x=P.find(y=>y.name==p)||{};$('x_vl').textContent=p=='RAW'?'kHz:Puls,Pause,… (µs)':p=='PRONTO'?'Pronto-Hex':x.state?'Zustand (Hex-Bytes)':'Wert (Hex)';
  $('x_v').placeholder=p=='RAW'?'38:9000,4500,560,560,…':p=='PRONTO'?'0000 006D 0022 0002 …':x.state?'11DA2700C5…':'0x20DF10EF';$('x_b').placeholder=x.bits||'–'}
-function toForm(c,e){e=e||{};$('e_i').value=e.id==null?'':e.id;$('e_n').value=e.name||'';$('e_t').value=e.type||'button';$('e_1').value=e.code1||c||'';$('e_2').value=e.code2||'';const cd=e.codes||{};FK.forEach(([k])=>$('f_'+k).value=cd[k]||'');eType();
+function toForm(c,e){e=e||{};$('e_i').value=e.id==null?'':e.id;$('e_n').value=e.name||'';$('e_t').value=e.type||'button';$('e_1').value=e.code1||c||'';$('e_2').value=e.code2||'';const cd=e.codes||{};FK.forEach(([k])=>$('f_'+k).value=cd[k]||'');$('f_n').value=cd.n||3;eType();
  $('ed_h').textContent=e.id==null?'Neue Taste':'Taste bearbeiten (id '+e.id+')';$('ed').scrollIntoView({behavior:'smooth'})}
 function clrE(){toForm('')}
-function saveE(){const id=$('e_i').value,q={name:$('e_n').value,type:$('e_t').value};if(q.type=='fan'){q.codes={};FK.forEach(([k])=>q.codes[k]=$('f_'+k).value.trim())}else{q.code1=$('e_1').value.trim();q.code2=$('e_2').value.trim()}
+function saveE(){const id=$('e_i').value,q={name:$('e_n').value,type:$('e_t').value};if(q.type=='fan'){q.codes={};FK.forEach(([k])=>q.codes[k]=$('f_'+k).value.trim());q.steps=+$('f_n').value||3}else{q.code1=$('e_1').value.trim();q.code2=$('e_2').value.trim()}
  run(async()=>{if(id==='')await rpc('IR.Add',q);else await rpc('IR.Update',Object.assign({id:+id},q));clrE();await cfg();load()},'Gespeichert')}
 function delE(id){if(confirm('Taste löschen?'))run(async()=>{await rpc('IR.Delete',{id});await cfg();load()})}
 function snd(id,on){run(async()=>{await rpc('IR.Send',on==null?{id}:{id,on});load()},'Gesendet')}
@@ -99,7 +99,8 @@ function render(){const d=S['ir:0']||{},E=(C&&C['ir:0'].entries)||[];
  $('x_st').innerHTML=(d.last?`Zuletzt: <code>${esc(d.last.code)}</code> vor ${d.last.ago_s} s · `:'')+`gesendet ${d.sent||0}`+(d.failed?` · <span class="warn">Fehler ${d.failed}: ${esc(d.last_error||'')}</span>`:'');
  $('lst0').style.display=E.length?'none':'';
  $('lst').innerHTML=E.map(e=>{if(e.type=='fan'){const f=S['fan:'+e.id]||{},n=f.speeds||0,c=e.codes||{};let b=c.off?`<button class="bt${f.speed===0?' p':''}" onclick="fan(${e.id},{speed:0})">Aus</button> `:'';
-  for(let i=1;i<=n;i++)b+=`<button class="bt${f.speed===i?' on':''}" onclick="fan(${e.id},{speed:${i}})">${i}</button> `;
+  if(!f.relative||n>1)for(let i=1;i<=n;i++)b+=`<button class="bt${f.speed===i?' on':''}" onclick="fan(${e.id},{speed:${i}})">${i}</button> `;
+  if(f.relative){if(c.power)b+=`<button class="bt${f.speed?' on':''}" onclick="fanX('Fan.Toggle',${e.id})">⏻</button> `;if(c.down)b+=`<button class="bt" onclick="fanX('Fan.Down',${e.id})">−</button> `;if(c.up)b+=`<button class="bt" onclick="fanX('Fan.Up',${e.id})">+</button> `;b+='<br style="margin:4px">'}
   if('light' in f)b+=`<button class="bt${f.light?' on':''}" title="Licht" onclick="fanX('Fan.LightToggle',${e.id})">💡</button> `;
   if('reverse' in f)b+=`<button class="bt" title="Drehrichtung" onclick="fanX('Fan.Reverse',${e.id})">⇄</button> `;
   return `<tr><td><b>${esc(e.name||'Ventilator '+e.id)}</b><div class="l">fan:${e.id} · ${f.speed?'<span class="ok">Stufe '+f.speed+'</span>':'aus'}${'light' in f?' · Licht '+(f.light?'an':'aus'):''}${f.source=='remote'?' · Fernbedienung':''}</div></td><td colspan="2" style="text-align:right">${b}<button class="bt" onclick='toForm("",${JSON.stringify(e).replace(/'/g,"&#39;")})'>✎</button> <button class="bt" onclick="delE(${e.id})">✕</button></td></tr>`}
@@ -116,11 +117,11 @@ function render(){const d=S['ir:0']||{},E=(C&&C['ir:0'].entries)||[];
 async function load(){try{S=await rpc('Shelly.GetStatus');const g=await rpc('IR.GetStatus');S['ir:0']=g;render()}catch(e){}}
 async function cfg(){C=await rpc('Shelly.GetConfig');const i=await rpc('Shelly.GetDeviceInfo');C._ver=i.ver;$('ti').textContent=i.name||'Pagurus IR';
  $('u_fl').textContent=`Firmware-Datei hochladen (${i.variant}.bin)`;const d=C['ir:0'];
- $('d_tx').value=d.tx_pin;$('d_rx').value=d.rx_pin;$('d_rp').value=d.repeats;
+ $('d_tx').value=d.tx_pin;$('d_inv').checked=!!d.tx_inverted;$('d_rx').value=d.rx_pin;$('d_rp').value=d.repeats;
  $('s_n').value=C.sys.device.name||'';
  $('q_e').checked=C.mqtt.enable;$('q_s').value=C.mqtt.server||'';$('q_u').value=C.mqtt.user||'';$('q_t').value=C.mqtt.topic_prefix||'';
  $('u_m').value=C.update.mode;$('u_u').value=C.update.url;$('w_m').value=C.wifi.sta.ssid||''}
-function saveD(){run(async()=>{const r=await rpc('IR.SetConfig',{config:{tx_pin:+$('d_tx').value,rx_pin:$('d_rx').value===''?-1:+$('d_rx').value,repeats:+$('d_rp').value||0}});if(r.restart_required){toast('Gespeichert – Neustart',1);setTimeout(()=>location.reload(),6000)}else{toast('Gespeichert',1);await cfg()}})}
+function saveD(){run(async()=>{const r=await rpc('IR.SetConfig',{config:{tx_pin:+$('d_tx').value,tx_inverted:$('d_inv').checked,rx_pin:$('d_rx').value===''?-1:+$('d_rx').value,repeats:+$('d_rp').value||0}});if(r.restart_required){toast('Gespeichert – Neustart',1);setTimeout(()=>location.reload(),6000)}else{toast('Gespeichert',1);await cfg()}})}
 function scan(){run(async()=>{const r=await rpc('WiFi.Scan');const seen=new Set();$('w_s').innerHTML='<option value="">– Netz wählen –</option>'+r.results.sort((a,b)=>b.rssi-a.rssi).filter(x=>x.ssid&&!seen.has(x.ssid)&&seen.add(x.ssid)).map(x=>`<option>${x.ssid}</option>`).join('')})}
 function saveW(){const s=($('w_s').value||$('w_m').value).trim();if(!s)return toast('Netz wählen oder Namen eintragen');if(!confirm(`Mit „${s}“ verbinden? Das Gerät startet danach neu.`))return;run(()=>rpc('WiFi.SetConfig',{config:{sta:{ssid:s,pass:$('w_p').value}}}),'Gespeichert – Neustart')}
 function saveQ(){const c={enable:$('q_e').checked,server:$('q_s').value,user:$('q_u').value,topic_prefix:$('q_t').value};if($('q_p').value)c.pass=$('q_p').value;run(()=>rpc('MQTT.SetConfig',{config:c}),'Gespeichert')}

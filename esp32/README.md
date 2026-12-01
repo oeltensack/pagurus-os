@@ -152,10 +152,10 @@ Schreibweise und können direkt gespeichert werden; unbekannte Signale als `RAW`
 | `ir:0` | |
 | :--- | :--- |
 | Status | `tx_pin`, `rx_pin`, `sent`, `failed`, `last` (`code`, `ago_s`), `last_error`, `entries`; `IR.GetStatus` zusätzlich `recent` (letzte 10 empfangene Codes) |
-| Config | `tx_pin` (Standard 4), `rx_pin` (-1 = kein Empfänger), `repeats` (0 = Standard), `entries` |
+| Config | `tx_pin` (Standard 4), `tx_inverted` (Treiber aktiv low), `rx_pin` (-1 = kein Empfänger), `repeats` (0 = Standard), `entries` |
 | RPC | `IR.Send` – `{code}`, `{protocol, value, bits?}` oder `{id, on?}`, jeweils optional `repeats`; `IR.Add`/`IR.Update` (`name`, `type` button/switch, `code1`, `code2`), `IR.Delete` (`id`), `IR.Protocols`, `IR.ClearRecent`, `IR.GetConfig`, `IR.SetConfig` |
 | Schalter | Einträge vom Typ `switch` erscheinen als `switch:<id>` (`Switch.Set`, `Switch.Toggle`, `Switch.GetStatus`) – Zustand angenommen; ohne `code2` schaltet `code1` in beide Richtungen (TV-Power) |
-| Ventilator | Einträge vom Typ `fan` erscheinen als `fan:<id>`: Status `output`, `speed` (0 = aus), `speeds`, `light`, `reverse`, `source`. RPC `Fan.Set` (`id`, `speed` 0–6 und/oder `on`, `light` true/false), `Fan.Toggle`, `Fan.LightToggle`, `Fan.Reverse`, `Fan.GetStatus`. Codes beim Anlegen in `codes`: `off`, `s1`…`s6`, `light` (Umschalter) oder `light_on`/`light_off`, `rev` – leere Felder weglassen, mindestens `s1`. `on: true` schaltet auf die zuletzt benutzte Stufe. Licht mit nur einem Umschalt-Code wird nur gesendet, wenn der angenommene Zustand abweicht |
+| Ventilator | Einträge vom Typ `fan` erscheinen als `fan:<id>`: Status `output`, `speed` (0 = aus), `speeds`, `light`, `reverse`, `source`. RPC `Fan.Set` (`id`, `speed` 0–6 und/oder `on`, `light` true/false), `Fan.Toggle`, `Fan.LightToggle`, `Fan.Reverse`, `Fan.GetStatus`. Codes beim Anlegen in `codes`: feste Stufen `off`, `s1`…`s6` **oder** Plus/Minus-Fernbedienung `power` (An/Aus-Umschalter), `up`, `down` mit `steps` (Anzahl Stufen, Standard 3); dazu `light` (Umschalter) oder `light_on`/`light_off`, `rev`. Bei Plus/Minus fährt `Fan.Set speed` die Stufe schrittweise an (`Fan.Up`/`Fan.Down` einzeln). `on: true` schaltet auf die zuletzt benutzte Stufe. Licht mit nur einem Umschalt-Code wird nur gesendet, wenn der angenommene Zustand abweicht |
 | Nachführen | mit Empfänger: Drückt jemand die Original-Fernbedienung, übernimmt das Gerät Stufe, Licht bzw. Schalterzustand (`source: remote`) |
 | Ereignis | mit Empfänger: `NotifyEvent` `ir_received` mit `code` (und `entry`/`name`, wenn der Code gespeichert ist) |
 
@@ -168,6 +168,9 @@ http://<IP>/rpc/Switch.Set?id=0&on=true
 http://<IP>/rpc/Fan.Set?id=1&speed=2
 http://<IP>/rpc/Fan.Set?id=1&on=false&light=true
 ```
+
+Alle RPCs gehen auch per GET – ein Shelly Gen2/Gen3 ruft sie mit einer normalen Aktion „HTTP-Anfrage“ auf,
+z. B. `http://<IP>/rpc/Fan.LightToggle?id=0`.
 
 Deckenventilator anlernen: Empfänger anschließen und im Reiter *Anschluss* eintragen, unter *IR* Art
 „Deckenventilator“ wählen, an der Original-Fernbedienung eine Taste drücken und beim passenden Feld **↓**

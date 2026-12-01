@@ -5,8 +5,9 @@
   RC5/RC6, LG, Panasonic, JVC, Klima-Protokolle (Zustand als Hex), RAW und Pronto (IRremoteESP8266 2.8.6).
   Tasten speichern (bis 40), Einträge vom Typ Schalter als `switch:<n>` für Cloud und Automationen.
   Optional IR-Empfänger zum Anlernen (Pin in der Weboberfläche), empfangene Codes als `NotifyEvent`.
-  **Deckenventilatoren** als `fan:<n>`: Aus, Stufen 1–6, Licht (an/aus oder Umschalter), Drehrichtung;
+  **Deckenventilatoren** als `fan:<n>`: feste Stufen 1–6 oder An/Aus + Plus/Minus, Licht (an/aus oder Umschalter), Drehrichtung;
   Codes feldweise von der Original-Fernbedienung anlernen; Zustand folgt der Original-Fernbedienung.
+  Sender-Signal invertierbar (`tx_inverted`).
   Anleitung in [esp32/README.md](esp32/README.md).
 
 ## Pagurus OS 1.19.7
