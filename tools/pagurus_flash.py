@@ -697,7 +697,7 @@ def main():
     kind, info = detect(dev)
     if not kind:
         die(f"Unter {args.ip} kein unterstützter Shelly (Original, Tasmota, Loader oder Pagurus) gefunden")
-    names = {"stock": "Original-Shelly-Firmware", "tasmota": "Tasmota", "loader": "Pagurus Loader", "hermit": "Pagurus OS"}
+    names = {"stock": "Original-Shelly-Firmware", "tasmota": "Tasmota", "esphome": "ESPHome", "loader": "Pagurus Loader", "hermit": "Pagurus OS"}
     variant = args.variant or variant_from(dev, kind, info, args.addon, args.meter, args.cover)
     if not variant:
         die("Modell nicht erkannt – bitte --variant angeben")
