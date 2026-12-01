@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright (C) 2026 D.Koch – Pagurus OS
 """
 pagurus_flash.py – Pagurus OS ueber WLAN auf einen Shelly 1 / 1PM / Plug / Plug S / Duo / Dimmer 2 (Gen1) schreiben.

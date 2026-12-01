@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 D.Koch – Pagurus OS
 #ifndef HERMIT_LOADER   // Pagurus Loader wird separat gebaut (src/loader.cpp)
 // Pagurus OS – Shelly-Gen2-kompatible Firmware fuer Shelly 1 / 1PM (ESP8266)

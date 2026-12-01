@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright (C) 2026 D.Koch – Pagurus OS
 # Doppelklick startet den Pagurus OS Flasher (grafische Oberflaeche) ohne Konsolenfenster.
 import pathlib, sys

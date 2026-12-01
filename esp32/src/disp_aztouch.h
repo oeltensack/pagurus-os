@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 D.Koch – Pagurus OS
 // Heizungsanzeige auf dem AZ-Touch MOD (2,4", ILI9341 + XPT2046) – Anzeige und Bedienung wie die
 // Arduino-Sketche AZ_Touch_Heizung v12.1, aber ohne fest eingetragenes WLAN und feste Adressen:

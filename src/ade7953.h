@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 D.Koch – Pagurus OS
 #pragma once
 // ADE7953 (Shelly 2.5) ueber I2C, Adresse 0x38. Umrechnung und Startwerte wie Tasmota (xnrg_07_ade7953):

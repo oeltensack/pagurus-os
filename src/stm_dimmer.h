@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 D.Koch – Pagurus OS
 #pragma once
 // Treiber fuer den STM32-Koprozessor des Shelly Dimmer 2 (UART 115200 8N1).

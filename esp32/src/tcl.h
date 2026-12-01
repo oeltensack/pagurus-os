@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 D.Koch – Pagurus OS
 // TCL-/Kesser-Klimaanlage ueber den UART des WLAN-Moduls (9600 8E1).
 // Eigene Umsetzung nach der Protokollbeschreibung in github.com/adaasch/AC-hack (Readme):

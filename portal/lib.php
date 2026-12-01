@@ -1,5 +1,5 @@
 <?php
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 D.Koch – Pagurus OS
 // Pagurus Portal – gemeinsame Funktionen (SQLite im Ordner data/)
 
