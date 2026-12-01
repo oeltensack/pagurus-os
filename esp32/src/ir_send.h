@@ -13,6 +13,8 @@
 //
 //   ir:0        Sender/Empfaenger, zuletzt gesendet/empfangen
 //   switch:<n>  gespeicherte Eintraege vom Typ "switch" (z. B. TV an/aus) – Zustand angenommen
+//   fan:<n>     Deckenventilatoren (Typ "fan"): Aus, Stufen 1–6, Licht, Drehrichtung – Zustand angenommen,
+//               mit Empfaenger wird er von der Original-Fernbedienung nachgefuehrt
 #pragma once
 #include <IRremoteESP8266.h>
 #include <IRsend.h>
@@ -25,14 +27,20 @@ String mqPre();
 
 #define AC_METHODS "IR.GetStatus", "IR.GetConfig", "IR.SetConfig", "IR.Send", "IR.Add", "IR.Update", "IR.Delete", \
                    "IR.Protocols", "IR.ClearRecent", "Switch.GetStatus", "Switch.GetConfig", "Switch.SetConfig", \
-                   "Switch.Set", "Switch.Toggle",
+                   "Switch.Set", "Switch.Toggle", "Fan.GetStatus", "Fan.GetConfig", "Fan.SetConfig", "Fan.Set", \
+                   "Fan.Toggle", "Fan.LightToggle", "Fan.Reverse",
 
 #define IR_DEF_TX     4               // D4
 #define IR_MAX_ENTRIES 40
 #define IR_MAX_STORE  12000           // Bytes JSON im NVS
 #define IR_RECENT     10
 
-struct IrEntry { int id = 0; String name, type = "button", code1, code2; int8_t state = -1; String src; };
+struct IrEntry {
+  int id = 0; String name, type = "button", code1, code2; int8_t state = -1; String src;
+  String fc;                                    // Ventilator: Codes als JSON {off, s1..s6, light, light_on, light_off, rev}
+  int8_t speed = 0, lastSpeed = 1, light = 0, dir = 0;
+};
+static const char* const FAN_KEYS[] = {"off", "s1", "s2", "s3", "s4", "s5", "s6", "light", "light_on", "light_off", "rev"};
 struct IrSeen { String code; uint32_t at; };
 
 IRsend* irTx = nullptr;
@@ -53,6 +61,7 @@ void irSave() {
     JsonObject o = a.add<JsonObject>();
     o["i"] = e.id; o["n"] = e.name; o["t"] = e.type; o["c1"] = e.code1;
     if (e.code2.length()) o["c2"] = e.code2;
+    if (e.fc.length()) o["f"] = e.fc;
   }
   String s; serializeJson(d, s);
   prefs.begin("pagurus-ir", false);
@@ -73,14 +82,14 @@ void irLoad() {
   irList.clear();
   for (JsonObjectConst o : d["e"].as<JsonArrayConst>()) {
     IrEntry e; e.id = o["i"] | 0; e.name = jstr(o["n"], ""); e.type = jstr(o["t"], "button");
-    e.code1 = jstr(o["c1"], ""); e.code2 = jstr(o["c2"], "");
+    e.code1 = jstr(o["c1"], ""); e.code2 = jstr(o["c2"], ""); e.fc = jstr(o["f"], "");
     irList.push_back(e);
   }
 }
 
 size_t irStoreSize() {
   size_t n = 64;
-  for (auto& e : irList) n += 40 + e.name.length() + e.code1.length() + e.code2.length();
+  for (auto& e : irList) n += 40 + e.name.length() + e.code1.length() + e.code2.length() + e.fc.length();
   return n;
 }
 
@@ -223,6 +232,75 @@ void irSwitchStatus(JsonObject o, const IrEntry& e) {
   o["id"] = e.id; o["output"] = e.state == 1; o["source"] = e.src.length() ? e.src : "init";
 }
 
+// ---------- Deckenventilator ----------
+String fanCode(const IrEntry& e, const char* key) {
+  JsonDocument d; if (deserializeJson(d, e.fc)) return "";
+  return jstr(d[key], "");
+}
+int fanSpeeds(const IrEntry& e) {
+  JsonDocument d; if (deserializeJson(d, e.fc)) return 0;
+  int n = 0; while (n < 6 && d["s" + String(n + 1)].is<const char*>() && strlen(d["s" + String(n + 1)].as<const char*>())) n++;
+  return n;
+}
+bool fanHasLight(const IrEntry& e) { return fanCode(e, "light").length() || fanCode(e, "light_on").length(); }
+
+// Stufe 0 = aus. Leerer String = ok.
+String fanSpeed(IrEntry& e, int sp, const String& src) {
+  int n = fanSpeeds(e);
+  if (sp < 0 || sp > n) return "Stufe 0–" + String(n);
+  String c = fanCode(e, sp ? ("s" + String(sp)).c_str() : "off");
+  if (!c.length()) return sp ? "Kein Code für Stufe " + String(sp) : "Kein Aus-Code";
+  String err = irSend(c);
+  if (err.length()) return err;
+  e.speed = sp; if (sp) e.lastSpeed = sp; e.src = src;
+  return "";
+}
+
+String fanLight(IrEntry& e, int on, const String& src) {     // on: 1 an, 0 aus, -1 umschalten
+  String c;
+  bool want = on < 0 ? !e.light : on == 1;
+  c = fanCode(e, want ? "light_on" : "light_off");
+  if (!c.length()) {
+    c = fanCode(e, "light");                                  // nur Umschalt-Code: senden, wenn noetig
+    if (!c.length()) return "Kein Licht-Code";
+    if (on >= 0 && (bool)e.light == want) return "";
+  }
+  String err = irSend(c);
+  if (!err.length()) { e.light = want; e.src = src; }
+  return err;
+}
+
+void fanStatus(JsonObject o, const IrEntry& e) {
+  o["id"] = e.id; o["output"] = e.speed > 0; o["speed"] = e.speed; o["speeds"] = fanSpeeds(e);
+  if (fanHasLight(e)) o["light"] = (bool)e.light;
+  if (fanCode(e, "rev").length()) o["reverse"] = (bool)e.dir;
+  o["source"] = e.src.length() ? e.src : "init";
+}
+
+// Empfangener Code von der Original-Fernbedienung: angenommenen Zustand nachfuehren
+bool irTrack(const String& c) {
+  bool hit = false;
+  for (auto& e : irList) {
+    if (e.type == "fan") {
+      for (const char* k : FAN_KEYS) {
+        if (fanCode(e, k) != c) continue;
+        String key = k; hit = true; e.src = "remote";
+        if (key == "off") e.speed = 0;
+        else if (key[0] == 's') { e.speed = key.substring(1).toInt(); e.lastSpeed = e.speed; }
+        else if (key == "light") e.light = !e.light;
+        else if (key == "light_on") e.light = 1;
+        else if (key == "light_off") e.light = 0;
+        else if (key == "rev") e.dir = !e.dir;
+        break;
+      }
+    } else if (e.type == "switch" && (e.code1 == c || e.code2 == c)) {
+      hit = true; e.src = "remote";
+      e.state = e.code2.length() ? (e.code1 == c ? 1 : 0) : (e.state == 1 ? 0 : 1);
+    }
+  }
+  return hit;
+}
+
 // ---------- Status / Config ----------
 void irStatus(JsonObject o, bool full = false) {
   o["id"] = 0;
@@ -246,19 +324,26 @@ void irConfig(JsonObject o) {
     JsonObject x = a.add<JsonObject>();
     x["id"] = e.id; x["name"] = e.name; x["type"] = e.type; x["code1"] = e.code1;
     if (e.code2.length()) x["code2"] = e.code2;
+    if (e.fc.length()) { JsonDocument f; if (!deserializeJson(f, e.fc)) x["codes"] = f; }
   }
 }
 
 // Fuer Shelly.GetStatus / NotifyStatus: ir:0 und alle switch:<n>
 void irFullStatus(JsonObject o) {
   irStatus(o["ir:0"].to<JsonObject>());
-  for (auto& e : irList) if (e.type == "switch") irSwitchStatus(o["switch:" + String(e.id)].to<JsonObject>(), e);
+  for (auto& e : irList) {
+    if (e.type == "switch") irSwitchStatus(o["switch:" + String(e.id)].to<JsonObject>(), e);
+    else if (e.type == "fan") fanStatus(o["fan:" + String(e.id)].to<JsonObject>(), e);
+  }
 }
 
 void irMqStatus() {
   JsonDocument a; irStatus(a.to<JsonObject>()); mqPub(mqPre() + "/status/ir:0", a, true);
   for (auto& e : irList) if (e.type == "switch") {
     JsonDocument s; irSwitchStatus(s.to<JsonObject>(), e); mqPub(mqPre() + "/status/switch:" + String(e.id), s, true);
+  }
+  for (auto& e : irList) if (e.type == "fan") {
+    JsonDocument s; fanStatus(s.to<JsonObject>(), e); mqPub(mqPre() + "/status/fan:" + String(e.id), s, true);
   }
 }
 
@@ -278,6 +363,7 @@ void irLoop() {
   if (!irRx || !irRx->decode(&irRes)) return;
   if (!irRes.repeat) {                                    // NEC-Wiederholrahmen nicht als eigenen Code
     String c = irResultCode(irRes);
+    if (irTrack(c)) mqDirty = true;
     if (irRecent.empty() || irRecent.back().code != c || millis() - irRecent.back().at > 1500) {
       irRecent.push_back({c, millis()});
       if (irRecent.size() > IR_RECENT) irRecent.erase(irRecent.begin());
@@ -287,7 +373,7 @@ void irLoop() {
         n["params"]["ts"] = (double)time(nullptr);
         JsonObject ev = n["params"]["events"].add<JsonObject>();
         ev["component"] = "ir:0"; ev["id"] = 0; ev["event"] = "ir_received"; ev["code"] = c;
-        for (auto& e : irList) if (e.code1 == c || e.code2 == c) { ev["entry"] = e.id; ev["name"] = e.name; break; }
+        for (auto& e : irList) if (e.code1 == c || e.code2 == c || (e.fc.length() && e.fc.indexOf("\"" + c + "\"") >= 0)) { ev["entry"] = e.id; ev["name"] = e.name; break; }
         mqPub(mqPre() + "/events/rpc", n, false);
       }
     } else irRecent.back().at = millis();
@@ -340,7 +426,10 @@ bool acRpc(const String& m, JsonVariantConst p, JsonObject o, String& e) {
     }
     IrEntry* x = irFind(p["id"] | -1);
     if (!x) { e = "code, protocol/value oder id angeben"; return true; }
-    if (x->type == "switch") e = irSwitch(*x, p["on"].is<bool>() ? p["on"].as<bool>() : x->state != 1, "rpc");
+    if (x->type == "fan") {
+      if (p["speed"].is<int>()) e = fanSpeed(*x, p["speed"], "rpc");
+      else e = fanSpeed(*x, p["on"].is<bool>() ? (p["on"].as<bool>() ? x->lastSpeed : 0) : (x->speed ? 0 : x->lastSpeed), "rpc");
+    } else if (x->type == "switch") e = irSwitch(*x, p["on"].is<bool>() ? p["on"].as<bool>() : x->state != 1, "rpc");
     else e = irSend(p["on"].is<bool>() && !p["on"].as<bool>() && x->code2.length() ? x->code2 : x->code1, rep);
     return true;
   }
@@ -352,12 +441,25 @@ bool acRpc(const String& m, JsonVariantConst p, JsonObject o, String& e) {
     if (p["name"].is<const char*>()) x->name = p["name"].as<const char*>();
     if (p["type"].is<const char*>()) {
       String t = p["type"].as<const char*>();
-      if (t != "button" && t != "switch") { *x = old; e = "type: button|switch"; return true; }
+      if (t != "button" && t != "switch" && t != "fan") { *x = old; e = "type: button|switch|fan"; return true; }
       x->type = t;
     }
     if (p["code1"].is<const char*>()) { x->code1 = p["code1"].as<const char*>(); x->code1.trim(); }
     if (p["code2"].is<const char*>()) { x->code2 = p["code2"].as<const char*>(); x->code2.trim(); }
-    if (!x->code1.length() || x->code1.indexOf(':') <= 0) { *x = old; e = "code1 fehlt oder ungültig"; return true; }
+    if (p["codes"].is<JsonObjectConst>()) {                 // Ventilator: nur bekannte Felder, leere weglassen
+      JsonDocument f;
+      for (const char* k : FAN_KEYS) {
+        String v = jstr(p["codes"][k], ""); v.trim();
+        if (!v.length()) continue;
+        if (v.indexOf(':') <= 0) { *x = old; e = String("codes.") + k + " ungültig"; return true; }
+        f[k] = v;
+      }
+      x->fc = ""; serializeJson(f, x->fc);
+    }
+    if (x->type == "fan") {
+      if (!fanSpeeds(*x)) { *x = old; e = "Ventilator: mindestens Code für Stufe 1"; return true; }
+      x->code1 = ""; x->code2 = "";
+    } else if (!x->code1.length() || x->code1.indexOf(':') <= 0) { *x = old; e = "code1 fehlt oder ungültig"; return true; }
     if (x->code2.length() && x->code2.indexOf(':') <= 0) { *x = old; e = "code2 ungültig"; return true; }
     if (m == "ir.add") irList.push_back(ne);
     if (irStoreSize() > IR_MAX_STORE) {
@@ -375,6 +477,30 @@ bool acRpc(const String& m, JsonVariantConst p, JsonObject o, String& e) {
     e = "id unbekannt"; return true;
   }
   if (m == "ir.clearrecent") { irRecent.clear(); return true; }
+  if (m.startsWith("fan.")) {
+    IrEntry* x = irFind(p["id"] | -1);
+    if (!x || x->type != "fan") { e = "Kein Ventilator mit dieser id"; return true; }
+    if (m == "fan.getstatus") { fanStatus(o, *x); return true; }
+    if (m == "fan.getconfig") { o["id"] = x->id; o["name"] = x->name; o["speeds"] = fanSpeeds(*x); return true; }
+    if (m == "fan.setconfig") {
+      if (p["config"]["name"].is<const char*>()) { x->name = p["config"]["name"].as<const char*>(); irSave(); }
+      o["restart_required"] = false; return true;
+    }
+    bool was = x->speed > 0;
+    if (m == "fan.set") {                                    // {id, on?, speed?, light?}
+      if (p["speed"].is<int>()) e = fanSpeed(*x, p["speed"], "rpc");
+      else if (p["on"].is<bool>()) e = fanSpeed(*x, p["on"].as<bool>() ? x->lastSpeed : 0, "rpc");
+      if (!e.length() && p["light"].is<bool>()) { if (p["speed"].is<int>() || p["on"].is<bool>()) delay(300); e = fanLight(*x, p["light"].as<bool>() ? 1 : 0, "rpc"); }
+      if (!p["speed"].is<int>() && !p["on"].is<bool>() && !p["light"].is<bool>()) e = "on, speed oder light angeben";
+    } else if (m == "fan.toggle") e = fanSpeed(*x, was ? 0 : x->lastSpeed, "rpc");
+    else if (m == "fan.lighttoggle") e = fanLight(*x, -1, "rpc");
+    else if (m == "fan.reverse") {
+      String c = fanCode(*x, "rev");
+      if (!c.length()) e = "Kein Richtungs-Code"; else { e = irSend(c); if (!e.length()) x->dir = !x->dir; }
+    } else return false;
+    o["was_on"] = was;
+    return true;
+  }
   if (m.startsWith("switch.")) {
     IrEntry* x = irFind(p["id"] | -1);
     if (!x || x->type != "switch") { e = "Kein IR-Schalter mit dieser id"; return true; }
