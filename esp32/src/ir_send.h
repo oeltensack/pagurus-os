@@ -250,6 +250,10 @@ int fanSpeeds(const IrEntry& e) {
   return d["power"].is<const char*>() ? 1 : 0;
 }
 bool fanHasLight(const IrEntry& e) { return fanCode(e, "light").length() || fanCode(e, "light_on").length(); }
+// Zustand nur bekannt, wenn es getrennte Codes gibt (Licht an + Licht aus, feste Stufen). Mit Umschalt-Tasten
+// (Licht, An/Aus) weiss das Geraet nie sicher, was gerade ist – dann wird kein Zustand gemeldet, nur umgeschaltet.
+bool fanLightKnown(const IrEntry& e) { return fanCode(e, "light_on").length() && fanCode(e, "light_off").length(); }
+bool fanPowerKnown(const IrEntry& e) { return fanAbs(e); }
 
 // Plus/Minus-Fernbedienung: An/Aus (Umschalter) und schrittweise auf die Stufe
 String fanRel(IrEntry& e, int sp, const String& src) {
@@ -308,8 +312,11 @@ String fanLight(IrEntry& e, int on, const String& src) {     // on: 1 an, 0 aus,
 }
 
 void fanStatus(JsonObject o, const IrEntry& e) {
-  o["id"] = e.id; o["output"] = e.speed > 0; o["speed"] = e.speed; o["speeds"] = fanSpeeds(e);
-  if (fanHasLight(e)) o["light"] = (bool)e.light;
+  o["id"] = e.id; o["speeds"] = fanSpeeds(e);
+  if (fanPowerKnown(e)) { o["output"] = e.speed > 0; o["speed"] = e.speed; }
+  else o["power_toggle"] = true;                            // nur umschaltbar, Zustand unbekannt
+  if (fanLightKnown(e)) o["light"] = (bool)e.light;
+  else if (fanHasLight(e)) o["light_toggle"] = true;
   if (fanCode(e, "rev").length()) o["reverse"] = (bool)e.dir;
   if (!fanAbs(e)) o["relative"] = true;
   o["source"] = e.src.length() ? e.src : "init";
@@ -472,7 +479,9 @@ bool acRpc(const String& m, JsonVariantConst p, JsonObject o, String& e) {
     }
     IrEntry* x = irFind(p["id"] | -1);
     if (!x) { e = "code, protocol/value oder id angeben"; return true; }
-    if (x->type == "fan") {
+    if (x->type == "fan" && !fanPowerKnown(*x)) {
+      String c = fanCode(*x, "power"); e = c.length() ? irSend(c, rep) : String("Kein An/Aus-Code");
+    } else if (x->type == "fan") {
       if (p["speed"].is<int>()) e = fanSpeed(*x, p["speed"], "rpc");
       else e = fanSpeed(*x, p["on"].is<bool>() ? (p["on"].as<bool>() ? x->lastSpeed : 0) : (x->speed ? 0 : x->lastSpeed), "rpc");
     } else if (x->type == "switch") e = irSwitch(*x, p["on"].is<bool>() ? p["on"].as<bool>() : x->state != 1, "rpc");
@@ -536,14 +545,21 @@ bool acRpc(const String& m, JsonVariantConst p, JsonObject o, String& e) {
       if (p["config"]["name"].is<const char*>()) { x->name = p["config"]["name"].as<const char*>(); irSave(); }
       o["restart_required"] = false; return true;
     }
-    bool was = x->speed > 0;
+    bool was = x->speed > 0, known = fanPowerKnown(*x), lknown = fanLightKnown(*x);
     if (m == "fan.set") {                                    // {id, on?, speed?, light?}
+      if (!known && (p["speed"].is<int>() || p["on"].is<bool>())) { e = "Ventilator nur umschaltbar (An/Aus-Taste) – Fan.Toggle, Fan.Up, Fan.Down"; return true; }
+      if (!lknown && p["light"].is<bool>()) { e = "Licht nur umschaltbar – Fan.LightToggle"; return true; }
       if (p["speed"].is<int>()) e = fanSpeed(*x, p["speed"], "rpc");
       else if (p["on"].is<bool>()) e = fanSpeed(*x, p["on"].as<bool>() ? x->lastSpeed : 0, "rpc");
       if (!e.length() && p["light"].is<bool>()) { if (p["speed"].is<int>() || p["on"].is<bool>()) delay(300); e = fanLight(*x, p["light"].as<bool>() ? 1 : 0, "rpc"); }
       if (!p["speed"].is<int>() && !p["on"].is<bool>() && !p["light"].is<bool>()) e = "on, speed oder light angeben";
-    } else if (m == "fan.toggle") e = fanSpeed(*x, was ? 0 : x->lastSpeed, "rpc");
-    else if (m == "fan.lighttoggle") e = fanLight(*x, -1, "rpc");
+    } else if (m == "fan.toggle") {
+      if (known) e = fanSpeed(*x, was ? 0 : x->lastSpeed, "rpc");
+      else { String c = fanCode(*x, "power"); e = c.length() ? irSend(c) : String("Kein An/Aus-Code"); }
+    } else if (m == "fan.lighttoggle") {
+      if (lknown) e = fanLight(*x, -1, "rpc");
+      else { String c = fanCode(*x, "light"); e = c.length() ? irSend(c) : String("Kein Licht-Code"); }
+    }
     else if (m == "fan.reverse") {
       String c = fanCode(*x, "rev");
       if (!c.length()) e = "Kein Richtungs-Code"; else { e = irSend(c); if (!e.length()) x->dir = !x->dir; }

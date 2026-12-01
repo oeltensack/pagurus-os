@@ -1,5 +1,13 @@
 # Änderungen
 
+## Pagurus OS 1.19.11 (vorab: nur IR-Sender)
+- Ventilator: Mit Umschalt-Tasten (Licht, An/Aus) meldet das Gerät keinen angenommenen Zustand mehr
+  (`light_toggle`, `power_toggle` statt `light`/`output`) – es weiß ohne getrennte Codes nicht, was gerade ist.
+  `Fan.Set` mit `light`/`on`/`speed` geht dann nicht, nur `Fan.LightToggle`, `Fan.Toggle`, `Fan.Up`/`Fan.Down`.
+  Getrennte Codes (Licht an/aus, feste Stufen) zeigen weiter den Zustand.
+
+## Pagurus Cloud 1.30.5
+- Ventilator-Karte: bei Umschalt-Tasten „Licht umschalten“ und „An/Aus“ ohne Zustandsanzeige.
 ## Pagurus OS 1.19.10 (vorab: nur `pagurus-ir-esp32`, `pagurus-ir-d1mini`)
 - Neue Variante **`pagurus-ir-d1mini`**: IR-Sender auf dem Wemos D1 mini (ESP8266), IR-Diode an GPIO14 (D5).
 - ESP32: RPC per GET liest ganze Zahlen als Ganzzahl (`/rpc/Fan.Toggle?id=0` fand die id 0 nicht).
