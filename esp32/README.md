@@ -158,6 +158,7 @@ Schreibweise und können direkt gespeichert werden; unbekannte Signale als `RAW`
 | Ventilator | Einträge vom Typ `fan` erscheinen als `fan:<id>`: Status `output`, `speed` (0 = aus), `speeds`, `light`, `reverse`, `source`. RPC `Fan.Set` (`id`, `speed` 0–6 und/oder `on`, `light` true/false), `Fan.Toggle`, `Fan.LightToggle`, `Fan.Reverse`, `Fan.GetStatus`. Codes beim Anlegen in `codes`: feste Stufen `off`, `s1`…`s6` **oder** Plus/Minus-Fernbedienung `power` (An/Aus-Umschalter), `up`, `down` mit `steps` (Anzahl Stufen, Standard 3); dazu `light` (Umschalter) oder `light_on`/`light_off`, `rev`. Bei Plus/Minus fährt `Fan.Set speed` die Stufe schrittweise an (`Fan.Up`/`Fan.Down` einzeln). `on: true` schaltet auf die zuletzt benutzte Stufe. Licht mit nur einem Umschalt-Code wird nur gesendet, wenn der angenommene Zustand abweicht |
 | Nachführen | mit Empfänger: Drückt jemand die Original-Fernbedienung, übernimmt das Gerät Stufe, Licht bzw. Schalterzustand (`source: remote`) |
 | Ereignis | mit Empfänger: `NotifyEvent` `ir_received` mit `code` (und `entry`/`name`, wenn der Code gespeichert ist) |
+| Alexa (lokal) | Hue-Bridge-Emulation: IR-Schalter und Ventilatorlicht erscheinen als Lampen (bei nur einer Lampe mit dem Gerätenamen, sonst Eintragsname bzw. „<Name> Licht“). `Alexa.SetConfig` `{"mode":"hue"}`/`"off"` (Standard aus), `Alexa.GetStatus` mit Diagnose. Licht mit nur einem Umschalt-Code: jeder Alexa-Befehl schaltet um. Echo und IR-Sender müssen im selben Subnetz sein |
 
 Beispiele:
 
