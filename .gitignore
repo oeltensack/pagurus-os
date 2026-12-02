@@ -7,3 +7,4 @@ __pycache__/
 *.pyc
 android/
 src/webui_gz.h
+esp32/src/*_gz.h

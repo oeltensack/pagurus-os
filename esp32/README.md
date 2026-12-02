@@ -202,3 +202,38 @@ Einstellungen liegen im LittleFS. Die Datei `pagurus-ir-d1mini.bin` ist schon da
 - per USB: `esptool.py --chip esp8266 --port COM5 write_flash 0x0 pagurus-ir-d1mini.bin`
 
 Danach mit `pagurus-ir-xxxxxx` verbinden → `http://192.168.33.1` → *WLAN*.
+
+## Tuya-BLE-Gateway (`pagurus-tuyable-esp32`)
+
+Liest Tuya-Bluetooth-Fühler **mit Original-Firmware** aus, z. B. Temperatur-/Feuchtefühler TH05/TH5 aus der
+Smart-Life-/Tuya-App. Tuya verschlüsselt die Messwerte; ein Shelly kann sie deshalb nicht mithören. Das Gateway
+verbindet sich alle `interval_s` Sekunden (Standard 300) mit dem Fühler, meldet sich mit dem **Local Key** an,
+fragt die Datenpunkte ab und trennt wieder. Bis zu 4 Fühler. Der Fühler bleibt in der Tuya-App nutzbar.
+
+- **Chip:** ESP32 (DevKit, WROOM-32). ESP32-S2 hat kein Bluetooth. Keine Anschlüsse nötig – nur USB-Strom,
+  in Bluetooth-Reichweite des Fühlers (ca. 5–10 m, Wände dämpfen).
+- **Erstes Aufspielen per Kabel:** `bin/pagurus-tuyable-esp32-factory.bin` ab Adresse 0x0
+  (`esptool.py --chip esp32 write_flash 0x0 pagurus-tuyable-esp32-factory.bin` oder
+  [web.esphome.io](https://web.esphome.io) → *Connect* → *Install*). Danach Updates über update.json.
+- **Einrichten:** WLAN `pagurus-tuyable-xxxxxx` → 192.168.33.1 → WLAN; dann Reiter *Fühler*: Device-ID,
+  Local Key und (falls bekannt) UUID eintragen. *Suchen* listet Tuya-Bluetooth-Geräte in Reichweite
+  (Herstellerkennung 0x07D0) mit Adresse; *Übernehmen* trägt die Adresse ein.
+- **Local Key, Device-ID, UUID** kommen aus der Tuya-Cloud, z. B. mit
+  [tinytuya](https://github.com/jasonacox/tinytuya): `pip install tinytuya`, `python -m tinytuya wizard`
+  (braucht ein kostenloses Projekt auf iot.tuya.com, mit der Smart-Life-App verknüpft). In `devices.json`
+  stehen je Gerät `id`, `key` (= Local Key) und `uuid`. Der Local Key ändert sich, wenn der Fühler in der App
+  neu hinzugefügt wird.
+- **Datenpunkte:** Standard (Tuya-Kategorie `wsdcg`): DP 1 Temperatur ÷ 10, DP 2 Feuchte ÷ 1, DP 4 Batterie %.
+  Die empfangenen Rohwerte stehen in der Fühlerkarte (`dps`), andere Fühler lassen sich dort umstellen.
+
+RPC: `TuyaBle.GetStatus` (Fühler, gefundene Geräte, Phase), `TuyaBle.GetConfig`,
+`TuyaBle.SetConfig` (`{"id":0,"config":{"name","mac","device_id","local_key","uuid","temp_dp","temp_div",
+"hum_dp","hum_div","bat_dp","interval_s"}}`, `"delete":true` leert den Platz), `TuyaBle.Scan`, `TuyaBle.Poll`.
+
+MQTT: `<prefix>/status/tuyable:<n>` mit `addr`, `name`, `temperature.tC`, `humidity.rh`, `battery`, `rssi`,
+`age_s` (Alter der Werte), `error`. Pagurus Cloud legt daraus je Fühler ein eigenes Gerät `blu-<adresse>` an
+(wie Shelly BLU); Temperatur und Feuchte stehen unter *Beschattung → Fühler*.
+
+Protokoll nach der Beschreibung in [PlusPlus-ua/ha_tuya_ble](https://github.com/PlusPlus-ua/ha_tuya_ble)
+(Home-Assistant-Integration, MIT-Lizenz); Bluetooth über
+[h2zero/NimBLE-Arduino](https://github.com/h2zero/NimBLE-Arduino) (Apache-2.0).

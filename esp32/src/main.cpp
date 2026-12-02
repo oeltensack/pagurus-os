@@ -4,6 +4,7 @@
 // steckt in ac_tcl.h (TCL/Kesser, ESP32 mit DHT22) bzw. ac_midea.h (Midea/Dimstal, ESP32-C3).
 // Variante DEV_DISPLAY: Heizungsanzeige auf dem AZ-Touch MOD (disp_aztouch.h) statt Klimaanlage.
 // Variante DEV_IR: IR-Sender an GPIO4 (ir_send.h), optional mit IR-Empfaenger zum Anlernen.
+// Variante DEV_TUYA: Tuya-BLE-Gateway (tuya_ble.h) – Tuya-Bluetooth-Fuehler mit Original-Firmware auslesen.
 // Spricht dieselbe Schnittstelle wie Pagurus OS auf den Shellys: JSON-RPC ueber HTTP und MQTT
 // (Gen2-Format), Updates aus update.json mit SHA-256-Pruefung.
 //   climate:0      Klimaanlage (output = an/aus, mode, target_C, current_C, fan, swing …)
@@ -44,6 +45,8 @@ inline void updAbort() { Update.abort(); }
 #include "webui_disp_gz.h"
 #elif defined(DEV_IR)
 #include "webui_ir_gz.h"
+#elif defined(DEV_TUYA)
+#include "webui_tuya_gz.h"
 #else
 #include "webui_gz.h"
 #endif
@@ -78,6 +81,13 @@ inline void updAbort() { Update.abort(); }
 #define DEV_VARIANT "pagurus-ir-esp32"
 #define DEV_APP     "IrBlaster"
 #define DEF_BEEP    false
+#elif defined(DEV_TUYA)
+// Tuya-BLE-Gateway am ESP32 (DevKit) – nur Bluetooth, keine Anschluesse
+#define DEV_PREFIX  "pagurus-tuyable"
+#define DEV_MODEL   "PAGURUS-TUYABLE-ESP32"
+#define DEV_VARIANT "pagurus-tuyable-esp32"
+#define DEV_APP     "TuyaBleGw"
+#define DEF_BEEP    false
 #elif defined(AC_MIDEA)
 // Midea/Dimstal am ESP32-C3 – Belegung wie in der bisherigen ESPHome-Konfiguration
 #define DEV_PREFIX  "hermit-midea"
@@ -100,7 +110,7 @@ inline void updAbort() { Update.abort(); }
 #define DEF_BEEP    true
 #endif
 
-#if defined(DEV_DISPLAY) || defined(DEV_IR)
+#if defined(DEV_DISPLAY) || defined(DEV_IR) || defined(DEV_TUYA)
 #define NO_CLIMATE 1                    // keine Klimaanlage: kein climate:0
 #endif
 
@@ -182,6 +192,10 @@ int idxOf(const char* const* arr, int n, const String& s) { for (int i = 0; i < 
 #elif defined(DEV_IR)
 #include "ir_send.h"
 #include "alexa_ir.h"
+#elif defined(DEV_TUYA)
+void mqPub(const String& topic, JsonDocument& d, bool retain);   // weiter unten
+String mqPre();
+#include "tuya_ble.h"
 #elif defined(AC_MIDEA)
 #include "ac_midea.h"
 #else
@@ -247,6 +261,8 @@ void fullStatus(JsonObject o) {
   dispStatus(o["display:0"].to<JsonObject>());
 #elif defined(DEV_IR)
   irFullStatus(o);
+#elif defined(DEV_TUYA)
+  tbFullStatus(o);
 #else
   climateStatus(o["climate:0"].to<JsonObject>());
 #endif
@@ -267,6 +283,8 @@ void fullConfig(JsonObject o) {
   dispConfig(o["display:0"].to<JsonObject>());
 #elif defined(DEV_IR)
   irConfig(o["ir:0"].to<JsonObject>());
+#elif defined(DEV_TUYA)
+  tbConfig(o["tuyable"].to<JsonObject>());
 #else
   acConfig(o["climate:0"].to<JsonObject>());
 #endif
@@ -291,6 +309,8 @@ void mqStatusAll() {
   JsonDocument a; dispStatus(a.to<JsonObject>()); mqPub(mqPre() + "/status/display:0", a, true);
 #elif defined(DEV_IR)
   irMqStatus();
+#elif defined(DEV_TUYA)
+  tbMqStatus();
 #else
   JsonDocument a; climateStatus(a.to<JsonObject>()); mqPub(mqPre() + "/status/climate:0", a, true);
 #endif
@@ -306,6 +326,8 @@ void mqStatusAll() {
   dispStatus(n["params"]["display:0"].to<JsonObject>());
 #elif defined(DEV_IR)
   irFullStatus(n["params"].as<JsonObject>());
+#elif defined(DEV_TUYA)
+  tbFullStatus(n["params"].as<JsonObject>());
 #else
   climateStatus(n["params"]["climate:0"].to<JsonObject>());
 #endif
@@ -643,6 +665,8 @@ void setup() {
 #elif defined(DEV_IR)
   irBegin();
   axLoadCfg();
+#elif defined(DEV_TUYA)
+  tbBegin();
 #else
   acBegin();
 #endif
@@ -717,6 +741,8 @@ void loop() {
 #elif defined(DEV_IR)
   irLoop();
   alexaLoop();
+#elif defined(DEV_TUYA)
+  tbLoop();
 #else
   acLoop();
 #endif

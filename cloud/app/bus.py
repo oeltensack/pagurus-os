@@ -211,6 +211,10 @@ class Bus:
                 blu.status(dev, comp, d, live=live)
                 if live:
                     seen(dev)
+            elif comp.startswith("tuyable:"):
+                blu.tuya(dev, comp, d, live=live)
+                if live:
+                    seen(dev)
             elif comp.startswith("number:"):
                 if live:
                     roomctl.on_number(dev, comp, d)
@@ -233,6 +237,8 @@ class Bus:
                         shade.sensor(dev, k, v)
                     elif isinstance(v, dict) and k.startswith("bthome"):
                         blu.status(dev, k, v)
+                    elif isinstance(v, dict) and k.startswith("tuyable:"):
+                        blu.tuya(dev, k, v)
                     elif isinstance(v, dict) and k.startswith("number:"):
                         roomctl.on_number(dev, k, v)
                 seen(dev)
