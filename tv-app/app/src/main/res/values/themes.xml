@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Pagurus" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:colorBackground">@color/bg</item>
+    </style>
+    <color name="bg">#FF0F1418</color>
+</resources>
