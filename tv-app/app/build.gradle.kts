@@ -1,0 +1,65 @@
+import java.util.Properties
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// Versionsnummer: TV_VERSION in version.properties (Release-Workflow baut bei Aenderung)
+val props = Properties().apply { rootProject.file("version.properties").inputStream().use { load(it) } }
+val tvVersion: String = props.getProperty("TV_VERSION")
+val tvCode: Int = props.getProperty("TV_CODE").toInt()
+
+android {
+    namespace = "de.pagurus.tv"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "de.pagurus.tv"
+        minSdk = 23
+        targetSdk = 35
+        versionCode = tvCode
+        versionName = tvVersion
+    }
+
+    // Fester Signierschluessel (signing/pagurus-tv.jks), damit sich jede Version ueber die alte installieren
+    // laesst. Ueberschreibbar per TV_KEYSTORE_FILE / TV_KEYSTORE_PASS / TV_KEY_ALIAS.
+    val ks = System.getenv("TV_KEYSTORE_FILE")?.let { file(it) } ?: rootProject.file("signing/pagurus-tv.jks")
+    val ksPass = System.getenv("TV_KEYSTORE_PASS") ?: "pagurus-tv"
+    signingConfigs {
+        if (ks.exists()) {
+            create("release") {
+                storeFile = ks
+                storePassword = ksPass
+                keyAlias = System.getenv("TV_KEY_ALIAS") ?: "pagurus"
+                keyPassword = ksPass
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+    buildFeatures { compose = true; buildConfig = true }
+}
+
+dependencies {
+    val bom = platform("androidx.compose:compose-bom:2024.12.01")
+    implementation(bom)
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.tv:tv-material:1.0.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+}
