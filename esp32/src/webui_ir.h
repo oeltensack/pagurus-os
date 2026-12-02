@@ -59,6 +59,10 @@ textarea{width:100%;padding:9px;border-radius:6px;border:1px solid var(--b);back
 <div class="row"><button class="bt p" onclick="saveQ()">Speichern</button></div></div></section>
 <section class="tab" id="s"><div class="card"><h2>Gerät</h2><label>Name</label><input id="s_n">
 <div class="row"><button class="bt p" onclick="saveS()">Speichern</button></div></div>
+<div class="card" id="ax" style="display:none"><h2>Alexa (lokal)</h2><label>Modus</label><select id="a_m"><option value="off">Aus</option><option value="hue">Hue (Philips-Bridge)</option></select>
+<div id="a_d" class="l" style="margin-top:8px"></div>
+<div class="row"><button class="bt p" onclick="saveAx()">Speichern</button></div>
+<div class="l">Danach „Alexa, suche Geräte“. Echo und IR-Sender müssen im selben Netz sein. Als Lampen erscheinen Schalter und Ventilatorlicht; bei nur einer heißt sie wie das Gerät.</div></div>
 <div class="card"><h2>Firmware</h2><div id="fv" class="l"></div>
 <label>Update-Modus</label><select id="u_m"><option value="check">Nur prüfen und anzeigen</option><option value="auto">Automatisch installieren</option><option value="off">Aus</option></select>
 <label>Update-Quelle (update.json)</label><input id="u_u">
@@ -126,14 +130,17 @@ function saveD(){run(async()=>{const r=await rpc('IR.SetConfig',{config:{tx_pin:
 function scan(){run(async()=>{const r=await rpc('WiFi.Scan');const seen=new Set();$('w_s').innerHTML='<option value="">– Netz wählen –</option>'+r.results.sort((a,b)=>b.rssi-a.rssi).filter(x=>x.ssid&&!seen.has(x.ssid)&&seen.add(x.ssid)).map(x=>`<option>${x.ssid}</option>`).join('')})}
 function saveW(){const s=($('w_s').value||$('w_m').value).trim();if(!s)return toast('Netz wählen oder Namen eintragen');if(!confirm(`Mit „${s}“ verbinden? Das Gerät startet danach neu.`))return;run(()=>rpc('WiFi.SetConfig',{config:{sta:{ssid:s,pass:$('w_p').value}}}),'Gespeichert – Neustart')}
 function saveQ(){const c={enable:$('q_e').checked,server:$('q_s').value,user:$('q_u').value,topic_prefix:$('q_t').value};if($('q_p').value)c.pass=$('q_p').value;run(()=>rpc('MQTT.SetConfig',{config:c}),'Gespeichert')}
-function saveS(){run(async()=>{await rpc('Sys.SetConfig',{config:{device:{name:$('s_n').value}}});await cfg()},'Gespeichert')}
+async function showAx(){try{const a=await rpc('Alexa.GetStatus');$('ax').style.display='';if(document.activeElement!==$('a_m'))$('a_m').value=a.mode;const g=a.diag||{};
+ $('a_d').innerHTML=(a.devices.length?'Lampen: '+a.devices.map(x=>esc(x.name)).join(', '):'<span class="warn">Keine Schalter oder Ventilatorlicht angelegt</span>')+(a.mode!='off'?` · ${a.active?'<span class="ok">aktiv</span>':'nicht aktiv'} · Suchen ${g.searches||0}, beantwortet ${g.answered||0}, geschaltet ${g.controls||0}`+(g.last?` · zuletzt: ${esc(g.last)} (vor ${g.last_ago} s)`:''):'')}catch(e){}}
+function saveAx(){run(async()=>{await rpc('Alexa.SetConfig',{config:{mode:$('a_m').value}});await showAx()},'Gespeichert')}
+function saveS(){run(async()=>{await rpc('Sys.SetConfig',{config:{device:{name:$('s_n').value}}});await cfg();showAx()},'Gespeichert')}
 function saveU(){run(()=>rpc('Sys.SetConfig',{config:{update:{mode:$('u_m').value,url:$('u_u').value}}}),'Gespeichert')}
 function chk(){run(async()=>{const r=await rpc('Shelly.CheckForUpdate');await load();toast(r.stable?'Neu: '+r.stable.version:'Firmware ist aktuell',1)})}
 function upl(){const f=$('u_f').files[0];if(!f)return toast('Datei wählen');const fd=new FormData();fd.append('f',f);toast('Lade hoch …',1);
  fetch('/update',{method:'POST',body:fd}).then(r=>r.text().then(t=>toast(t,r.ok))).catch(e=>toast(e.message))}
 function inst(){if(confirm('Update installieren? Das Gerät startet danach neu.'))run(()=>rpc('Shelly.Update'),'Update läuft …')}
-document.querySelectorAll('nav a').forEach(a=>a.onclick=()=>{document.querySelectorAll('nav a').forEach(x=>x.classList.toggle('a',x===a));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('a',t.id==a.dataset.t));if(a.dataset.t=='w'&&!$('w_s').options.length)scan()});
+document.querySelectorAll('nav a').forEach(a=>a.onclick=()=>{document.querySelectorAll('nav a').forEach(x=>x.classList.toggle('a',x===a));document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('a',t.id==a.dataset.t));if(a.dataset.t=='w'&&!$('w_s').options.length)scan();if(a.dataset.t=='s')showAx()});
 $('x_p').onchange=pSel;$('e_t').onchange=eType;buildFan();
 rpc('IR.Protocols').then(r=>{P=r.protocols;$('x_p').innerHTML=P.map(x=>`<option${x.name=='NEC'?' selected':''}>${x.name}</option>`).join('');pSel()}).catch(()=>{});
-cfg().then(load);setInterval(load,3000);
+cfg().then(load);showAx();setInterval(load,3000);
 </script></body></html>)HTML";
