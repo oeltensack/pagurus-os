@@ -35,54 +35,49 @@ jobs:
           cache: gradle
 
       # Android SDK ist auf ubuntu-latest vorinstalliert (ANDROID_HOME)
-      - name: Version
+      - name: Versionen
         id: ver
         run: |
-          v=$(grep -oP '^TV_VERSION=\K.*' version.properties)
-          echo "version=$v" >> "$GITHUB_OUTPUT"
-          echo "TV-App $v"
+          echo "tv=$(grep -oP '^TV_VERSION=\K.*' version.properties)" >> "$GITHUB_OUTPUT"
+          echo "ctrl=$(grep -oP '^CTRL_VERSION=\K.*' version.properties)" >> "$GITHUB_OUTPUT"
 
-      - name: APK bauen
+      - name: APKs bauen
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
-          mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/pagurus-tv-${{ steps.ver.outputs.version }}.apk"
+          ./gradlew assembleStatusRelease assembleControlRelease --no-daemon
+          mkdir -p dist/tv dist/schalten
+          cp app/build/outputs/apk/status/release/app-status-release.apk "dist/tv/pagurus-tv-${{ steps.ver.outputs.tv }}.apk"
+          cp app/build/outputs/apk/control/release/app-control-release.apk "dist/schalten/pagurus-tv-schalten-${{ steps.ver.outputs.ctrl }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: pagurus-tv-${{ steps.ver.outputs.version }}
-          path: tv-app/dist/*.apk
+          name: pagurus-tv-apks
+          path: tv-app/dist/**/*.apk
 
-      - name: GitHub-Release anlegen
-        id: rel
+      # Je App: neues Release, wenn es den Tag noch nicht gibt (tv-<Version> bzw. tv-schalten-<Version>),
+      # dann Sicherung nach Google Drive ("Pagurus Sicherung/Releases/TV-App[/Schalten]/<Version>").
+      - name: Releases + Drive-Backup
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.ver.outputs.version }}
-        run: |
-          tag="tv-$VERSION"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" dist/*.apk --clobber
-            echo "new=false" >> "$GITHUB_OUTPUT"
-          else
-            gh release create "$tag" dist/*.apk --target "$GITHUB_SHA" --latest=false \
-              --title "Pagurus TV $VERSION" \
-              --notes "Google-TV-App für die Pagurus Cloud. Installation: APK auf den Fernseher laden (z. B. mit \"Downloader\" oder adb install)."
-            echo "new=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Backup nach Google Drive
-        if: steps.rel.outputs.new == 'true'
-        continue-on-error: true
-        env:
-          VERSION: ${{ steps.ver.outputs.version }}
           RCLONE_CONFIG_GDRIVE_TYPE: drive
           RCLONE_CONFIG_GDRIVE_SCOPE: drive
           RCLONE_CONFIG_GDRIVE_TOKEN: ${{ secrets.RCLONE_DRIVE_TOKEN }}
           RCLONE_CONFIG_GDRIVE_ROOT_FOLDER_ID: ${{ vars.DRIVE_RELEASES_FOLDER_ID || '12n-EPauga2K_tUo_VfY2fNgTySiXREld' }}
         run: |
-          if [ -z "$RCLONE_CONFIG_GDRIVE_TOKEN" ]; then echo "Secret RCLONE_DRIVE_TOKEN fehlt – kein Drive-Backup"; exit 0; fi
-          curl -fsSL https://rclone.org/install.sh | sudo bash
-          (cd .. && git archive --format=zip -9 --prefix="pagurus-tv-$VERSION/" -o "tv-app/dist/pagurus-tv-quellcode-$VERSION.zip" HEAD tv-app)
-          rclone copy dist "gdrive:TV-App/$VERSION" -v
+          rel() {  # $1 Ordner in dist, $2 Tag, $3 Titel, $4 Drive-Pfad
+            if gh release view "$2" >/dev/null 2>&1; then
+              gh release upload "$2" dist/$1/*.apk --clobber; return
+            fi
+            gh release create "$2" dist/$1/*.apk --target "$GITHUB_SHA" --latest=false --title "$3" \
+              --notes "Google-TV-App für die Pagurus Cloud. Installation: APK auf den Fernseher laden (adb install -r … oder App \"Downloader\")."
+            if [ -n "$RCLONE_CONFIG_GDRIVE_TOKEN" ]; then
+              command -v rclone >/dev/null || curl -fsSL https://rclone.org/install.sh | sudo bash
+              (cd .. && git archive --format=zip -9 --prefix="pagurus-tv-app/" -o "tv-app/dist/$1/pagurus-tv-quellcode-${2}.zip" HEAD tv-app)
+              rclone copy "dist/$1" "gdrive:$4" -v || echo "Drive-Backup fehlgeschlagen"
+            else
+              echo "Secret RCLONE_DRIVE_TOKEN fehlt – kein Drive-Backup"
+            fi
+          }
+          rel tv "tv-${{ steps.ver.outputs.tv }}" "Pagurus TV ${{ steps.ver.outputs.tv }}" "TV-App/${{ steps.ver.outputs.tv }}"
+          rel schalten "tv-schalten-${{ steps.ver.outputs.ctrl }}" "Pagurus TV Licht & Rollos ${{ steps.ver.outputs.ctrl }}" "TV-App/Schalten/${{ steps.ver.outputs.ctrl }}"
