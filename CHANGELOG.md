@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus OS 1.20.5
+- IR-Sender (ESP32 und D1 mini): lokale Alexa-Steuerung als **Hue**. IR-Schalter und das Licht von
+  Deckenventilatoren erscheinen als Lampen. Gibt es nur eine, heißt sie wie das Gerät (Gerätename).
+  Licht nur mit Umschalt-Code: jeder Alexa-Befehl schaltet um. Ein/Aus mit `Alexa.SetConfig`
+  (`{"mode":"hue"}` bzw. `"off"`), Diagnose mit `Alexa.GetStatus`.
+
 ## Pagurus OS 1.20.4
 - Weboberfläche wird gepackt (gzip) ausgeliefert: alle ESP8266-Geräte ca. 36 KB kleiner, mehr Reserve für das 1-MB-Update.
 - Gosund SP112 abgespeckt: keine Aktionen (Webhooks, auch Leistungsschwellen) und kein Alexa, keine GPIO-Diagnose.

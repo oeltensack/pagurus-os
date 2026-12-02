@@ -181,6 +181,7 @@ int idxOf(const char* const* arr, int n, const String& s) { for (int i = 0; i < 
 #include "disp_aztouch.h"
 #elif defined(DEV_IR)
 #include "ir_send.h"
+#include "alexa_ir.h"
 #elif defined(AC_MIDEA)
 #include "ac_midea.h"
 #else
@@ -487,6 +488,9 @@ int rpcCall(const String& method, JsonVariantConst p, JsonDocument& out, String&
                           "Climate.GetStatus", "Climate.Set", "Climate.Toggle", "Climate.SetConfig",
 #endif
                           AC_METHODS
+#ifdef DEV_IR
+                          "Alexa.GetStatus", "Alexa.GetConfig", "Alexa.SetConfig",
+#endif
 #ifdef HAS_DHT
                           "Temperature.GetStatus", "Temperature.SetConfig", "Humidity.GetStatus"
 #endif
@@ -543,6 +547,9 @@ int rpcCall(const String& method, JsonVariantConst p, JsonDocument& out, String&
     String e = acSet(q.as<JsonVariantConst>()); if (e.length()) ERR(-103, e); return 0;
   }
   if (m == "climate.setconfig") { acSetConfig(p["config"]); o["restart_required"] = false; return 0; }
+#endif
+#ifdef DEV_IR
+  { String e; if (alexaRpc(m, p, o, e)) { if (e.length()) ERR(-103, e); return 0; } }
 #endif
   { String e; if (acRpc(m, p, o, e)) { if (e.length()) ERR(-103, e); mqDirty = true; return 0; } }
 #ifdef HAS_DHT
@@ -635,6 +642,7 @@ void setup() {
   dispBegin();
 #elif defined(DEV_IR)
   irBegin();
+  axLoadCfg();
 #else
   acBegin();
 #endif
@@ -686,6 +694,9 @@ void setup() {
   server.onNotFound([]() {
     String u = server.uri();
     if (u.startsWith("/rpc/")) { handleRpcGet(u.substring(5)); return; }
+#ifdef DEV_IR
+    if (alexaHttp()) return;
+#endif
     if (apActive) { server.sendHeader("Location", "http://192.168.33.1/"); server.send(302); return; }
     server.send(404, "text/plain", "Nicht gefunden");
   });
@@ -705,6 +716,7 @@ void loop() {
   dispLoop();
 #elif defined(DEV_IR)
   irLoop();
+  alexaLoop();
 #else
   acLoop();
 #endif
