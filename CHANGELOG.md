@@ -1,5 +1,16 @@
 # Änderungen
 
+## Pagurus OS 1.21.0
+- Neu: **Tuya-BLE-Gateway** (`pagurus-tuyable-esp32`, ESP32 DevKit): liest Tuya-Bluetooth-Fühler mit
+  Original-Firmware aus (z. B. Temperatur/Feuchte TH05/TH5). Verbindet sich regelmäßig (Standard alle 5 min),
+  meldet sich mit dem Local Key aus der Tuya-Cloud an und holt die Datenpunkte. Bis zu 4 Fühler, Suche nach
+  Tuya-Geräten in Reichweite, Datenpunkte einstellbar. Werte per MQTT als `tuyable:<n>`.
+  Beschreibung in [esp32/README.md](esp32/README.md#tuya-ble-gateway-pagurus-tuyable-esp32).
+
+## Pagurus Cloud 1.31.0
+- Tuya-Bluetooth-Fühler vom Pagurus Tuya-BLE-Gateway erscheinen als eigene Geräte `blu-<adresse>`
+  (Temperatur, Feuchte, Batterie, Empfang), Temperatur und Feuchte auch unter *Beschattung → Fühler*.
+
 ## Pagurus OS 1.20.6
 - IR-Sender: Alexa in der Weboberfläche (Reiter *System*, Karte *Alexa (lokal)*): Modus Aus/Hue, Lampen und Diagnose.
 
