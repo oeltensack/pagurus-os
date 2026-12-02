@@ -1,5 +1,8 @@
 # Änderungen
 
+## Pagurus OS 1.20.6
+- IR-Sender: Alexa in der Weboberfläche (Reiter *System*, Karte *Alexa (lokal)*): Modus Aus/Hue, Lampen und Diagnose.
+
 ## Pagurus OS 1.20.5
 - IR-Sender (ESP32 und D1 mini): lokale Alexa-Steuerung als **Hue**. IR-Schalter und das Licht von
   Deckenventilatoren erscheinen als Lampen. Gibt es nur eine, heißt sie wie das Gerät (Gerätename).
