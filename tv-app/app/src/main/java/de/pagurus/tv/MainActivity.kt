@@ -72,6 +72,10 @@ class Prefs(ctx: Context) {
     var allowSwitch: Boolean
         get() = p.getBoolean("allowSwitch", false)
         set(v) = p.edit().putBoolean("allowSwitch", v).apply()
+    /** Auswahl der Schalt-App: null = noch nicht gewaehlt (automatisch) */
+    var selection: Set<String>?
+        get() = if (p.contains("sel")) p.getStringSet("sel", emptySet())!!.toSet() else null
+        set(v) = if (v == null) p.edit().remove("sel").apply() else p.edit().putStringSet("sel", v).apply()
     var tab: Int
         get() = p.getInt("tab", 0)
         set(v) = p.edit().putInt("tab", v).apply()
@@ -118,28 +122,45 @@ fun App(prefs: Prefs, onKeepOn: (Boolean) -> Unit) {
             } catch (e: Exception) {
                 error = e.message ?: e.javaClass.simpleName
             }
-            delay(5000)
+            delay(if (BuildConfig.CONTROL && devices?.any { it.moving } == true) 1500 else if (BuildConfig.CONTROL) 3000 else 5000)
+        }
+    }
+
+    var picker by remember { mutableStateOf(false) }
+    val refresh: () -> Unit = {
+        scope.launch {
+            runCatching { devices = Api(prefs.url, prefs.token).devices(); updated = System.currentTimeMillis() }
+        }
+    }
+    val act: (suspend (Api) -> Unit) -> Unit = { f ->
+        scope.launch {
+            try {
+                val api = Api(prefs.url, prefs.token)
+                f(api)
+                delay(700)
+                devices = api.devices()
+                updated = System.currentTimeMillis()
+            } catch (e: Exception) {
+                error = e.message ?: e.javaClass.simpleName
+            }
         }
     }
 
     if (settings) {
         BackHandler(enabled = prefs.token != null) { settings = false }
-        SettingsScreen(prefs, error, onKeepOn) { error = null; settings = false; reload++ }
+        SettingsScreen(prefs, error, onKeepOn, onPick = if (BuildConfig.CONTROL && devices != null) ({ settings = false; picker = true }) else null) {
+            error = null; settings = false; reload++
+        }
+    } else if (picker && devices != null) {
+        BackHandler { picker = false }
+        PickerScreen(prefs, devices!!) { picker = false }
+    } else if (BuildConfig.CONTROL) {
+        ControlScreen(prefs, devices, error, updated, onSettings = { settings = true }, act = act)
     } else {
         MainScreen(
             prefs, devices, error, updated,
             onSettings = { settings = true },
-            onToggle = { d ->
-                scope.launch {
-                    try {
-                        Api(prefs.url, prefs.token).toggle(d.id)
-                        delay(600)
-                        devices = Api(prefs.url, prefs.token).devices()
-                    } catch (e: Exception) {
-                        error = e.message
-                    }
-                }
-            },
+            onToggle = { d -> act { it.toggle(d.id) } },
         )
     }
 }
@@ -373,7 +394,6 @@ fun valuesOf(d: Device): String {
     if (s.has("motion") && !s.isNull("motion")) out += if (s.optBoolean("motion")) "Bewegung" else "ruhig"
     if (s.has("moisture") && !s.isNull("moisture")) out += if (s.optBoolean("moisture")) "NASS" else "trocken"
     d.battery?.let { out += "Batt. ${it.roundToInt()} %" }
-    d.internalTemp?.let { out += "intern ${it.roundToInt()} °C" }
     if (d.isSensor) out += ago(d.lastSeen)
     if (!d.online && !d.isSensor) out.add(0, "offline")
     return out.joinToString(" · ")
@@ -381,7 +401,7 @@ fun valuesOf(d: Device): String {
 
 // ======================= Einstellungen =======================
 @Composable
-fun SettingsScreen(prefs: Prefs, initialError: String?, onKeepOn: (Boolean) -> Unit, onDone: () -> Unit) {
+fun SettingsScreen(prefs: Prefs, initialError: String?, onKeepOn: (Boolean) -> Unit, onPick: (() -> Unit)?, onDone: () -> Unit) {
     var url by remember { mutableStateOf(prefs.url) }
     var user by remember { mutableStateOf(prefs.user) }
     var pw by remember { mutableStateOf("") }
@@ -395,7 +415,7 @@ fun SettingsScreen(prefs: Prefs, initialError: String?, onKeepOn: (Boolean) -> U
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(Modifier.width(560.dp)) {
-            Text("Pagurus Cloud verbinden", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT)
+            Text(if (BuildConfig.CONTROL) "Pagurus Licht & Rollos" else "Pagurus Cloud verbinden", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT)
             Spacer(Modifier.height(20.dp))
             Field("Adresse", url, { url = it }, KeyboardType.Uri, Modifier.focusRequester(first))
             Field("Benutzer", user, { user = it })
@@ -404,9 +424,10 @@ fun SettingsScreen(prefs: Prefs, initialError: String?, onKeepOn: (Boolean) -> U
                 OutlinedButton(onClick = { keepOn = !keepOn; prefs.keepOn = keepOn; onKeepOn(keepOn) }) {
                     Text("Bildschirm anlassen: " + if (keepOn) "an" else "aus")
                 }
-                OutlinedButton(onClick = { allowSw = !allowSw; prefs.allowSwitch = allowSw }) {
+                if (!BuildConfig.CONTROL) OutlinedButton(onClick = { allowSw = !allowSw; prefs.allowSwitch = allowSw }) {
                     Text("Schalten mit OK: " + if (allowSw) "an" else "aus")
                 }
+                if (onPick != null) OutlinedButton(onClick = onPick) { Text("Geräte auswählen …") }
             }
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -10,6 +10,8 @@ plugins {
 val props = Properties().apply { rootProject.file("version.properties").inputStream().use { load(it) } }
 val tvVersion: String = props.getProperty("TV_VERSION")
 val tvCode: Int = props.getProperty("TV_CODE").toInt()
+val ctrlVersion: String = props.getProperty("CTRL_VERSION")
+val ctrlCode: Int = props.getProperty("CTRL_CODE").toInt()
 
 android {
     namespace = "de.pagurus.tv"
@@ -19,8 +21,25 @@ android {
         applicationId = "de.pagurus.tv"
         minSdk = 23
         targetSdk = 35
-        versionCode = tvCode
-        versionName = tvVersion
+    }
+
+    // Zwei Apps aus einem Code: "status" (Anzeige) und "control" (Licht & Rollos schalten)
+    flavorDimensions += "app"
+    productFlavors {
+        create("status") {
+            dimension = "app"
+            applicationId = "de.pagurus.tv"
+            versionCode = tvCode
+            versionName = tvVersion
+            buildConfigField("boolean", "CONTROL", "false")
+        }
+        create("control") {
+            dimension = "app"
+            applicationId = "de.pagurus.tv.schalten"
+            versionCode = ctrlCode
+            versionName = ctrlVersion
+            buildConfigField("boolean", "CONTROL", "true")
+        }
     }
 
     // Fester Signierschluessel (signing/pagurus-tv.jks), damit sich jede Version ueber die alte installieren

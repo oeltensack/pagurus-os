@@ -52,9 +52,15 @@ class Api(base: String, private val token: String?) {
         return (0 until arr.length()).map { Device(arr.getJSONObject(it)) }
     }
 
-    suspend fun toggle(id: String) {
-        call("/api/devices/" + java.net.URLEncoder.encode(id, "UTF-8").replace("+", "%20") + "/switch", "POST", JSONObject())
-    }
+    private fun sw(id: String) = "/api/devices/" + java.net.URLEncoder.encode(id, "UTF-8").replace("+", "%20") + "/switch"
+
+    /** Umschalten (Rollladen: Auf/Stopp/Zu im Wechsel). */
+    suspend fun toggle(id: String) { call(sw(id), "POST", JSONObject()) }
+    suspend fun setOn(id: String, on: Boolean) { call(sw(id), "POST", JSONObject().put("on", on)) }
+    suspend fun brightness(id: String, b: Int) { call(sw(id), "POST", JSONObject().put("brightness", b)) }
+    /** action: open / stop / close */
+    suspend fun cover(id: String, action: String) { call(sw(id), "POST", JSONObject().put("cover", action)) }
+    suspend fun coverPos(id: String, pos: Int) { call(sw(id), "POST", JSONObject().put("pos", pos)) }
 }
 
 /** Eine Zeile aus /api/devices (dev_row in hermit_cloud.py). */
@@ -83,7 +89,7 @@ class Device(val j: JSONObject) {
     val hasOutput get() = status.has("output")
     val hasPower get() = status.has("apower")
 
-    /** Temperatur im Geraet (Elektronik) – zaehlt nicht als Raumtemperatur. */
+    /** Temperatur im Geraet (Elektronik) – wird nicht angezeigt. */
     private val chipTemp get() = hasOutput || hasPower || isCover || isPm1 || isClimate
 
     fun num(o: JSONObject?, k: String): Double? =
@@ -95,12 +101,16 @@ class Device(val j: JSONObject) {
             chipTemp -> null
             else -> num(status.optJSONObject("temperature"), "tC")
         }
-    val internalTemp: Double? get() = if (chipTemp && !isClimate) num(status.optJSONObject("temperature"), "tC") else null
     val humidity: Double?
         get() = num(status.optJSONObject("humidity"), "rh") ?: if (isClimate) num(status, "ext_humidity") else null
     val battery: Double? get() = num(status, "battery")
     val power: Double?
         get() = if (channels.isNotEmpty()) (listOf(this) + channels).sumOf { num(it.status, "apower") ?: 0.0 }
         else num(status, "apower") ?: meter?.let { num(it, "apower") }
+    val isLight get() = comp.startsWith("light:") || comp.startsWith("cct:") || status.has("brightness")
+    val switchable get() = hasOutput && !isClimate && !isLock && !isFan && !isCover && !status.optBoolean("meter_only")
+    val moving get() = isCover && status.optString("state") in setOf("opening", "closing", "calibrating")
+    val coverPos: Int? get() = num(status, "current_pos")?.toInt()
+    val brightness: Int? get() = if (status.has("brightness")) status.optInt("brightness") else null
     val on: Boolean? get() = if (hasOutput) status.optBoolean("output") else null
 }
