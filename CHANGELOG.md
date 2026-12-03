@@ -1,5 +1,15 @@
 # Änderungen
 
+## Pagurus Cloud 1.35.0
+- Neu: **Neue Pagurus-Geräte einbinden (Adopt)**: Die Cloud sucht alle 10 Minuten (und auf Knopfdruck) in den
+  eingestellten Netzen (Standard `192.168.3.0/24`) nach Pagurus-Geräten, die noch nicht verbunden sind – z. B. frisch
+  mit dem RiffOS Flasher aufgespielt. Neue Geräte erscheinen oben unter *Geräte* („Einbinden …“) und als Meldung
+  (Push-Art *Neues Gerät gefunden*). Ein Klick stellt MQTT auf die Cloud (Benutzer/Passwort aus der `.env`,
+  Topic = Geräte-ID `hermit-<variante>-<mac>`), setzt Name und Raum, Alexa (bei Tür/Schloss/Falle aus, sonst Hue)
+  und auf Wunsch den Taster-Modus; Zeitzone, Zeitserver, LED und Auto-Update kommen von einer Vorlage
+  (Standard `192.168.3.240`). Einstellungen unter *Einstellungen → Geräte*. Auch Pagurus-Geräte in der
+  Gen2+-Suche haben jetzt den Knopf „Einbinden“. API: `/api/adopt`, `/api/adopt/scan`, `/api/adopt/device`.
+
 ## Pagurus Werkzeug 1.0.2
 - Der WLAN-Flasher heißt jetzt **RiffOS Flasher** (Fenstertitel, `RiffOS-Flasher.exe` aus `build_exe.bat`, Knopf im Werkzeug).
 - WLAN-Flasher (Gen1-Umstieg): fehlt eine Firmware in `bin/`, lädt der Flasher sie jetzt selbst aus GitHub

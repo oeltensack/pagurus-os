@@ -23,6 +23,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse, FileResponse, JSONResponse, PlainTextResponse
 
+import adopt
 import blu
 import cameras
 import climate
@@ -263,6 +264,10 @@ def startup():
     if pk is not None and "heating" not in pk and not setting("mig_push_heating"):
         set_setting("push_kinds", pk + ["heating"])
     set_setting("mig_push_heating", True)
+    pk = setting("push_kinds")
+    if pk is not None and "adopt" not in pk and not setting("mig_push_adopt"):
+        set_setting("push_kinds", pk + ["adopt"])
+    set_setting("mig_push_adopt", True)
     core.start_push()
     BUS.start()
     engine.start(BUS)
@@ -273,6 +278,7 @@ def startup():
     nuki.start(BUS)
     heizung.start()
     cameras.start()
+    adopt.start()
     scripts.start(BUS)
     threading.Thread(target=watchdog, daemon=True).start()
     threading.Thread(target=updater_loop, daemon=True).start()
@@ -283,6 +289,7 @@ app.include_router(hacompat.router)
 app.include_router(heizung.router)
 app.include_router(cameras.router)
 app.include_router(scripts.router)
+app.include_router(adopt.router)
 
 
 @app.get("/")

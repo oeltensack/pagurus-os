@@ -80,7 +80,7 @@ dialog::backdrop{background:#000a}dialog h2{margin-bottom:14px}
 <nav id="nav"><a data-t="dv" class="a">Geräte</a><a data-t="km">Kameras</a><a data-t="wa">Wäsche</a><a data-t="kg">Kühlgeräte</a><a data-t="kl">Heizen/Kühlen</a><a data-t="hz">Warmwasser</a><a data-t="en">Energie</a><a data-t="sh">Beschattung</a><a data-t="au">Automatik</a><a data-t="al">Meldungen<span class="badge" id="nb" style="display:none"></span></a><a data-t="sc" class="admin-only">Scripte</a><a data-t="se">Einstellungen</a></nav>
 <span class="l" id="hs"></span></header>
 <main>
-<section class="tab a" id="dv"><div id="scbar" class="row user-only" style="margin:6px 0 2px"></div><div id="devs"></div></section>
+<section class="tab a" id="dv"><div id="scbar" class="row user-only" style="margin:6px 0 2px"></div><div id="adbar" class="admin-only"></div><div id="devs"></div></section>
 
 <section class="tab" id="km">
 <div class="row sp"><h3 style="margin:8px 0">Kameras</h3><button class="bt admin-only" onclick="camDlg()">Kamera hinzufügen</button></div>
@@ -193,6 +193,15 @@ sieht und bedient genau die ausgewählten Kacheln, ohne Anmeldung.</p>
 <label>Schlüssel</label><input id="po_tok" type="password" autocomplete="new-password" placeholder="SYNC_TOKEN aus config.php">
 <label>Status</label><div id="po_st" class="l">–</div></div>
 <button class="bt" onclick="savePortal()">Speichern</button></div>
+
+<div data-sg="dev" class="card admin-only"><div class="row sp"><h2 style="margin:0">Neue Pagurus-Geräte einbinden</h2><button class="bt" onclick="adScan()">Jetzt suchen</button></div>
+<p class="l">Frisch geflashte Pagurus-Geräte (z. B. mit dem RiffOS Flasher, WLAN schon eingetragen) werden alle 10 Minuten im Netz gesucht. „Einbinden“ stellt MQTT auf diese Cloud (Benutzer und Passwort aus der <code>.env</code>, Topic = Geräte-ID), setzt Name, Raum und Alexa (bei Tür/Schloss aus) und übernimmt Zeitzone, LED und Auto-Update von der Vorlage.</p>
+<div class="f"><label>Netze</label><input id="ad_net" placeholder="192.168.3.0/24, 192.168.5.10-80">
+<label>Vorlage (IP)</label><input id="ad_tpl" placeholder="z. B. 192.168.3.240 – leer = keine">
+<label>Broker für die Geräte</label><input id="ad_br" placeholder="IP:1883">
+<label>Automatisch suchen</label><label class="ck"><input type="checkbox" id="ad_auto" style="width:auto"> alle 10 Minuten, neue Geräte melden</label></div>
+<div class="row" style="margin-top:8px"><button class="bt g" onclick="adCfg()">Speichern</button><span class="l" id="ad_st"></span></div>
+<div class="scroll"><table id="adtab" style="margin-top:8px"></table></div></div>
 
 <div data-sg="dev" class="card admin-only"><h2>Shelly Gen2+ mit Original-Firmware anbinden</h2>
 <p class="l">Gen2/Gen3/Gen4 können Shelly Cloud und MQTT gleichzeitig: Die Pagurus Cloud trägt sich am Gerät als MQTT-Server ein, App und Shelly Cloud laufen weiter. Danach startet das Gerät kurz neu (Relais bleiben in ihrem Zustand). Ein Gerät kann nur einen MQTT-Server haben.</p>
@@ -389,7 +398,7 @@ function chRow(c,b){const cs=c.status||{},on=cs.output,ok=c.online&&canSw()&&!c.
 return `<div class="row" style="gap:12px;flex-wrap:nowrap"><button class="sw sm ${on?'on':''}" ${ok?'':'disabled'} onclick="sw('${esc(c.id)}')" title="${c.locked||b.locked?'Nur Anzeige – Schalten von Hand gesperrt':''}">${on?'AN':'AUS'}</button>
 <div style="flex:1;min-width:0"><div style="font-weight:600">${esc(chLabel(c,b))}${c.locked&&!b.locked?' <span class="l">🔒</span>':''}</div><div class="l">${'apower' in cs?fmt(cs.apower,1,'W')+' · heute '+kwh(c.today_wh):''}</div></div>
 ${'apower' in cs?`<a class="lk" style="font-size:12px" onclick="showEn('${esc(c.id)}')">Energie</a>`:''}</div>`}
-async function loadDevs(){DEVS=await api('devices');if(TAB!='dv')return;
+async function loadDevs(){DEVS=await api('devices');if(TAB!='dv')return;adBar();
 SCN=await api('scenes');$('scbar').innerHTML=SCN.map(x=>`<button class="bt g" onclick="scnRun(${x.id},this)">${esc(x.name)}</button>`).join('');
 const groups={};DEVS.filter(d=>!d.meter_hidden&&!d.combined_into).forEach(d=>(groups[d.room||'']=groups[d.room||'']||[]).push(d));
 const keys=Object.keys(groups).sort((a,b)=>a===''?1:b===''?-1:a.localeCompare(b,'de'));
@@ -854,7 +863,7 @@ $('po_st').innerHTML=!po.url?'aus':po.ok===true?`<span style="color:var(--on)">v
 $('p_ntfy').value=s.push.ntfy_url;$('p_tchat').value=s.push.tg_chat;$('p_ntok').placeholder=s.push.ntfy_token_set?'gesetzt – leer = unverändert':'optional';$('p_ttok').placeholder=s.push.tg_token_set?'gesetzt – leer = unverändert':'optional';
 $('p_kinds').innerHTML=Object.entries(s.push_all).map(([k,v])=>`<label><input type="checkbox" value="${k}" ${s.push_kinds.includes(k)?'checked':''}>${v}</label>`).join(' ');
 PUB=(s.public_url||location.origin).replace(/\/$/,'');
-await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels()])}
+await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd()])}
 let PN=[],PUB='';
 async function loadPanels(){PN=await api('panels');const L=await api('panels/log').catch(()=>[]);
 $('pnlog').innerHTML=L.length?`<div class="l" style="margin-bottom:4px">Letzte Anfragen von Displays (Home-Assistant-Prüfung):</div><div class="scroll"><table>${L.slice(0,12).map(x=>`<tr><td>${hm(x.ts)}</td><td>${esc(x.ip||'?')}</td><td>${esc(x.m)} ${esc(x.p)}</td><td>${x.s<300||x.s==101?'<span class="tag g">'+x.s+'</span>':'<span class="tag r">'+x.s+'</span>'}</td><td class="l">${x.bound?'gebunden':'nicht gebunden'}</td><td>${!x.bound&&x.ip?PN.map(p=>`<a class="lk admin-only" style="font-size:12px;white-space:nowrap" onclick="pnBind(${p.id},'${esc(x.ip)}')">an „${esc(p.name)}“ binden</a>`).join(' '):''}</td></tr>`).join('')}</table></div>`:'';if(!SCN.length)SCN=await api('scenes');
@@ -1237,7 +1246,38 @@ function shDel(id){if(!confirm('Beschattungsregel löschen?'))return;run(async()
 // ---------- Gen2+ anbinden ----------
 let G2=[];
 function g2Scan(){run(async()=>{$('g2tab').innerHTML='<tr><td class="l">Suche …</td></tr>';G2=await api('gen2/scan',{method:'POST',body:{net:$('g2_net').value}});
-$('g2tab').innerHTML=G2.length?'<tr><th>Gerät</th><th>IP</th><th></th></tr>'+G2.map((d,i)=>`<tr><td><b>${esc(d.name||d.id||d.model)}</b><div class="l">${esc(d.model||'')} · Gen${d.gen}${d.sensor?' · Batteriefühler ('+esc(d.app||'')+')':''}${d.auth?' · Passwort':''}${d.hermit?' · Pagurus OS':''}</div></td><td>${esc(d.ip)}</td><td class="n">${d.hermit?'<span class="l">unter System → Cloud / MQTT einstellen</span>':d.known?'<span class="tag g">verbunden</span> <a class="lk" onclick="g2Con('+i+')">erneut</a>':'<button class="bt s" onclick="g2Con('+i+')">Verbinden</button>'}</td></tr>`).join(''):'<tr><td class="empty">Keine passenden Shelly-Geräte gefunden.</td></tr>'})}
+$('g2tab').innerHTML=G2.length?'<tr><th>Gerät</th><th>IP</th><th></th></tr>'+G2.map((d,i)=>`<tr><td><b>${esc(d.name||d.id||d.model)}</b><div class="l">${esc(d.model||'')} · Gen${d.gen}${d.sensor?' · Batteriefühler ('+esc(d.app||'')+')':''}${d.auth?' · Passwort':''}${d.hermit?' · Pagurus OS':''}</div></td><td>${esc(d.ip)}</td><td class="n">${d.hermit?(d.known?'<span class="tag g">verbunden</span> <a class="lk" onclick="adDlg('+i+',G2)">erneut</a>':'<button class="bt s" onclick="adDlg('+i+',G2)">Einbinden</button>'):d.known?'<span class="tag g">verbunden</span> <a class="lk" onclick="g2Con('+i+')">erneut</a>':'<button class="bt s" onclick="g2Con('+i+')">Verbinden</button>'}</td></tr>`).join(''):'<tr><td class="empty">Keine passenden Shelly-Geräte gefunden.</td></tr>'})}
 function g2Con(i,force){const d=G2[i];run(async()=>{try{const r=await api('gen2/connect',{method:'POST',body:{ip:d.ip,password:$('g2_pw').value,broker:$('g2_br').value,force:!!force}});d.known=true;toast(`${d.name||d.id} verbunden${r.restarted?' – startet neu':''}`);
 setTimeout(()=>{g2Scan();loadDevs()},8000)}catch(e){if(/schon auf/.test(e.message)&&confirm(e.message+'\n\nTrotzdem umstellen?'))return g2Con(i,true);throw e}})}
+// ---------- Neue Pagurus-Geräte einbinden (Adopt) ----------
+let AD={found:[],cfg:{}},ADN=0;
+const ADST={neu:'<span class="tag y">neu</span>','anderer Broker':'<span class="tag y">anderer Broker</span>',wartet:'<span class="tag b">eingebunden – wartet auf MQTT</span>',verbunden:'<span class="tag g">verbunden</span>'};
+async function adBar(){if(!isAdmin())return;try{const c=await api('adopt/count');ADN=c.new}catch(e){return}
+$('adbar').innerHTML=ADN?`<div class="card row sp" style="margin:6px 0;border-left:3px solid var(--on)"><span>🦀 ${ADN==1?'Ein neues Pagurus-Gerät':ADN+' neue Pagurus-Geräte'} im Netz gefunden</span><button class="bt s" onclick="adList()">Einbinden …</button></div>`:''}
+function adRows(L,src){return L.length?'<tr><th>Gerät</th><th>IP</th><th>Status</th><th></th></tr>'+L.map((d,i)=>`<tr><td><b>${esc(d.name||d.model||d.id)}</b><div class="l">${esc(d.id)} · ${esc(d.app||d.model)} ${esc(d.ver||'')}${d.auth?' · Passwort':''}${d.mqtt&&d.mqtt.server&&d.state!='verbunden'?' · MQTT '+esc(d.mqtt.server):''}</div></td><td><a class="lk" href="http://${esc(d.ip)}/" target="_blank">${esc(d.ip)}</a></td><td>${ADST[d.state]||esc(d.state)}</td>
+<td class="n">${d.state=='verbunden'||d.state=='wartet'?`<a class="lk" onclick="adDlg(${i},${src})">erneut</a>`:`<button class="bt s" onclick="adDlg(${i},${src})">Einbinden</button>`}</td></tr>`).join(''):'<tr><td class="empty">Keine Pagurus-Geräte gefunden.</td></tr>'}
+function adShow(){const c=AD.cfg||{};$('ad_net').value=c.nets||'';$('ad_tpl').value=c.template||'';$('ad_br').value=c.broker||'';$('ad_br').placeholder=c.broker_env?c.broker_env+' (aus .env)':(location.hostname+':1883');$('ad_br').disabled=!!c.broker_env;$('ad_auto').checked=c.auto!==false;
+$('ad_st').textContent=AD.running?'Suche läuft …':AD.err?'Fehler: '+AD.err:AD.ts?'Zuletzt gesucht '+ago(AD.ts):'';$('adtab').innerHTML=adRows(AD.found,'AD.found')}
+async function loadAd(){AD=await api('adopt');adShow()}
+function adCfg(){run(async()=>{AD=await api('adopt/config',{method:'POST',body:{nets:$('ad_net').value,template:$('ad_tpl').value,broker:$('ad_br').value,auto:$('ad_auto').checked}});adShow()},'Gespeichert')}
+function adScan(nets){run(async()=>{if($('ad_st'))$('ad_st').textContent='Suche läuft …';AD=await api('adopt/scan',{method:'POST',body:{nets:nets||$('ad_net')?.value||''}});adShow();adBar();if($('adl'))$('adl').innerHTML=adRows(AD.found,'AD.found')})}
+function adList(){run(async()=>{AD=await api('adopt');dlg(`<h2>Neue Pagurus-Geräte</h2><div class="scroll"><table id="adl">${adRows(AD.found,'AD.found')}</table></div>
+<div class="row sp" style="margin-top:14px"><button class="bt g" onclick="adScan()">Neu suchen</button><button class="bt g" onclick="closeDlg()">Schließen</button></div>`)})}
+function adDlg(i,L){const d=L[i],rooms=[...new Set(DEVS.map(x=>x.room).filter(Boolean))],door=/t(ü|ue)r|schlo(ss|ß)|falle|\btor\b|garage|door|lock|öffner/i.test(d.name||'');window._AD=d;
+dlg(`<h2>${esc(d.name||d.model||d.id)} einbinden</h2><div class="f"><label>Gerät</label><span>${esc(d.id||'')} · ${esc(d.ip)}</span>
+<label>Name</label><input id="ad_n" value="${esc(d.name||'')}" placeholder="z. B. Licht Flur" oninput="if(/t(ü|ue)r|schlo(ss|ß)|falle|\btor\b|garage|door|lock|öffner/i.test(this.value)){$('ad_d').checked=true;adDoor()}">
+<label>Raum</label><input id="ad_r" value="${esc(d.room||'')}" list="ad_rl" placeholder="z. B. Flur"><datalist id="ad_rl">${rooms.map(r=>`<option value="${esc(r)}">`).join('')}</datalist>
+<label>Tür / Schloss</label><label class="ck"><input type="checkbox" id="ad_d" ${door?'checked':''} style="width:auto" onchange="adDoor()"> Tür, Falle oder Schloss – Alexa aus</label>
+<label>Alexa</label><select id="ad_a"><option value="hue">an (Hue)</option><option value="off">aus</option><option value="keep">nicht ändern</option></select>
+<label>Taster</label><label class="ck"><input type="checkbox" id="ad_p" style="width:auto" onchange="$('ad_px').style.display=this.checked?'contents':'none'"> Knopf statt An/Aus, schaltet nur kurz ein (Türöffner)</label>
+<div id="ad_px" style="display:none"><label>Dauer (Sekunden)</label><input id="ad_ps" type="number" min="0.1" max="60" step="0.1" value="3"><label>Beschriftung</label><input id="ad_pl" value="Öffnen" maxlength="20"></div>
+${d.auth?'<label>Passwort am Gerät</label><input id="ad_pw" type="password" placeholder="Benutzer admin">':''}</div>
+<p class="l">MQTT wird auf ${esc((AD.cfg&&(AD.cfg.broker_env||AD.cfg.broker))||location.hostname+':1883')} gestellt${AD.cfg&&AD.cfg.mqtt_user?' (Benutzer '+esc(AD.cfg.mqtt_user)+')':''}, Topic ${esc(d.id||'= Geräte-ID')}.</p>
+<div class="row sp" style="margin-top:14px"><span></span><div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="adGo()">Einbinden</button></div></div>`);
+if(d.alexa===null&&d.mqtt)$('ad_a').value='keep';adDoor()}
+function adDoor(){const on=$('ad_d').checked;if(on){$('ad_a').value='off';$('ad_p').checked=true;$('ad_px').style.display='contents'}$('ad_a').disabled=on}
+function adGo(force){const d=window._AD;run(async()=>{try{const r=await api('adopt/device',{method:'POST',body:{ip:d.ip,name:$('ad_n').value,room:$('ad_r').value,door:$('ad_d').checked,alexa:$('ad_a').value,
+push:$('ad_p').checked?(+$('ad_ps').value||3):0,push_label:$('ad_pl').value,password:$('ad_pw')?$('ad_pw').value:'',force:!!force}});
+d.state='wartet';d.known=true;closeDlg();toast(`${$('ad_n').value||r.id} eingebunden (${r.steps.join(', ')})`,true);setTimeout(()=>{loadDevs();if(TAB=='se')loadAd()},4000)}
+catch(e){if(/schon auf/.test(e.message)&&confirm(e.message+'\n\nTrotzdem umstellen?'))return adGo(true);throw e}})}
 </script></body></html>
