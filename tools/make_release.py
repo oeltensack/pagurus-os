@@ -179,6 +179,20 @@ with zipfile.ZipFile(dist / f"{top}.zip", "w", zipfile.ZIP_DEFLATED) as z:
 print("  ", f"{top}.zip")
 
 
+# Pagurus Werkzeug einzeln: USB-Flasher + Netzwerk-Updater (+ WLAN-Flasher und Scanner, die es mitnutzt)
+wv = re.search(r'VERSION = "([^"]+)"', (ROOT / "tools" / "pagurus_werkzeug.py").read_text()).group(1)
+top = f"Pagurus-Werkzeug-{wv}"
+with zipfile.ZipFile(dist / f"{top}.zip", "w", zipfile.ZIP_DEFLATED) as z:
+    for f in ("Pagurus-Werkzeug.pyw", "Pagurus-Flasher.pyw", "Pagurus-Scanner.pyw", "LICENSE"):
+        z.write(ROOT / f, f"{top}/{f}")
+    for f in ("pagurus_werkzeug.py", "pagurus_flash.py", "pagurus_flash_gui.py", "pagurus_scanner.py", "build_exe.bat"):
+        z.write(ROOT / "tools" / f, f"{top}/tools/{f}")
+    for f in sorted((ROOT / "tools" / "web").iterdir()):
+        z.write(f, f"{top}/tools/web/{f.name}")
+    z.write(ROOT / "docs" / "WERKZEUG.md", f"{top}/WERKZEUG.md")
+print("  ", f"{top}.zip")
+
+
 # ESP32-Klima: Programm (OTA) + Komplettabbild (Kabel) + Anleitung
 for model, fnames in EXTRA.items():
     top = f"Pagurus-OS-{version}-{model}"

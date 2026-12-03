@@ -110,6 +110,7 @@ Einrichtung: **[cloud/README.md](cloud/README.md)**
 | **[docs/FLASHEN.md](docs/FLASHEN.md)** | Flasher (grafisch, Konsole, EXE), Wege von Original-Firmware und Tasmota, Pagurus Loader, serielles Flashen, Updates, Fehlersuche |
 | **[docs/GERAETE.md](docs/GERAETE.md)** | Pinbelegung, Eingänge, Messung und Kalibrierung, LEDs, WLAN-Reset, Add-on, Plug S, Duo, Dimmer 2, Shelly 2.5, RF Bridge |
 | **[docs/API.md](docs/API.md)** | Alle RPC-Methoden, Statusfelder, Aktionen und Platzhalter, Gen1-Endpunkte, Diagnose, Unterschiede zu Gen2 |
+| **[docs/WERKZEUG.md](docs/WERKZEUG.md)** | Pagurus Werkzeug: USB-Flasher (Chip-Erkennung, alle Varianten ESP8266/ESP32/C3/S3) und Netzwerk-Updater für alle Geräte, mit Update über den PC als Rückfallweg |
 | **[docs/SCANNER.md](docs/SCANNER.md)** | Pagurus Scanner: findet Shelly Gen1/Gen2+, Tasmota und Pagurus OS im Netz (Windows) |
 | **[cloud/](cloud/README.md)** | Pagurus Cloud: Heim-Cloud mit Übersicht, Schalten, Energieverlauf und Meldungen (Docker) |
 | **[CHANGELOG.md](CHANGELOG.md)** | Versionsverlauf |
@@ -127,6 +128,7 @@ docs/                Dokumentation
 update.json          Versionsliste für das Auto-Update
 Pagurus-Flasher.pyw   Startdatei für den grafischen Flasher
 Pagurus-Scanner.pyw   Startdatei für den Netz-Scanner
+Pagurus-Werkzeug.pyw  Startdatei für USB-Flasher + Netzwerk-Updater (Browser)
 ```
 
 ## Selbst bauen

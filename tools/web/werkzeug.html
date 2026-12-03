@@ -1,0 +1,296 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later · Copyright (C) 2026 D.Koch – Pagurus OS -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pagurus Werkzeug</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--fg:#1d2430;--mut:#667085;--line:#e3e6eb;--acc:#d9572b;--acc2:#b8461f;--ok:#178a4c;--err:#c62828;--warn:#b7791f;--chip:#eef1f5}
+@media (prefers-color-scheme:dark){:root{--bg:#14171c;--card:#1d2128;--fg:#e8eaee;--mut:#98a1ae;--line:#2c323b;--acc:#ef6c3e;--acc2:#ff8a5c;--ok:#4cc38a;--err:#ff6b6b;--warn:#e0b050;--chip:#262b33}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:14px 20px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:19px;margin:0;font-weight:650}
+header .fw{color:var(--mut);font-size:13px}
+header .sp{flex:1}
+nav{display:flex;gap:4px;padding:0 20px;background:var(--card);border-bottom:1px solid var(--line)}
+nav button{border:0;background:none;color:var(--mut);padding:11px 14px;font:inherit;font-weight:600;cursor:pointer;border-bottom:2px solid transparent}
+nav button.on{color:var(--fg);border-color:var(--acc)}
+main{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
+section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 10px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+label{color:var(--mut);font-size:13px}
+input,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 9px}
+input[type=checkbox]{padding:0;width:16px;height:16px;accent-color:var(--acc)}
+button.b{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--chip);color:var(--fg);padding:8px 14px;border-radius:7px;cursor:pointer}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+button.b:hover{filter:brightness(1.06)}button.b:disabled{opacity:.45;cursor:default}
+.mut{color:var(--mut)}.ok{color:var(--ok)}.err{color:var(--err)}.warn{color:var(--warn)}
+.chip{display:inline-block;background:var(--chip);border-radius:20px;padding:2px 10px;font-size:13px;margin-right:6px}
+.vlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;margin-top:8px}
+.v{border:1px solid var(--line);border-radius:8px;padding:9px 11px;cursor:pointer;display:flex;gap:9px;align-items:flex-start}
+.v.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.v small{display:block;color:var(--mut)}
+.bar{height:10px;background:var(--chip);border-radius:6px;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:9px;max-height:220px;overflow:auto;font:12px/1.4 Consolas,monospace;margin:10px 0 0;white-space:pre-wrap}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mut);font-weight:600;font-size:12.5px}
+td.st{white-space:normal;min-width:220px}
+tr.np td{color:var(--mut)}
+a{color:var(--acc2)}
+details summary{cursor:pointer;color:var(--mut);margin-top:10px}
+@media (max-width:640px){header{padding:12px 16px}nav{padding:0 8px}main{padding:14px 16px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🐚 Pagurus Werkzeug</h1>
+  <span class="fw" id="fwinfo">lädt …</span>
+  <span class="sp"></span>
+  <button class="b" id="reload">Firmware neu laden</button>
+  <button class="b" id="quit">Beenden</button>
+</header>
+<nav>
+  <button data-t="usb" class="on">USB flashen</button>
+  <button data-t="net">Netzwerk-Update</button>
+  <button data-t="gen1">Umstieg per WLAN</button>
+</nav>
+<main>
+<!-- ================= USB ================= -->
+<section id="usb" class="on">
+  <div class="card">
+    <h2>1 · Verbinden</h2>
+    <div class="row">
+      <button class="b p" id="conn">Verbinden &amp; Chip erkennen</button>
+      <label>Baud <select id="baud"><option>115200</option><option selected>460800</option><option>921600</option></select></label>
+      <button class="b" id="disc" disabled>Trennen</button>
+      <span id="chip"></span>
+    </div>
+    <div id="noserial" class="err" hidden style="margin-top:8px">Dieser Browser kann kein Web Serial. Bitte die Seite in Chrome oder Edge öffnen: <b>http://localhost:8270/</b></div>
+    <p class="mut" style="margin:10px 0 0;font-size:13px">ESP8266/Shelly: GPIO0 beim Einschalten auf GND. ESP32: BOOT halten, kurz RESET. Viele Boards mit USB schalten selbst um.</p>
+  </div>
+  <div class="card" id="vcard" hidden>
+    <h2>2 · Firmware wählen</h2>
+    <div class="vlist" id="vlist"></div>
+    <details id="vmore"><summary>Andere Varianten für diesen Chip</summary><div class="vlist" id="vlist2"></div></details>
+  </div>
+  <div class="card" id="fcard" hidden>
+    <h2>3 · Schreiben</h2>
+    <div class="row">
+      <label><input type="checkbox" id="erase" checked> Flash vorher komplett löschen (Neuinstallation)</label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="b p" id="flash">Flashen</button>
+      <span id="fstat" class="mut"></span>
+    </div>
+    <div class="bar"><i id="fbar"></i></div>
+  </div>
+  <pre id="ulog" hidden></pre>
+</section>
+
+<!-- ================= Netzwerk ================= -->
+<section id="net">
+  <div class="card">
+    <div class="row">
+      <label>Netz <input id="ranges" size="34" placeholder="192.168.3.0/24"></label>
+      <label>Passwort (falls gesetzt) <input id="pw" type="password" size="12"></label>
+      <button class="b p" id="scan">Suchen</button>
+      <span id="sstat" class="mut"></span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row" style="margin-bottom:10px">
+      <button class="b p" id="upd" disabled>Ausgewählte aktualisieren</button>
+      <label>Weg <select id="mode">
+        <option value="auto" selected>Automatisch (GitHub, sonst über PC)</option>
+        <option value="local">Nur über PC (lokal)</option>
+        <option value="github">Nur GitHub</option></select></label>
+      <label>Gleichzeitig <select id="par"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+      <button class="b" id="stop" disabled>Stopp</button>
+    </div>
+    <div class="tw"><table>
+      <thead><tr><th><input type="checkbox" id="all"></th><th>IP</th><th>Name</th><th>Variante</th><th>Version</th><th>Neu</th><th>WLAN</th><th>Status</th></tr></thead>
+      <tbody id="tb"><tr><td colspan="8" class="mut">Noch nicht gesucht.</td></tr></tbody>
+    </table></div>
+    <p class="mut" style="font-size:13px;margin:10px 0 0">„Über PC“: das Gerät holt die Firmware per HTTP von diesem PC (Port 8270, Windows-Firewall eingehend erlauben). Die Update-Adresse im Gerät wird danach wieder zurückgestellt.</p>
+  </div>
+</section>
+
+<!-- ================= Gen1 ================= -->
+<section id="gen1">
+  <div class="card">
+    <h2>Original-Shelly-Firmware, Tasmota oder ESPHome → Pagurus (ohne Kabel)</h2>
+    <p class="mut">Dafür gibt es den bewährten Pagurus Flasher: erkennt die Firmware auf dem Gerät und geht den passenden Weg (mg2hermit, Loader, Update). Geräte aus der Suche mit „Umstieg per WLAN möglich“ sind Kandidaten.</p>
+    <button class="b p" id="g1">Pagurus Flasher öffnen</button> <span id="g1s" class="mut"></span>
+  </div>
+</section>
+</main>
+
+<script type="module">
+import { ESPLoader, Transport } from "/esptool.js";
+const $ = id => document.getElementById(id);
+let INFO = null;
+
+// ---------- Tabs ----------
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === b.dataset.t));
+  try { localStorage.setItem("tab", b.dataset.t); } catch (e) {}
+});
+try { const t = localStorage.getItem("tab"); if (t) document.querySelector(`nav button[data-t=${t}]`)?.click(); } catch (e) {}
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+async function loadInfo(fresh) {
+  $("fwinfo").textContent = "lädt …";
+  try {
+    INFO = await api("/api/info" + (fresh ? "?fresh=1" : ""));
+    $("fwinfo").textContent = `Firmware ${INFO.fw} · Quelle: ${INFO.source === "github" ? "GitHub (main)" : INFO.source} · Werkzeug ${INFO.werkzeug}`;
+    if (!$("ranges").value) $("ranges").value = INFO.ranges;
+    if (chipName) showVariants();
+  } catch (e) { $("fwinfo").innerHTML = `<span class="err">${e.message}</span>`; }
+}
+$("reload").onclick = () => loadInfo(true);
+$("quit").onclick = async () => { await api("/api/quit", {}).catch(() => {}); document.body.innerHTML = "<main><div class='card'>Pagurus Werkzeug beendet. Fenster kann zu.</div></main>"; };
+
+// ---------- USB ----------
+let transport = null, loader = null, chipName = "", flashMB = 0, chosen = null;
+const ulog = $("ulog");
+const term = { clean() { ulog.textContent = ""; }, writeLine(s) { ulog.hidden = false; ulog.textContent += s + "\n"; ulog.scrollTop = 1e9; }, write(s) { ulog.hidden = false; ulog.textContent += s; ulog.scrollTop = 1e9; } };
+if (!("serial" in navigator)) { $("noserial").hidden = false; $("conn").disabled = true; }
+
+$("conn").onclick = async () => {
+  try {
+    const port = await navigator.serial.requestPort();
+    $("conn").disabled = true; $("chip").innerHTML = `<span class="mut">verbindet …</span>`;
+    transport = new Transport(port, false);
+    loader = new ESPLoader({ transport, baudrate: +$("baud").value, terminal: term });
+    const desc = await loader.main();
+    chipName = loader.chip.CHIP_NAME;
+    const fs = await loader.detectFlashSize().catch(() => "");
+    flashMB = parseInt(fs) || 0;
+    let mac = ""; try { mac = await loader.chip.readMac(loader); } catch (e) {}
+    $("chip").innerHTML = `<span class="chip">${desc}</span><span class="chip">${fs || "Flash ?"}</span>${mac ? `<span class="chip">${mac}</span>` : ""}`;
+    $("disc").disabled = false;
+    showVariants();
+  } catch (e) {
+    $("chip").innerHTML = `<span class="err">${e.message || e}</span>`;
+    await disconnect();
+  }
+};
+async function disconnect() {
+  try { if (transport) await transport.disconnect(); } catch (e) {}
+  transport = loader = null; chipName = ""; chosen = null;
+  $("conn").disabled = !("serial" in navigator); $("disc").disabled = true;
+  $("vcard").hidden = $("fcard").hidden = true;
+}
+$("disc").onclick = async () => { await disconnect(); $("chip").textContent = ""; };
+
+function showVariants() {
+  if (!INFO) return;
+  const all = INFO.usb.filter(v => v.chip === chipName);
+  const fits = v => !v.mb || !flashMB || (flashMB === 1 ? v.mb === 1 : flashMB === 2 ? v.mb === 2 : v.mb >= 2);
+  const main = all.filter(fits), rest = all.filter(v => !fits(v));
+  const card = v => `<div class="v" data-v="${v.variant}"><input type="radio" name="var"><div><b>${v.label}</b><small>${v.variant} · ${v.version || "?"}</small></div></div>`;
+  $("vlist").innerHTML = main.map(card).join("") || `<span class="mut">Keine passende Variante – siehe unten.</span>`;
+  $("vlist2").innerHTML = rest.map(card).join("");
+  $("vmore").hidden = !rest.length; $("vmore").open = !main.length;
+  $("vcard").hidden = false;
+  document.querySelectorAll(".v").forEach(el => el.onclick = () => {
+    document.querySelectorAll(".v").forEach(x => { x.classList.toggle("sel", x === el); x.querySelector("input").checked = x === el; });
+    chosen = INFO.usb.find(v => v.variant === el.dataset.v);
+    $("fcard").hidden = false; $("fstat").textContent = `${chosen.file} an 0x0`;
+  });
+  if (main.length === 1) document.querySelector("#vlist .v").click();
+}
+
+$("flash").onclick = async () => {
+  if (!loader || !chosen) return;
+  $("flash").disabled = $("disc").disabled = true;
+  const bar = $("fbar"); bar.style.width = "0";
+  try {
+    $("fstat").textContent = "lädt Firmware …";
+    const r = await fetch("/api/usbfile/" + chosen.file);
+    if (!r.ok) throw new Error(await r.text());
+    const data = new Uint8Array(await r.arrayBuffer());
+    $("fstat").textContent = $("erase").checked ? "löscht Flash … (dauert ein paar Sekunden)" : "schreibt …";
+    await loader.writeFlash({
+      fileArray: [{ data, address: 0 }], flashMode: "keep", flashFreq: "keep", flashSize: "keep",
+      eraseAll: $("erase").checked, compress: true,
+      reportProgress: (i, w, t) => { bar.style.width = (100 * w / t).toFixed(1) + "%"; $("fstat").textContent = `schreibt … ${Math.round(100 * w / t)} %`; },
+    });
+    await loader.after("hard_reset");
+    bar.style.width = "100%";
+    $("fstat").innerHTML = `<span class="ok">Fertig: ${chosen.label} ${chosen.version}. Gerät startet neu${$("erase").checked ? " und öffnet sein WLAN „Pagurus-…“ zur Einrichtung" : ""}.</span>`;
+  } catch (e) {
+    $("fstat").innerHTML = `<span class="err">Fehler: ${e.message || e}</span>`;
+  } finally {
+    $("flash").disabled = false; $("disc").disabled = false;
+  }
+};
+
+// ---------- Netzwerk ----------
+const sel = new Set();
+let polling = null, lastRows = [];
+$("scan").onclick = async () => {
+  try { await api("/api/scan", { ranges: $("ranges").value, password: $("pw").value }); sel.clear(); startPoll(); }
+  catch (e) { $("sstat").innerHTML = `<span class="err">${e.message}</span>`; }
+};
+$("upd").onclick = async () => {
+  const ips = [...sel];
+  if (!ips.length) return;
+  try { await api("/api/update", { ips, mode: $("mode").value, password: $("pw").value, parallel: +$("par").value }); startPoll(); }
+  catch (e) { alertRow(e.message); }
+};
+$("stop").onclick = () => api("/api/stop", {});
+$("all").onchange = () => { lastRows.filter(r => r.pagurus).forEach(r => $("all").checked ? sel.add(r.ip) : sel.delete(r.ip)); render(lastRows); };
+function alertRow(m) { $("sstat").innerHTML = `<span class="err">${m}</span>`; }
+function startPoll() { if (!polling) { poll(); polling = setInterval(poll, 1500); } }
+async function poll() {
+  try {
+    const s = await api("/api/state");
+    const sc = s.scan;
+    $("sstat").innerHTML = sc.running ? `sucht … ${sc.done}/${sc.total}` : (sc.msg || "");
+    $("scan").disabled = sc.running;
+    $("stop").disabled = !s.updating && !sc.running;
+    if (!lastRows.length && s.devices.length) s.devices.filter(r => r.pagurus && r.status === "Update da").forEach(r => sel.add(r.ip));
+    lastRows = s.devices; render(s.devices, s.updating);
+    if (!sc.running && !s.updating) { clearInterval(polling); polling = null; }
+  } catch (e) { $("sstat").innerHTML = `<span class="err">Werkzeug nicht erreichbar</span>`; clearInterval(polling); polling = null; }
+}
+function cls(r) { return r.job === "ok" ? "ok" : r.job === "fehler" || /^Fehler|Passwort/.test(r.status || "") ? "err" : r.status === "Update da" ? "warn" : r.job === "läuft" ? "" : "mut"; }
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function render(rows, updating) {
+  const tb = $("tb");
+  if (!rows.length) { tb.innerHTML = `<tr><td colspan="8" class="mut">Keine Geräte.</td></tr>`; $("upd").disabled = true; return; }
+  tb.innerHTML = rows.map(r => `<tr class="${r.pagurus ? "" : "np"}">
+    <td>${r.pagurus ? `<input type="checkbox" data-ip="${r.ip}" ${sel.has(r.ip) ? "checked" : ""}>` : ""}</td>
+    <td><a href="http://${r.ip}/" target="_blank">${r.ip}</a></td><td>${esc(r.name)}</td>
+    <td>${esc(r.variant || r.model || r.kind)}</td><td>${esc(r.ver)}</td><td>${esc(r.latest)}</td>
+    <td>${r.rssi != null ? r.rssi + " dBm" : ""}</td><td class="st ${cls(r)}">${esc(r.status)}</td></tr>`).join("");
+  tb.querySelectorAll("input[data-ip]").forEach(c => c.onchange = () => { c.checked ? sel.add(c.dataset.ip) : sel.delete(c.dataset.ip); $("upd").disabled = !sel.size || updating; });
+  $("upd").disabled = !sel.size || !!updating;
+  $("upd").textContent = sel.size ? `${sel.size} Gerät${sel.size > 1 ? "e" : ""} aktualisieren` : "Ausgewählte aktualisieren";
+}
+
+// ---------- Gen1 ----------
+$("g1").onclick = async () => {
+  try { await api("/api/gen1", {}); $("g1s").textContent = "Flasher startet in eigenem Fenster."; }
+  catch (e) { $("g1s").innerHTML = `<span class="err">${e.message}</span>`; }
+};
+
+loadInfo(false);
+startPoll();
+</script>
+</body>
+</html>
