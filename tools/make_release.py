@@ -36,7 +36,7 @@ version = re.search(r'FW_VERSION=\\"([0-9.]+)\\"', ini).group(1)
 
 subprocess.run(["pio", "run"], cwd=ROOT, check=True)
 
-# ESP32 (Klimaanlagen TCL und Midea, Heizungsanzeige AZ-Touch, IR-Sender, Tuya-BLE-Gateway): eigenes PlatformIO-Projekt in esp32/, gleiche Versionsnummer
+# ESP32 (Klimaanlagen TCL und Midea, Heizungsanzeige AZ-Touch, IR-Sender, Tuya-BLE-Gateway, E-Ink-Gaesteanzeige): eigenes PlatformIO-Projekt in esp32/, gleiche Versionsnummer
 e32 = ROOT / "esp32"
 e32ini = (e32 / "platformio.ini").read_text()
 e32ini = re.sub(r' -DFW_VERSION_OVR=\\"[0-9.]+\\"', '', e32ini)   # Vorab-Version einer Variante endet mit dem Release
@@ -65,10 +65,11 @@ ESP32 = {"tclac": ("hermit-tclac-esp32", "esp32", "0x1000"),
          "aztouch": ("pagurus-aztouch-esp32", "esp32", "0x1000"),
          "irsend": ("pagurus-ir-esp32", "esp32", "0x1000"),
          "tuyable": ("pagurus-tuyable-esp32", "esp32", "0x1000"),
+         "eink_e1001": ("pagurus-eink-e1001", "esp32s3", "0x0", "8MB"),
          "ir_d1mini": ("pagurus-ir-d1mini", "esp8266", None)}   # ESP8266: firmware.bin ab 0x0 ist schon komplett
 boot_app0 = next(pathlib.Path.home().glob(".platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin"))
 esptool = str(next(pathlib.Path.home().glob(".platformio/packages/tool-esptoolpy/esptool.py")))
-for env, (name, chip, boot) in ESP32.items():
+for env, (name, chip, boot, *fsize) in ESP32.items():
     b32 = e32 / ".pio" / "build" / env
     shutil.copy(b32 / "firmware.bin", bindir / f"{name}.bin")
     data = (bindir / f"{name}.bin").read_bytes()
@@ -76,7 +77,7 @@ for env, (name, chip, boot) in ESP32.items():
     if chip == "esp8266":
         continue
     subprocess.run([sys.executable, esptool, "--chip", chip, "merge_bin", "-o", str(bindir / f"{name}-factory.bin"),
-                    "--flash_mode", "dio", "--flash_size", "4MB",
+                    "--flash_mode", "dio", "--flash_size", fsize[0] if fsize else "4MB",
                     boot, str(b32 / "bootloader.bin"), "0x8000", str(b32 / "partitions.bin"),
                     "0xe000", str(boot_app0), "0x10000", str(b32 / "firmware.bin")], check=True, stdout=subprocess.DEVNULL)
 
@@ -137,7 +138,8 @@ EXTRA = {"Klima-TCL-ESP32": ["hermit-tclac-esp32.bin", "hermit-tclac-esp32-facto
          "Heizungsanzeige-AZ-Touch": ["pagurus-aztouch-esp32.bin", "pagurus-aztouch-esp32-factory.bin"],
          "IR-Sender-ESP32": ["pagurus-ir-esp32.bin", "pagurus-ir-esp32-factory.bin"],
          "Tuya-BLE-Gateway-ESP32": ["pagurus-tuyable-esp32.bin", "pagurus-tuyable-esp32-factory.bin"],
-         "IR-Sender-D1-mini": ["pagurus-ir-d1mini.bin"]}
+         "IR-Sender-D1-mini": ["pagurus-ir-d1mini.bin"],
+         "E-Ink-Gaesteanzeige-reTerminal-E1001": ["pagurus-eink-e1001.bin", "pagurus-eink-e1001-factory.bin"]}
 dist = ROOT / "dist"
 dist.mkdir(exist_ok=True)
 for f in dist.glob("*.zip"):

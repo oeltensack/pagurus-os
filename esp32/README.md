@@ -237,3 +237,73 @@ MQTT: `<prefix>/status/tuyable:<n>` mit `addr`, `name`, `temperature.tC`, `humid
 Protokoll nach der Beschreibung in [PlusPlus-ua/ha_tuya_ble](https://github.com/PlusPlus-ua/ha_tuya_ble)
 (Home-Assistant-Integration, MIT-Lizenz); Bluetooth über
 [h2zero/NimBLE-Arduino](https://github.com/h2zero/NimBLE-Arduino) (Apache-2.0).
+
+## E-Ink-Gästeanzeige reTerminal E1001 (`pagurus-eink-e1001`)
+
+Für die Ferienwohnung: zeigt Gästen WLAN-Name, Passwort und QR-Code, darunter Wetter und Ebbe/Flut. Läuft mit
+Akku (2000 mAh) und schläft zwischen den Abrufen; das Bild bleibt ohne Strom stehen.
+
+**Gerät:** Seeed reTerminal E1001 (ESP32-S3, 8 MB PSRAM, 7,5" E-Ink 800×480 schwarz/weiß, GDEY075T7/UC8179).
+Belegung laut Seeed: E-Ink SCK 7, MOSI 9, CS 10, DC 11, RST 12, BUSY 13; Tasten GPIO3/4/5 (aktiv low), LED GPIO6
+(low = an), Akku ADC GPIO1 (Teiler 2:1, Messung über GPIO21), Summer GPIO45 (unbenutzt).
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│ Willkommen! Familie Muster                Donnerstag, 3. Dezember│
+├──────────────────────────────────────────────────────────────────┤
+│ WLAN                                          ┌──────────────┐   │
+│ Wohnung_5                                     │  QR-Code     │   │
+│ Passwort                                      │  (WLAN)      │   │
+│ Anker-Boje-42                                 │              │   │
+│ Oder QR-Code mit der Handykamera scannen      └──────────────┘   │
+│ Abreise 09.12., WLAN bis 11:00 Uhr                               │
+├────────────────────────────────┬─────────────────────────────────┤
+│ ☁ 4 °C  Nebel, Wind O 1 Bft    │ Flut – das Wasser steigt        │
+│ Heute: 3 bis 7 °C, Regen 4 %   │ Hochwasser    ca. heute, 18:35  │
+│ Morgen: 1 bis 3 °C, bewölkt    │ Niedrigwasser ca. morgen, 00:50 │
+└────────────────────────────────┴─────────────────────────────────┘
+```
+
+### Daten
+
+- **Gäste-WLAN:** `GET http://<LXC-IP>:8080/tv/<tv_token>.json` aus `gaeste_wlan.py --web` (Felder `aktiv`, `ssid`,
+  `passwort`, `sicherheit`, `qr`, `gast`, `abreise`, `wlan_ab`, `wlan_bis`, `naechste_anreise`, `naechster_wechsel`).
+  Das Gerät muss dafür in einem WLAN hängen, das den LXC erreicht (Home50 über das VPN, nicht das Gäste-WLAN).
+  Die letzte gültige Antwort liegt im Flash: Ist die Schnittstelle gestört, bleibt das Passwort bis
+  `naechster_wechsel` sichtbar (mit Hinweis unten rechts). Ohne Schnittstelle kann ein festes WLAN eingetragen werden.
+- **Wetter und Pegel:** `https://fewo-elbstrom.de/heute.php` (Wetter jetzt/heute/morgen, Pegel Cuxhaven Steubenhöft).
+  Ebbe/Flut und die nächsten Hoch-/Niedrigwasserzeiten werden wie in `js/heute.js` aus dem Pegelverlauf geschätzt.
+
+### Ablauf und Akku
+
+- Aufwachen → WLAN (mit gespeichertem Kanal/BSSID meist unter 2 s) → Daten holen → nur bei geänderten Inhalten neu
+  zeichnen (volle Auffrischung, ca. 4 s) → Tiefschlaf.
+- Abruf alle 30 min (einstellbar 5–720), ausgerichtet auf :00/:30; steht laut `naechster_wechsel` vorher ein
+  WLAN-Wechsel an, wacht das Gerät 30 s danach auf. Bei Fehlern erneut nach 5 bzw. 15 min.
+- Kein Netz: das alte Bild bleibt stehen, erst nach drei Fehlversuchen erscheint der Hinweis.
+- Akku unter 15 %: Hinweis unten rechts. Unter 3,3 V: Bild „Akku leer – bitte laden“, Gerät schläft bis zum Tastendruck.
+
+### Bedienung
+
+| Taste | Wirkung |
+| :---- | :------ |
+| beliebige Taste kurz | sofort aktualisieren und neu zeichnen |
+| beliebige Taste 5 s (LED blinkt) | Einrichtung |
+
+**Einrichtung:** Zugangspunkt `pagurus-eink-xxxxxx` (offen, QR-Code auf der Anzeige), dann http://192.168.4.1.
+Ist schon ein WLAN eingetragen, zusätzlich unter der angezeigten Heimnetz-Adresse. Felder: WLAN des Geräts,
+Überschrift (Gastname wird angehängt), Gäste-WLAN-Schnittstelle, Wetter-URL, Intervall, MQTT, Update-Quelle,
+Firmware-Upload von Hand. Nach 10 min ohne Speichern geht das Gerät zurück in den Betrieb.
+
+### MQTT
+
+Bei jedem Aufwachen (retained): `<prefix>/status/devicepower:0` (`battery.V`, `battery.percent`),
+`<prefix>/status/eink:0` (`wlan_ok`, `aktiv`, `ssid`, `wetter`, `pegel`, `rssi`, `fw`, `error`),
+`<prefix>/info`, `<prefix>/online`. Präfix leer = `pagurus-eink-<mac>`. Das Passwort wird nicht per MQTT gesendet.
+
+### Erstes Aufspielen
+
+USB-C anschließen, dann `bin/pagurus-eink-e1001-factory.bin` ab Adresse `0x0` schreiben, z. B.
+`esptool.py --chip esp32s3 --port COM5 write_flash 0x0 pagurus-eink-e1001-factory.bin`
+(oder `pio run -d esp32 -e eink_e1001 -t upload`). Erkennt der PC das Gerät nicht, es wie im Seeed-Wiki
+beschrieben in den Download-Modus bringen. Danach kommen Updates über `update/pagurus-eink-e1001.json`.
