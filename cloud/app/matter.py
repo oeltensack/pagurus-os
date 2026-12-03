@@ -1,0 +1,240 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 D.Koch – Pagurus OS
+"""Matter-Bridge: Geraete der Cloud fuer Alexa, Google Home und Apple Home (lokal, ohne Hue-Emulation).
+
+Die Bridge selbst laeuft als eigener Container (cloud/matter, matter.js, Host-Netz). Die Cloud liefert ihr per MQTT
+die Liste der freigegebenen Geraete samt Zustand und fuehrt ihre Befehle aus:
+  hermit-cloud/matter/devices  Cloud -> Bridge (retained)
+  hermit-cloud/matter/cmd      Bridge -> Cloud
+  hermit-cloud/matter/bridge   Bridge -> Cloud (retained): Zustand, QR-/Kopplungscode, verbundene Systeme
+  hermit-cloud/matter/ctl      Cloud -> Bridge: {"action": "pair" | "reset"}
+Standard: alle Schalter, Lichter, Rolllaeden und Temperatur-/Feuchtefuehler. Tueren, Schloesser, Taster (Tuerfalle),
+Klima, Ventilatoren und reine Messgeraete bleiben draussen; Tueren/Taster lassen sich einzeln freigeben.
+"""
+import json
+import re
+import threading
+import time
+
+from fastapi import APIRouter, HTTPException, Request
+
+from core import q, set_setting, setting, dev_name
+
+router = APIRouter()
+T = "hermit-cloud/matter"
+DOOR_RE = re.compile(r"t(ü|ue)r|schlo(ss|ß)|falle|\btor\b|garage|door|lock|öffner|oeffner", re.I)
+LIGHT_RE = re.compile(r"licht|lampe|leuchte|spot|led|strahler|light|lamp", re.I)
+BRIDGE = {"online": False, "ts": 0}
+SEEN = {"ts": 0}
+BUS = None
+_last = {"payload": None, "ts": 0}
+
+
+def cfg():
+    c = setting("matter") or {}
+    c.setdefault("enabled", True)
+    c.setdefault("sel", {})                     # key -> True/False (abweichend vom Standard)
+    c.setdefault("kind", {})                    # key -> plug | light (fuer einfache Schalter)
+    c.setdefault("sensors", True)
+    return c
+
+
+def _door(r):
+    return bool(r["push"]) or r["id"].startswith("nuki-") or bool(DOOR_RE.search(r["name"] or ""))
+
+
+def candidates(c=None):
+    """Alle Geraete, die als Matter-Geraet in Frage kommen, mit Typ, Zustand und Auswahl."""
+    c = c or cfg()
+    out = []
+    for r in q("SELECT * FROM devices WHERE hidden=0"):
+        comp = r["comp"] or ""
+        kind = comp.split(":")[0]
+        if kind not in ("switch", "light", "cct", "cover"):
+            continue
+        st = json.loads(r["status"] or "{}")
+        if st.get("meter_only"):
+            continue
+        name = r["name"] or dev_name(r["id"])
+        if "~" in r["id"] and not r["name"]:
+            base = q("SELECT name FROM devices WHERE id=?", (r["id"].split("~")[0],), one=True)
+            name = f"{(base['name'] if base and base['name'] else r['id'].split('~')[0])} {int(r['id'].split('~')[1]) + 1}"
+        door = _door(r)
+        d = {"key": r["id"], "name": name, "room": r["room"] or "", "model": r["model"] or "",
+             "online": bool(r["online"]), "door": door}
+        if kind == "cover":
+            d.update(type="cover", pos=st.get("current_pos"),
+                     moving=st.get("state") if st.get("state") in ("opening", "closing") else "stopped")
+        elif kind in ("light", "cct"):
+            d.update(type="dimmer", on=bool(st.get("output")), level=st.get("brightness"))
+        else:
+            t = c["kind"].get(r["id"]) or ("light" if LIGHT_RE.search(name) else "plug")
+            d.update(type=t if t in ("plug", "light") else "plug", on=bool(st.get("output")))
+        d["on_default"] = not door
+        d["selected"] = c["sel"].get(r["id"], not door)
+        out.append(d)
+    lim = time.time() - 6 * 3600
+    for r in q("SELECT * FROM sensors WHERE comp LIKE 'temperature:%' OR comp LIKE 'humidity:%'"):
+        key = f"s:{r['dev']}|{r['comp']}"
+        hum = r["comp"].startswith("humidity:")
+        dr = q("SELECT name, room, hidden FROM devices WHERE id=?", (r["dev"],), one=True)
+        if dr and dr["hidden"]:
+            continue
+        base = (dr["name"] if dr and dr["name"] else dev_name(r["dev"]))
+        n = r["comp"].split(":")[1]
+        name = f"{base} {'Feuchte' if hum else 'Temperatur'}{'' if n in ('0', '100') else ' ' + n}"
+        out.append({"key": key, "name": name, "room": (dr["room"] if dr else "") or "", "model": "Fühler",
+                    "online": r["ts"] > lim, "door": False, "type": "hum" if hum else "temp",
+                    "value": round(float(r["value"]), 2) if r["value"] is not None else None,
+                    "on_default": bool(c["sensors"]), "selected": c["sel"].get(key, bool(c["sensors"]))})
+    out.sort(key=lambda d: (d["room"] == "", d["room"].lower(), d["name"].lower()))
+    return out
+
+
+def payload():
+    c = cfg()
+    devs = []
+    if c["enabled"]:
+        for d in candidates(c):
+            if not d["selected"]:
+                continue
+            devs.append({k: v for k, v in d.items() if k not in ("door", "on_default", "selected")})
+    return {"enabled": c["enabled"], "devices": devs}
+
+
+def publish(force=False):
+    if not BUS or not BUS.connected:
+        return
+    p = json.dumps(payload(), ensure_ascii=False, sort_keys=True)
+    if force or p != _last["payload"] or time.time() - _last["ts"] > 300:
+        BUS.c.publish(f"{T}/devices", p.encode(), retain=True)
+        _last.update(payload=p, ts=time.time())
+
+
+def _loop():
+    while True:
+        time.sleep(1)
+        try:
+            publish()
+        except Exception as e:
+            print("Matter:", e, flush=True)
+
+
+# ---- MQTT von der Bridge ----
+def on_msg(topic, payload_b):
+    try:
+        d = json.loads(payload_b or b"{}")
+    except Exception:
+        return
+    if topic == f"{T}/bridge":
+        BRIDGE.clear()
+        BRIDGE.update(d)
+        SEEN["ts"] = time.time()
+    elif topic == f"{T}/cmd":
+        threading.Thread(target=_cmd, args=(d,), daemon=True).start()
+
+
+def _cmd(d):
+    key = str(d.get("key") or "")
+    if not key or key.startswith("s:"):
+        return
+    r = q("SELECT * FROM devices WHERE id=?", (key,), one=True)
+    if not r or not cfg()["sel"].get(key, not _door(r)):
+        print(f"Matter: Befehl für {key} abgelehnt (nicht freigegeben)", flush=True)
+        return
+    if r["locked"]:
+        print(f"Matter: {dev_name(key)} ist gesperrt (nur Anzeige)", flush=True)
+        return
+    try:
+        if "pos" in d:
+            BUS.switch(key, pos=d["pos"])
+        elif "cover" in d:
+            BUS.switch(key, cover=d["cover"] if d["cover"] in ("open", "close", "stop") else "stop")
+        elif "level" in d:
+            BUS.switch(key, brightness=d["level"])
+        elif "on" in d and r["push"]:             # Taster/Tuerfalle: nur kurz einschalten
+            if d["on"]:
+                cid = int((r["comp"] or "switch:0").split(":")[1])
+                BUS.rpc(key, "Switch.Set", {"id": cid, "on": True, "toggle_after": float(r["push"])})
+        elif "on" in d:
+            BUS.switch(key, on=bool(d["on"]))
+        _last["payload"] = None                     # Zustand sofort zurueckmelden
+    except Exception as e:
+        print(f"Matter: {dev_name(key)}: {e}", flush=True)
+
+
+def start(bus):
+    global BUS
+    BUS = bus
+    threading.Thread(target=_loop, daemon=True).start()
+
+
+# ======================= API =======================
+def need(request, role):
+    order = {"viewer": 0, "user": 1, "admin": 2}
+    if order.get(request.state.user["role"], -1) < order[role]:
+        raise HTTPException(403, "Keine Berechtigung")
+
+
+def view():
+    c = cfg()
+    b = dict(BRIDGE)
+    b["alive"] = bool(b.get("online")) and time.time() - SEEN["ts"] < 180
+    return {"enabled": c["enabled"], "sensors": c["sensors"], "bridge": b, "devices": candidates(c)}
+
+
+@router.get("/api/matter")
+def matter_get(request: Request):
+    need(request, "admin")
+    return view()
+
+
+@router.post("/api/matter")
+async def matter_save(request: Request):
+    need(request, "admin")
+    d = await request.json()
+    c = cfg()
+    if "enabled" in d:
+        c["enabled"] = bool(d["enabled"])
+    if "sensors" in d:
+        c["sensors"] = bool(d["sensors"])
+    for k, v in (d.get("sel") or {}).items():
+        c["sel"][str(k)] = bool(v)
+    for k, v in (d.get("kind") or {}).items():
+        if v in ("plug", "light"):
+            c["kind"][str(k)] = v
+    set_setting("matter", c)
+    publish(force=True)
+    return view()
+
+
+@router.post("/api/matter/pair")
+def matter_pair(request: Request):
+    need(request, "admin")
+    if not BUS or not BUS.connected:
+        raise HTTPException(503, "Keine Verbindung zum MQTT-Broker")
+    BUS.c.publish(f"{T}/ctl", json.dumps({"action": "pair"}).encode())
+    return {"ok": True}
+
+
+@router.post("/api/matter/reset")
+def matter_reset(request: Request):
+    need(request, "admin")
+    if not BUS or not BUS.connected:
+        raise HTTPException(503, "Keine Verbindung zum MQTT-Broker")
+    BUS.c.publish(f"{T}/ctl", json.dumps({"action": "reset"}).encode())
+    return {"ok": True}
+
+
+@router.get("/api/matter/qr.svg")
+def matter_qr(request: Request):
+    from fastapi.responses import Response
+    import io
+    import segno
+    need(request, "admin")
+    code = str(BRIDGE.get("qr") or "")
+    if not code.startswith("MT:"):
+        raise HTTPException(404, "Kein Kopplungscode")
+    buf = io.BytesIO()
+    segno.make(code, error="m").save(buf, kind="svg", scale=6, border=2, dark="#000", light="#fff")
+    return Response(buf.getvalue(), media_type="image/svg+xml", headers={"Cache-Control": "no-store"})

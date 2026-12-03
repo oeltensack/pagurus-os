@@ -1,0 +1,7 @@
+FROM node:22-slim
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+COPY bridge.mjs ./
+ENV DATA_DIR=/data NODE_ENV=production
+CMD ["node", "bridge.mjs"]

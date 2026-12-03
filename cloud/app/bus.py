@@ -11,6 +11,7 @@ import paho.mqtt.client as mqtt
 
 import blu
 import cameras
+import matter
 import nuki
 import presence
 import roomctl
@@ -140,7 +141,7 @@ class Bus:
         if self.connected:
             c.subscribe([("+/online", 0), ("+/info", 0), ("+/status/+", 0), ("+/events/rpc", 0),
                          (f"{SRC}/rpc", 0), ("shellies/+/sensor/+", 0), ("shellies/announce", 0),
-                         ("nuki/+/+", 0)])
+                         ("nuki/+/+", 0), (f"{SRC}/matter/bridge", 0), (f"{SRC}/matter/cmd", 0)])
 
     def on_message(self, c, userdata, msg):
         try:
@@ -157,6 +158,9 @@ class Bus:
             if w:
                 w[1].append(d)
                 w[0].set()
+            return
+        if topic.startswith(f"{SRC}/matter/"):
+            matter.on_msg(topic, payload)
             return
         if topic.startswith("nuki/"):
             nuki.on_msg(topic, payload, retained)

@@ -38,6 +38,28 @@ services:
     volumes:
       - ./data:/data
 
+  # Matter-Bridge: alle freigegebenen Geraete fuer Alexa, Google Home und Apple Home (lokal).
+  # Braucht das Host-Netz (mDNS, IPv6, Port 5540/UDP) im selben Netz wie Echo/Nest/HomePod.
+  # Mehrere Netzwerkkarten: MATTER_INTERFACE=eth1 in der .env. Kopplungscode: Cloud → Einstellungen → Matter.
+  matter:
+    build: ./matter
+    image: hermit-matter:latest
+    container_name: hermit-matter
+    restart: unless-stopped
+    depends_on: [mosquitto]
+    network_mode: host
+    environment:
+      MQTT_HOST: 127.0.0.1
+      MQTT_PORT: 1883
+      MQTT_USER: ${MQTT_USER:-}
+      MQTT_PASS: ${MQTT_PASS:-}
+      MATTER_PORT: ${MATTER_PORT:-5540}
+      MATTER_NAME: ${MATTER_NAME:-Pagurus Bridge}
+      MATTER_INTERFACE: ${MATTER_INTERFACE:-}
+      TZ: ${TZ:-Europe/Berlin}
+    volumes:
+      - ./data/matter:/data
+
   # Optional: eigener Push-Server (ntfy). Start mit:  docker compose --profile ntfy up -d
   # In der Cloud dann als ntfy-Adresse  http://<IP>:8090/<thema>  eintragen und in der ntfy-App
   # diesen Server hinzufuegen.

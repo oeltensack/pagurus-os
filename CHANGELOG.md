@@ -1,5 +1,14 @@
 # Änderungen
 
+## Pagurus Cloud 1.36.0
+- Neu: **Matter-Bridge** (Container `hermit-matter`, matter.js, Host-Netz): Die Cloud meldet Schalter, Dimmer,
+  Rollläden sowie Temperatur- und Feuchtefühler als eine Matter-Bridge an – auch Gen1-Shellys mit Pagurus OS.
+  Alexa, Google Home, Apple Home und Home Assistant steuern sie lokal. *Einstellungen → Matter*: QR- und
+  Kopplungscode, verbundene Systeme, Auswahl je Gerät, Schalter als Steckdose oder Licht, „Kopplung öffnen“ für
+  ein weiteres System, „Alle Verbindungen löschen“. Tür, Schloss und Taster (Türfalle) sind standardmäßig nicht
+  dabei. Daten in `data/matter/`. API: `/api/matter`, `/api/matter/pair`, `/api/matter/reset`, `/api/matter/qr.svg`.
+- Der Updater baut und startet jetzt auch den Matter-Container. Einmalig von Hand: `docker compose up -d --build`.
+
 ## Pagurus Cloud 1.35.1
 - Oberfläche mit mehr Kontrast: hellere Neben-Texte (z. B. „1 von 6 an“, „7 Geräte“), dunklerer Seitenhintergrund,
   deutlichere Rahmen um Räume, Karten und Geräte. Raumfarben bleiben unverändert.
