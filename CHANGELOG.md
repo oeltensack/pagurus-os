@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus Cloud 1.32.1
+- Shelly BLU über Gateway: neu gekoppelte Geräte erscheinen nach spätestens einer Minute (vorher bis zu 5 min,
+  nach einem Lesefehler auch länger). Geräte ohne Namen am Gateway heißen jetzt nach dem Modell plus Adressende
+  (z. B. „BLU H&T Display 2119“) statt `blu-…`, das Modell wird erkannt (BLU H&T Display ZB, H&T, Door/Window,
+  Motion, Button, RC Button 4, Wall Switch 4 u. a.).
+
 ## Pagurus TV 1.1.1 / Licht & Rollos 1.1.1
 - Kameras der Cloud (`camera:0`) erscheinen nicht mehr als Geräte; Klingel-Ereignisse nach einem Neustart der Cloud gehen nicht verloren.
 

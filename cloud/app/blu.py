@@ -36,6 +36,14 @@ OBJ = {
 }
 BUTTON = 0x3A
 
+# Shelly-Modellkennung (attrs.model_idname) -> lesbarer Name
+MODELS = {
+    "SBHT-003C": "BLU H&T", "SBHT-103C": "BLU H&T Display", "SBHT-203C": "BLU H&T ZB",
+    "SBDW-002C": "BLU Door/Window", "SBMO-003Z": "BLU Motion", "SBBT-002C": "BLU Button1",
+    "SBBT-004CEU": "BLU RC Button 4", "SBBT-004CUS": "BLU RC Button 4", "SBBT-EU01B": "BLU Wall Switch 4",
+    "SBWS-90CM": "BLU Weather Station", "SBDI-003E": "BLU Distance",
+}
+
 
 def init_db():
     q("""CREATE TABLE IF NOT EXISTS blu_map(gw TEXT, key TEXT, addr TEXT, obj INTEGER, idx INTEGER, name TEXT,
@@ -59,11 +67,11 @@ def _map(gw, key):
     return q("SELECT * FROM blu_map WHERE gw=? AND key=?", (gw, key), one=True)
 
 
-def refresh(gw, force=False):
-    """Komponenten des Gateways einlesen (im Hintergrund, hoechstens alle 5 min)."""
+def refresh(gw, force=False, wait=300):
+    """Komponenten des Gateways einlesen (im Hintergrund, hoechstens alle <wait> s)."""
     now = time.time()
     with _lock:
-        if not force and now - _refresh_at.get(gw, 0) < 300:
+        if not force and now - _refresh_at.get(gw, 0) < wait:
             return
         _refresh_at[gw] = now
     threading.Thread(target=_refresh, args=(gw,), daemon=True).start()
@@ -87,7 +95,14 @@ def _refresh(gw):
         for c in comps:
             key, cfg = c.get("key", ""), c.get("config") or {}
             if key.startswith("bthomedevice:") and cfg.get("addr"):
-                names[cfg["addr"].lower()] = cfg.get("name")
+                idn = (c.get("attrs") or {}).get("model_idname")
+                model = MODELS.get(idn, idn)
+                # ohne Namen am Gateway: Modell + Ende der Adresse, damit man das Geraet in der Liste erkennt
+                names[cfg["addr"].lower()] = cfg.get("name") or (
+                    f"{model} {cfg['addr'].replace(':', '')[-4:].upper()}" if model else None)
+                if model:
+                    d = _row(cfg["addr"], names[cfg["addr"].lower()])
+                    q("UPDATE devices SET model=? WHERE id=? AND (model IS NULL OR model='BLU')", (model, d))
                 q("INSERT OR REPLACE INTO blu_map(gw, key, addr, obj, idx, name) VALUES(?,?,?,?,?,?)",
                   (gw, key, cfg["addr"].lower(), -1, 0, cfg.get("name")))
         for c in comps:
@@ -107,9 +122,11 @@ def status(gw, key, st, live=True, names=None):
     """Status einer bthomedevice-/bthomesensor-Komponente vom Gateway."""
     from bus import seen, set_status
     import engine
+    if not key.startswith(("bthomedevice:", "bthomesensor:")):
+        return                                   # z. B. "bthome" (Gateway-Status ohne Werte)
     m = _map(gw, key)
     if not m:
-        refresh(gw)
+        refresh(gw, wait=60)                     # frisch gekoppelt: bald nachlesen
         return
     if names is None:
         n = q("SELECT name FROM blu_map WHERE gw=? AND addr=? AND obj=-1", (gw, m["addr"]), one=True)
@@ -165,7 +182,7 @@ def event(gw, comp, ev):
     import engine
     m = _map(gw, comp)
     if not m:
-        refresh(gw)
+        refresh(gw, wait=60)
         return True
     k = (m["addr"], m["idx"], ev)                # hoeren mehrere Shellys den Taster: nur einmal ausloesen
     now = time.time()
