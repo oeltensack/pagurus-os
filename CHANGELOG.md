@@ -24,6 +24,19 @@
 - Licht & Rollos: **Szenen** (Film, Abend, Aus; jetzigen Zustand als Szene speichern), **Rollos nach
   Sonnenauf-/-untergang** per Knopf, **Statusleiste** mit Lichtern an, offenen Fenstern und fahrenden Rollos.
 
+## Pagurus OS 1.22.0
+- Neu: **E-Ink-Gästeanzeige** (`pagurus-eink-e1001`) für den **Seeed reTerminal E1001** (ESP32-S3, 7,5" E-Ink
+  800×480, Akku 2000 mAh): zeigt WLAN-Name, Passwort (Schreibmaschinenschrift) und QR-Code des Gäste-WLANs aus
+  `gaeste_wlan.py` (`/tv/<token>.json`), mit Gastname und Abreise; außerhalb eines Aufenthalts den Hinweis auf
+  die nächste Anreise. Darunter Wetter (jetzt, heute, morgen) und Ebbe/Flut mit geschätzten Hoch-/Niedrigwasserzeiten
+  aus `heute.php` (gleiche Auswertung wie die Webseite).
+- Tiefschlaf zwischen den Abrufen (Standard alle 30 min, ausgerichtet auf :00/:30, früher zum nächsten WLAN-Wechsel);
+  neu gezeichnet wird nur bei geänderten Inhalten. Ist die Schnittstelle gestört, bleibt der letzte Stand bis zum
+  geplanten Wechsel sichtbar.
+- Taste kurz: sofort aktualisieren. Taste 5 s: Einrichtung über den Zugangspunkt `pagurus-eink-xxxxxx`
+  (QR-Code auf der Anzeige, http://192.168.4.1). MQTT meldet Akku (`devicepower:0`) und Zustand (`eink:0`),
+  Updates einmal täglich mit SHA-256-Prüfung, nur bei ausreichendem Akku.
+
 ## Pagurus OS 1.21.0
 - Neu: **Tuya-BLE-Gateway** (`pagurus-tuyable-esp32`, ESP32 DevKit): liest Tuya-Bluetooth-Fühler mit
   Original-Firmware aus (z. B. Temperatur/Feuchte TH05/TH5). Verbindet sich regelmäßig (Standard alle 5 min),
