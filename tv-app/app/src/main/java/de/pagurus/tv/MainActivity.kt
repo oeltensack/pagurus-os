@@ -232,7 +232,7 @@ fun App(prefs: Prefs, onKeepOn: (Boolean) -> Unit) {
                 prefs, devices, error, updated,
                 onSettings = { settings = true },
                 onCamera = { camera = true },
-                onToggle = { d -> act { it.toggle(d.id) } },
+                onToggle = { d -> act { if (d.isPush) it.push(d.id) else it.toggle(d.id) } },
             )
         }
         banner?.let { a ->

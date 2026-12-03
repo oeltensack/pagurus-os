@@ -327,6 +327,9 @@ def dev_row(r, latest=None):
         "today_wh": wh, "today_cost": round(wh / 1000 * price_eur_kwh(), 2), "fw_new": None,
         "locked": bool(r["locked"]),
     }
+    if r["push"]:                                 # Taster/Tueroeffner: Knopf statt An/Aus
+        out["push"] = r["push"]
+        out["push_label"] = r["push_label"] or "Öffnen"
     if "~" in r["id"]:                           # zweiter Kanal eines Geraets
         base = q("SELECT name FROM devices WHERE id=?", (r["id"].split("~")[0],), one=True)
         out["channel_of"] = r["id"].split("~")[0]
@@ -413,6 +416,27 @@ async def dev_switch(dev: str, request: Request):
     except Exception as e:
         raise HTTPException(502, str(e))
     return {"result": res}
+
+
+@app.post("/api/devices/{dev}/push")
+async def dev_push(dev: str, request: Request):
+    """Taster/Tueroeffner (z. B. Tuerfalle): Ausgang fuer die eingestellte Dauer einschalten, danach schaltet das
+    Geraet selbst ab (toggle_after) – auch wenn die Verbindung zur Cloud danach abreisst."""
+    need(request, "user")
+    r = get_dev(dev)
+    not_locked(r)
+    secs = float(r["push"] or 0) or 1.0
+    comp = r["comp"] or "switch:0"
+    kind, _, cid = comp.partition(":")
+    if kind not in ("switch", "light", "cct"):
+        raise HTTPException(400, "Kein Schaltausgang")
+    m = {"switch": "Switch", "light": "Light", "cct": "CCT"}[kind]
+    res = await rpc_async(dev, f"{m}.Set", {"id": int(cid or 0), "on": True, "toggle_after": secs})
+    try:
+        set_status(dev, comp, await rpc_async(dev, f"{m}.GetStatus", {"id": int(cid or 0)}), merge=True)
+    except HTTPException:
+        pass
+    return {"result": res, "secs": secs}
 
 
 @app.post("/api/devices/{dev}/fan")
@@ -745,6 +769,13 @@ async def dev_meta(dev: str, request: Request):
         q("UPDATE devices SET ch_label=? WHERE id=?", (str(d["ch_label"] or "").strip() or None, dev))
     if "locked" in d:
         q("UPDATE devices SET locked=? WHERE id=?", (1 if d["locked"] else 0, dev))
+    if "push" in d:
+        try:
+            secs = max(0.0, min(60.0, float(d["push"] or 0)))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Taster-Dauer ungültig")
+        q("UPDATE devices SET push=?, push_label=? WHERE id=?",
+          (secs, str(d.get("push_label") or "").strip()[:20] or None, dev))
     if "meter" in d:
         m = str(d["meter"] or "").strip()
         if m and (m == dev or not q("SELECT id FROM devices WHERE id=?", (m,), one=True)):
