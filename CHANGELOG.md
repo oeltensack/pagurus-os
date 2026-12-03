@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus OS 1.21.1
+- Neu: **Midea/Dimstal-Klima am ESP32-S3 Mini** (`hermit-midea-esp32s3`, 4 MB Flash): gleiche Funktionen wie
+  die C3-Variante, Anlage an den Pins TX (GPIO43) / RX (GPIO44), USB als Konsole. Komplettabbild
+  `hermit-midea-esp32s3-factory.bin` ab 0x0. Anschluss in [esp32/README.md](esp32/README.md#per-kabel).
+
 ## Pagurus Cloud 1.32.1
 - Shelly BLU über Gateway: neu gekoppelte Geräte erscheinen nach spätestens einer Minute (vorher bis zu 5 min,
   nach einem Lesefehler auch länger). Geräte ohne Namen am Gateway heißen jetzt nach dem Modell plus Adressende

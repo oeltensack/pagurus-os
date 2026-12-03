@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 D.Koch – Pagurus OS
 // Pagurus OS fuer ESP32 – Klimaanlagen am UART des WLAN-Moduls. Gemeinsamer Kern, die Anlage selbst
-// steckt in ac_tcl.h (TCL/Kesser, ESP32 mit DHT22) bzw. ac_midea.h (Midea/Dimstal, ESP32-C3).
+// steckt in ac_tcl.h (TCL/Kesser, ESP32 mit DHT22) bzw. ac_midea.h (Midea/Dimstal, ESP32-C3/-S3).
 // Variante DEV_DISPLAY: Heizungsanzeige auf dem AZ-Touch MOD (disp_aztouch.h) statt Klimaanlage.
 // Variante DEV_IR: IR-Sender an GPIO4 (ir_send.h), optional mit IR-Empfaenger zum Anlernen.
 // Variante DEV_TUYA: Tuya-BLE-Gateway (tuya_ble.h) – Tuya-Bluetooth-Fuehler mit Original-Firmware auslesen.
@@ -87,6 +87,16 @@ inline void updAbort() { Update.abort(); }
 #define DEV_MODEL   "PAGURUS-TUYABLE-ESP32"
 #define DEV_VARIANT "pagurus-tuyable-esp32"
 #define DEV_APP     "TuyaBleGw"
+#define DEF_BEEP    false
+#elif defined(AC_MIDEA) && defined(CONFIG_IDF_TARGET_ESP32S3)
+// Midea/Dimstal am ESP32-S3 Mini (4 MB Flash) – Anlage an den mit TX/RX beschrifteten Pins (UART0-Pins GPIO43/44),
+// Pagurus OS benutzt dafuer UART1, Serial ist der USB-Anschluss
+#define DEV_PREFIX  "hermit-midea"
+#define DEV_MODEL   "HERMIT-MIDEA-ESP32S3"
+#define DEV_VARIANT "hermit-midea-esp32s3"
+#define DEV_APP     "MideaAc"
+#define PIN_AC_TX   43
+#define PIN_AC_RX   44
 #define DEF_BEEP    false
 #elif defined(AC_MIDEA)
 // Midea/Dimstal am ESP32-C3 – Belegung wie in der bisherigen ESPHome-Konfiguration
