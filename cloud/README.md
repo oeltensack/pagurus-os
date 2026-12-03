@@ -32,6 +32,9 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
   Meldung bei Störung. Die Regelung bleibt auf den Shellys
 - **Scripte:** Shelly-Scripte aller Gen2+-Geräte mit Version anzeigen, in der Cloud bearbeiten und übertragen,
   mit Sicherung der vorigen Fassung und Bibliothek zum Verteilen auf mehrere Geräte
+- **Kameras und Klingel:** Reolink-Kameras mit Standbild, Livebild und Bewegungserkennung (Person, Fahrzeug,
+  Tier) als Ereignis für Regeln und Push mit Bild; Klingel über einen Shelly-Eingang oder URL-Aufruf mit Bild der
+  Haustür-Kamera, Einblendung auf dem Fernseher (Pagurus-TV-App)
 - **Meldungen** mit **Push** über ntfy oder Telegram
 - **Firmware-Übersicht** mit Update einzeln oder für alle Geräte
 - **Sicherung** der Geräte-Einstellungen (nachts automatisch) und Zurückspielen, auch auf ein Ersatzgerät
