@@ -57,6 +57,10 @@ class Api(base: String, private val token: String?) {
 
     /** Umschalten (Rollladen: Auf/Stopp/Zu im Wechsel). */
     suspend fun toggle(id: String) { call(sw(id), "POST", JSONObject()) }
+    /** Taster/Tueroeffner kurz ausloesen (Dauer stellt die Cloud ein). */
+    suspend fun push(id: String) {
+        call("/api/devices/" + java.net.URLEncoder.encode(id, "UTF-8").replace("+", "%20") + "/push", "POST", JSONObject())
+    }
     suspend fun setOn(id: String, on: Boolean) { call(sw(id), "POST", JSONObject().put("on", on)) }
     suspend fun brightness(id: String, b: Int) { call(sw(id), "POST", JSONObject().put("brightness", b)) }
     /** action: open / stop / close */
@@ -176,6 +180,10 @@ class Device(val j: JSONObject) {
     val lastSeen = j.optDouble("last_seen", 0.0)
     val status: JSONObject = j.optJSONObject("status") ?: JSONObject()
     val locked = j.optBoolean("locked")
+    /** Taster/Tueroeffner: Sekunden (0 = normaler Schalter) */
+    val push = j.optDouble("push", 0.0).takeIf { !it.isNaN() } ?: 0.0
+    val pushLabel: String = j.optString("push_label", "Öffnen")
+    val isPush get() = push > 0
     val hiddenInList = j.optBoolean("meter_hidden") || j.has("combined_into")
     val channels: List<Device> = j.optJSONArray("channels")?.let { a -> (0 until a.length()).map { Device(a.getJSONObject(it)) } } ?: emptyList()
     val chLabel: String = j.optString("ch_label", "Kanal 1")

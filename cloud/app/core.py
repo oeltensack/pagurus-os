@@ -122,6 +122,8 @@ def init_db():
     _add_col("devices", "meter_hide", "INTEGER DEFAULT 1")
     _add_col("devices", "locked", "INTEGER DEFAULT 0")
     _add_col("devices", "combine", "INTEGER DEFAULT 0")    # Kanaele (2PM, 2.5) in einer Karte zusammenfassen
+    _add_col("devices", "push", "REAL DEFAULT 0")          # Taster/Tueroeffner: nur fuer N Sekunden einschalten
+    _add_col("devices", "push_label", "TEXT")              # Beschriftung des Tasters (Standard „Öffnen“)
     _add_col("devices", "ch_label", "TEXT")                # Name von Kanal 1 in der zusammengefassten Karte     # nur Anzeige: kein Schalten von Hand (Automatik laeuft)
     DB.commit()
 

@@ -1,5 +1,15 @@
 # Änderungen
 
+## Pagurus Cloud 1.34.0
+- Neu: **Taster/Türöffner**: Schalter lassen sich in den Geräte-Einstellungen als *Taster* markieren (Dauer in
+  Sekunden, Beschriftung, Standard „Öffnen“). Die Karte zeigt dann einen Knopf statt An/Aus; er schaltet den Ausgang
+  mit `toggle_after` nur für die eingestellte Dauer ein – das Abschalten macht das Gerät selbst. API:
+  `POST /api/devices/<id>/push`. Gedacht z. B. für die Türfalle.
+
+## Pagurus TV 1.2.0 / Licht & Rollos 1.2.0
+- Taster/Türöffner aus der Cloud erscheinen in *Licht & Rollos* als eigene Zeile (🚪, OK = Öffnen) und zählen
+  nicht als Licht (kein „Alle Lichter aus“, nicht in Szenen). In der Anzeige-App löst „Schalten mit OK“ den Taster aus.
+
 ## Pagurus Cloud 1.33.0
 - Neu: **Shelly Presence Gen4** (mmWave-Präsenzmelder, Original-Firmware über MQTT): die Hauptzone erscheint als
   Bewegung/ruhig mit Anzahl Personen, dazu die Helligkeit (dunkel/dämmrig/hell bzw. Lux). Auch in den TV-Apps.
