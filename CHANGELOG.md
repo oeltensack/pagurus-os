@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Werkzeug 1.0.2
+- Der WLAN-Flasher heißt jetzt **RiffOS Flasher** (Fenstertitel, `RiffOS-Flasher.exe` aus `build_exe.bat`, Knopf im Werkzeug).
+- WLAN-Flasher (Gen1-Umstieg): fehlt eine Firmware in `bin/`, lädt der Flasher sie jetzt selbst aus GitHub
+  (riffos-dev/pagurus, main, mit SHA-256-Prüfung gegen `update.json`) und legt sie in `bin/` ab – vorher Abbruch mit
+  „Firmware … nicht gefunden“. Gilt auch für die Loader-Dateien. Schlägt eine einzelne Datei beim Vorladen fehl,
+  werden die übrigen trotzdem genutzt.
+
 ## Pagurus Cloud 1.34.0
 - Neu: **Taster/Türöffner**: Schalter lassen sich in den Geräte-Einstellungen als *Taster* markieren (Dauer in
   Sekunden, Beschriftung, Standard „Öffnen“). Die Karte zeigt dann einen Knopf statt An/Aus; er schaltet den Ausgang

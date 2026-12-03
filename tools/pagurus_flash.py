@@ -43,6 +43,51 @@ GEN1_MODELS = {"SHSW-1": ("Shelly1", "hermit-1"), "SHSW-PM": ("Shelly1PM", "herm
 ONE_MB = {"hermit-rfbridge": "hermit-loader-1m", "hermit-plug1m": "hermit-loader-1m-plug1m",
           "hermit-sp112": "hermit-loader-1m-sp112"}   # 1 MB: .bin.gz, Umweg ueber den 1-MB-Loader
 TASMOTA_MINIMAL = "http://ota.tasmota.com/tasmota/release/tasmota-minimal.bin.gz"
+RAW = "https://raw.githubusercontent.com/riffos-dev/pagurus/main/"   # fehlende Firmware von hier nachladen
+_MANIFEST = {}
+
+
+def _sha_for(name):
+    """SHA-256 aus der update.json (GitHub main) fuer bin/<name>, falls dort gelistet."""
+    if "files" not in _MANIFEST:
+        try:
+            with urllib.request.urlopen(RAW + "update.json?t=" + str(int(time.time())), timeout=20) as r:
+                _MANIFEST.update(json.loads(r.read()))
+        except Exception as e:
+            log(f"update.json nicht ladbar ({e}) – lade ohne Prüfsumme")
+            _MANIFEST["files"] = {}
+    for f in (_MANIFEST.get("files") or {}).values():
+        if f.get("url") == "bin/" + name:
+            return f.get("sha256")
+        if f.get("loader") == "bin/" + name:
+            return f.get("loader_sha256")
+    return None
+
+
+def bin_file(name):
+    """Pfad zu bin/<name>; fehlt die Datei, wird sie aus GitHub (riffos-dev/pagurus, main) geladen."""
+    p = BIN_DIR / name
+    if p.exists():
+        return p
+    url = RAW + "bin/" + name
+    log(f"{name} fehlt in {BIN_DIR} – lade von GitHub …")
+    try:
+        with urllib.request.urlopen(url, timeout=120) as r:
+            data = r.read()
+    except Exception as e:
+        die(f"Firmware {p} nicht gefunden und nicht ladbar ({e}). bin/ füllen oder --bin angeben")
+    sha = _sha_for(name)
+    if sha and hashlib.sha256(data).hexdigest() != sha:
+        die(f"{name}: SHA-256 passt nicht zur update.json")
+    for d in (BIN_DIR, CACHE / "bin"):
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            (d / name).write_bytes(data)
+            log(f"{name} gespeichert in {d}")
+            return d / name
+        except OSError:
+            continue
+    die(f"{name} konnte nicht gespeichert werden")
 
 
 
@@ -212,9 +257,9 @@ def variant_from(dev, kind, info, addon, meter=False, cover=None):
 
 def load_bin(args, variant):
     gz = variant in ONE_MB                   # 1 MB: nur die gepackte Datei passt neben den Loader
-    p = pathlib.Path(args.bin) if args.bin else BIN_DIR / f"{variant}.bin{'.gz' if gz else ''}"
+    p = pathlib.Path(args.bin) if args.bin else bin_file(f"{variant}.bin{'.gz' if gz else ''}")
     if not p.exists():
-        die(f"Firmware {p} nicht gefunden (Repo-Ordner bin/ oder --bin angeben)")
+        die(f"Firmware {p} nicht gefunden")
     data = p.read_bytes()
     if gz and data[:2] != b"\x1f\x8b":
         die(f"{p.name}: für 1-MB-Geräte die .bin.gz verwenden")
@@ -554,9 +599,7 @@ def flash_stock(dev, args, info, variant, fw):
 
 def loader_file(variant):
     name = ONE_MB[variant] + ".bin.gz" if variant in ONE_MB else "hermit-loader.bin.gz"
-    f = BIN_DIR / name
-    if not f.exists():
-        die(f"{f} fehlt")
+    f = bin_file(name)
     return name, f.read_bytes()
 
 

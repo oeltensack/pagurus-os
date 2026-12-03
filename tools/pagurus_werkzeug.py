@@ -11,7 +11,7 @@ wegen Web Serial). Bereiche:
   * Netzwerk  – Pagurus-Geräte suchen, Version und Variante anzeigen, ausgewählte oder alle aktualisieren.
                 Weg 1: das Gerät lädt selbst von GitHub. Klappt das nicht (HTTPS, schwaches WLAN), stellt der
                 PC die Firmware über HTTP im LAN bereit (lokaler Spiegel) und das Gerät holt sie dort.
-  * Umstieg   – Original-Shelly-Firmware/Tasmota per WLAN auf Pagurus: startet den bekannten Pagurus Flasher.
+  * Umstieg   – Original-Shelly-Firmware/Tasmota per WLAN auf Pagurus: startet den bekannten RiffOS Flasher.
 
 Die Firmware kommt immer frisch aus riffos-dev/pagurus (main) und wird in tools/.cache/fw/ zwischengespeichert;
 ohne Internet nimmt das Werkzeug update.json und bin/ neben sich.
@@ -35,7 +35,7 @@ else:
 sys.path.insert(0, str(HERE))
 import pagurus_scanner as ps  # noqa: E402
 
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 RAW = "https://raw.githubusercontent.com/riffos-dev/pagurus/main/"
 PORT = 8270
 UA = f"PagurusWerkzeug/{VERSION}"
@@ -585,7 +585,7 @@ def launch_gen1_flasher():
 
 
 def run_gen1():
-    """Pagurus Flasher (WLAN-Umstieg) mit frischer ESP8266-Firmware aus GitHub; ohne Internet bin/ daneben."""
+    """RiffOS Flasher (WLAN-Umstieg) mit frischer ESP8266-Firmware aus GitHub; ohne Internet bin/ daneben."""
     import pagurus_flash as hf
     import pagurus_flash_gui
     try:
@@ -596,7 +596,12 @@ def run_gen1():
                 names.add(f["url"].split("/", 1)[1])
                 if f.get("loader"):
                     names.add(f["loader"].split("/", 1)[1])
-        dirs = {FW.file(n).parent for n in sorted(names)}
+        dirs = set()
+        for n in sorted(names):
+            try:
+                dirs.add(FW.file(n).parent)
+            except Exception as e:              # einzelne Datei fehlt: der Flasher lädt sie selbst nach
+                log("Firmware nicht geladen:", n, e)
         if len(dirs) == 1:
             hf.BIN_DIR = dirs.pop()
     except Exception as e:

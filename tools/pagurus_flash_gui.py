@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 D.Koch – Pagurus OS
 """
-Pagurus OS Flasher – grafische Oberflaeche fuer pagurus_flash.py
+RiffOS Flasher – grafische Oberflaeche fuer pagurus_flash.py
 
 Start (Windows): Doppelklick auf pagurus_flash_gui.py  bzw.  pythonw tools\\pagurus_flash_gui.py
 Nur Python-Standardbibliothek (tkinter).
@@ -25,7 +25,7 @@ class App:
         self.q = queue.Queue()
         self.busy = False
         self.installing = False
-        root.title("Pagurus OS Flasher")
+        root.title("RiffOS Flasher")
         root.minsize(720, 560)
         try:
             root.tk.call("tk", "scaling", 1.3)
@@ -39,7 +39,7 @@ class App:
 
         main = ttk.Frame(root, padding=12)
         main.pack(fill="both", expand=True)
-        ttk.Label(main, text="\U0001F41A  Pagurus OS Flasher", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(main, text="\U0001F41A  RiffOS Flasher", style="Title.TLabel").pack(anchor="w")
         ttk.Label(main, text="Shelly 1 · 1PM · 2.5 · Plug · Plug S · Duo · Dimmer 2 (Gen1) – von Original-Firmware, Tasmota oder Pagurus",
                   foreground="#666").pack(anchor="w", pady=(0, 10))
 
@@ -146,7 +146,7 @@ class App:
                     self.set_busy(False, val)
                 elif kind == "ask":
                     msg, ev, box = val
-                    box.append(messagebox.askyesno("Pagurus OS Flasher", msg))
+                    box.append(messagebox.askyesno("RiffOS Flasher", msg))
                     ev.set()
         except queue.Empty:
             pass
@@ -172,7 +172,7 @@ class App:
         if not self.busy or hf.CANCEL.is_set():
             return
         if self.installing and not messagebox.askyesno(
-                "Pagurus OS Flasher", "Vorgang abbrechen?\n\nLäuft gerade eine Übertragung zum Gerät, wird sie noch zu Ende "
+                "RiffOS Flasher", "Vorgang abbrechen?\n\nLäuft gerade eine Übertragung zum Gerät, wird sie noch zu Ende "
                 "geführt. Das Gerät danach nicht sofort vom Strom trennen – es startet von selbst neu."):
             return
         hf.CANCEL.set()
