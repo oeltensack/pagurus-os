@@ -57,6 +57,7 @@ dialog::backdrop{background:#000a}dialog h2{margin-bottom:14px}
 .f input:not([type=checkbox]),.f select,.f textarea{width:100%}.f .row input,.f .row select{width:auto}
 @media(max-width:520px){.f{grid-template-columns:1fr}.f>label{margin-bottom:-6px}}
 .days label{font-size:12px;margin-right:6px;color:var(--fg);white-space:nowrap}
+.cams{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:12px}.cam{background:var(--c);border-radius:12px;overflow:hidden;border:2px solid transparent}.cam.mo{border-color:var(--w)}.cam img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#000;cursor:pointer}.cam .ci{padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.camth{width:160px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#000;cursor:pointer}#camlv{width:100%;max-height:75vh;object-fit:contain;background:#000;border-radius:8px}@media(max-width:420px){.cams{grid-template-columns:1fr}}
 .apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
 .app{background:var(--c);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:12px;border:1px solid transparent}
 .app.off{opacity:.6}.app.running{border-color:#2f9be066}.app.finished{border-color:#3fb950aa;box-shadow:0 0 18px #3fb95022}
@@ -76,10 +77,19 @@ dialog::backdrop{background:#000a}dialog h2{margin-bottom:14px}
 @media(max-width:600px){.sw{width:58px;height:58px}main{padding:6px}.card{padding:12px}.hm{display:none}header{position:static}}
 </style></head><body>
 <header><h1><img src="/icon-192.png" alt="">Pagurus Cloud</h1>
-<nav id="nav"><a data-t="dv" class="a">Geräte</a><a data-t="wa">Wäsche</a><a data-t="kg">Kühlgeräte</a><a data-t="kl">Heizen/Kühlen</a><a data-t="hz">Warmwasser</a><a data-t="en">Energie</a><a data-t="sh">Beschattung</a><a data-t="au">Automatik</a><a data-t="al">Meldungen<span class="badge" id="nb" style="display:none"></span></a><a data-t="sc" class="admin-only">Scripte</a><a data-t="se">Einstellungen</a></nav>
+<nav id="nav"><a data-t="dv" class="a">Geräte</a><a data-t="km">Kameras</a><a data-t="wa">Wäsche</a><a data-t="kg">Kühlgeräte</a><a data-t="kl">Heizen/Kühlen</a><a data-t="hz">Warmwasser</a><a data-t="en">Energie</a><a data-t="sh">Beschattung</a><a data-t="au">Automatik</a><a data-t="al">Meldungen<span class="badge" id="nb" style="display:none"></span></a><a data-t="sc" class="admin-only">Scripte</a><a data-t="se">Einstellungen</a></nav>
 <span class="l" id="hs"></span></header>
 <main>
 <section class="tab a" id="dv"><div id="scbar" class="row user-only" style="margin:6px 0 2px"></div><div id="devs"></div></section>
+
+<section class="tab" id="km">
+<div class="row sp"><h3 style="margin:8px 0">Kameras</h3><button class="bt admin-only" onclick="camDlg()">Kamera hinzufügen</button></div>
+<div class="cams" id="cams"></div>
+<div class="row sp"><h3 style="margin:16px 0 8px">Klingel</h3><button class="bt admin-only" onclick="bellDlg()">Klingel hinzufügen</button></div>
+<div class="card" style="margin-top:0"><div class="scroll"><table id="bells"></table></div>
+<p class="l">Klingeln kommt von einem Eingang eines Shelly Gen2+ (z. B. i4 im Taster-Modus, mit der Cloud verbunden) oder per URL-Aufruf (Shelly-Aktion „Taster gedrückt“ → URL). Beim Klingeln: Meldung, Push mit Bild der ersten Kamera und Einblendung auf den Fernsehern (Pagurus-TV-App).</p></div>
+<div class="card"><h2>Letzte Ereignisse</h2><div class="scroll"><table id="camev"></table></div></div>
+</section>
 
 <section class="tab" id="wa">
 <div class="row sp"><h3 style="margin:8px 0">Waschmaschine &amp; Trockner</h3><div class="row"><a class="lk" href="/api/export/runs.csv">Läufe als CSV</a><button class="bt admin-only" onclick="appDlg()">Gerät hinzufügen</button></div></div>
@@ -255,6 +265,58 @@ const devName=id=>{const d=DEVS.find(x=>x.id==id);return d?(d.name||d.id):id};
 document.querySelectorAll('#nav a').forEach(a=>a.onclick=()=>{document.querySelectorAll('#nav a,.tab').forEach(x=>x.classList.remove('a'));a.classList.add('a');$(a.dataset.t).classList.add('a');TAB=a.dataset.t;history.replaceState(null,'','#'+TAB);refresh(true)});
 {const h=location.hash.slice(1),a=h&&document.querySelector(`#nav a[data-t="${h}"]`);if(a){document.querySelectorAll('#nav a,.tab').forEach(x=>x.classList.remove('a'));a.classList.add('a');$(h).classList.add('a');TAB=h}}
 
+// ---------- Kameras + Klingel ----------
+let CAMS=[],CCFG={cameras:[],doorbells:[],ai:{},ring_events:[]};
+const camUrl=(id,w)=>`/api/cameras/${encodeURIComponent(id)}/snap.jpg?w=${w||640}&t=${Date.now()}`;
+const AIT={motion:'Bewegung',person:'Person',vehicle:'Fahrzeug',animal:'Tier'};
+async function loadCams(force){CAMS=await api('cameras');if(isAdmin()&&(force||!CCFG.cameras.length))CCFG=await api('cameras/config').catch(()=>CCFG);
+$('cams').innerHTML=CAMS.length?CAMS.map(c=>`<div class="cam ${c.motion?'mo':''}"><img src="${camUrl(c.id,640)}" alt="${esc(c.name)}" onclick="camLive('${esc(c.id)}')" onerror="this.style.opacity=.15">
+<div class="ci"><div><div class="dn">${esc(c.name)}</div><div class="dm"><span class="dot ${c.online?'on':''}"></span>${c.online?(c.motion?'<b style="color:var(--w)">'+(c.kinds.length?c.kinds.map(k=>AIT[k]).join(', '):'Bewegung')+'</b>':'ruhig')+(c.motion_ts?' · zuletzt '+ago(c.motion_ts):''):'nicht erreichbar'+(c.err?' – '+esc(c.err):'')} · ${esc(c.model||'')} ${esc(c.host)}</div></div>
+<div class="row" style="gap:6px"><button class="bt g s" onclick="camLive('${esc(c.id)}')">Live</button><button class="bt g s admin-only" onclick="camDlg('${esc(c.id)}')">Bearbeiten</button></div></div></div>`).join(''):'<div class="card empty">Noch keine Kamera. Reolink-Kameras mit IP, Benutzer und Passwort hinzufügen.</div>';
+const B=CCFG.doorbells||[];$('bells').innerHTML=B.length?B.map(b=>`<tr><td><b>${esc(b.name)}</b><div class="l">${b.dev?esc(devName(b.dev))+' · Eingang '+(+b.comp.split(':')[1]+1):'nur URL-Aufruf'}${b.relay?' · Relais: '+esc(devName(b.relay))+(+b.relay_s?' '+b.relay_s+' s':''):''} · Kameras: ${(b.cams||[]).map(x=>esc((CAMS.find(c=>c.id==x)||{}).name||x)).join(', ')||'–'}</div></td>
+<td class="n" style="white-space:nowrap"><a class="lk" onclick="run(()=>api('doorbells/${b.id}/test',{method:'POST'}),'Klingel ausgelöst')">Testen</a> <a class="lk admin-only" onclick="bellDlg('${b.id}')">Bearbeiten</a></td></tr>`).join(''):`<tr><td class="empty">${isAdmin()?'Noch keine Klingel.':'Klingel wird vom Administrator eingerichtet.'}</td></tr>`;
+const ev=(await api('cameras/events?limit=30')).events.reverse();
+$('camev').innerHTML=ev.length?ev.map(e=>`<tr><td>${dt(e.ts)}</td><td>${e.kind=='ring'?'🔔 '+esc(e.name)+(e.what?' ('+esc(e.what)+')':''):esc(e.name)+': '+(AIT[e.what]||e.what)}</td></tr>`).join(''):'<tr><td class="empty">Noch keine Ereignisse seit dem Start der Cloud.</td></tr>'}
+function camLive(id){const c=CAMS.find(x=>x.id==id)||{name:devName(id)};const list=CAMS.length?CAMS:[{id,name:c.name}];
+dlg(`<div class="row sp"><h2 id="camlt">${esc(c.name)}</h2><div class="row" style="gap:6px">${list.length>1?list.map(x=>`<button class="bt g s" onclick="camSw('${esc(x.id)}')">${esc(x.name)}</button>`).join(''):''}</div></div>
+<img id="camlv" src="/api/cameras/${encodeURIComponent(id)}/live.mjpg?w=1280&t=${Date.now()}" alt="">
+<div class="row sp" style="margin-top:10px"><a class="lk" id="camlo" target="_blank" href="${camUrl(id,0)}">Standbild in voller Größe</a><button class="bt g" onclick="camStop()">Schließen</button></div>`);$('dlg').onclose=()=>{const i=$('camlv');if(i)i.src=''}}
+function camSw(id){const c=CAMS.find(x=>x.id==id);$('camlt').textContent=c?c.name:id;$('camlv').src=`/api/cameras/${encodeURIComponent(id)}/live.mjpg?w=1280&t=${Date.now()}`;$('camlo').href=camUrl(id,0)}
+function camStop(){const i=$('camlv');if(i)i.src='';closeDlg()}
+function camDlg(id){const c=(CCFG.cameras||[]).find(x=>x.id==id)||{proto:'auto',user:'admin',channel:0,push_kinds:['person','vehicle'],cooldown_s:120};const pk=c.push_kinds||[];
+dlg(`<h2>${id?'Kamera bearbeiten':'Kamera hinzufügen'}</h2><div class="f">
+<label>Name</label><input id="ca_n" value="${esc(c.name||'')}" placeholder="z. B. Eingang">
+<label>IP-Adresse</label><input id="ca_h" value="${esc(c.host||'')}" placeholder="192.168.0.11">
+<label>Benutzer</label><input id="ca_u" value="${esc(c.user||'admin')}" autocomplete="off">
+<label>Passwort</label><input id="ca_p" type="password" autocomplete="new-password" placeholder="${c.pass_set?'gespeichert – leer lassen = unverändert':''}">
+<label>Protokoll</label><div class="row"><select id="ca_pr">${[['auto','automatisch'],['http','HTTP'],['https','HTTPS']].map(([k,v])=>`<option value="${k}" ${k==(c.proto||'auto')?'selected':''}>${v}</option>`).join('')}</select> Port <input id="ca_po" style="width:70px" value="${c.port||''}" placeholder="Standard"></div>
+<label>Kanal</label><input id="ca_ch" style="width:70px" value="${c.channel||0}">
+<label>Push</label><div><label class="row"><input type="checkbox" id="ca_pu" ${c.push_motion?'checked':''}> Push mit Bild bei</label>
+<div class="row">${Object.entries(AIT).map(([k,v])=>`<label class="row"><input type="checkbox" class="ca_k" value="${k}" ${pk.includes(k)?'checked':''}> ${v}</label>`).join(' ')}</div>
+<div class="row">höchstens alle <input id="ca_cd" style="width:70px" value="${c.cooldown_s||120}"> s</div></div>
+</div><p class="l">Reolink: Benutzer und Passwort wie in der Reolink-App/Weboberfläche. Für die Abfrage muss HTTP oder HTTPS an der Kamera eingeschaltet sein (Einstellungen → Netzwerk → Erweitert → Server-Einstellungen). Bilder und Livebild holt die Cloud, Fernseher und Handy brauchen keinen direkten Zugang zur Kamera.<br>Für Regeln (Automatik → Ereignis, Gerät = Kamera): <code>motion</code>, <code>no_motion</code>, <code>person</code>, <code>vehicle</code>, <code>animal</code>.</p>
+<div class="row sp"><div class="row">${id?`<button class="bt r" onclick="camDel('${esc(id)}')">Löschen</button>`:''}<button class="bt g" onclick="camTest('${esc(id||'')}')">Verbindung testen</button></div><div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="camSave('${esc(id||'')}')">Speichern</button></div></div>`)}
+function camBody(id){const p=$('ca_p').value;return{id:id||undefined,name:$('ca_n').value,host:$('ca_h').value,user:$('ca_u').value,password:p||(id?null:''),proto:$('ca_pr').value,port:$('ca_po').value,channel:$('ca_ch').value,push_motion:$('ca_pu').checked,push_kinds:[...document.querySelectorAll('.ca_k:checked')].map(x=>x.value),cooldown_s:$('ca_cd').value}}
+function camTest(id){run(async()=>{const r=await api('cameras/test',{method:'POST',body:camBody(id)});toast(`OK: ${r.model||'Kamera'} ${r.name?'„'+r.name+'“':''} · ${r.firmware||''}`,1)})}
+function camSave(id){run(async()=>{await api('cameras',{method:'POST',body:camBody(id)});closeDlg();CCFG=await api('cameras/config');await loadCams();await loadDevs()},'Gespeichert')}
+function camDel(id){if(!confirm('Kamera löschen?'))return;run(async()=>{await api('cameras/'+encodeURIComponent(id),{method:'DELETE'});closeDlg();CCFG=await api('cameras/config');await loadCams();await loadDevs()},'Gelöscht')}
+function bellDlg(id){const b=(CCFG.doorbells||[]).find(x=>x.id==id)||{name:'Haustür',comp:'input:0',events:['single_push'],cams:CAMS.map(c=>c.id),push:true,debounce_s:5};
+const hookU=b.token?(location.origin+'/hook/ring/'+b.token):'';const sel=b.cams||[];const ordered=[...sel.map(x=>CAMS.find(c=>c.id==x)).filter(Boolean),...CAMS.filter(c=>!sel.includes(c.id))];
+dlg(`<h2>${id?'Klingel bearbeiten':'Klingel hinzufügen'}</h2><div class="f">
+<label>Name</label><input id="be_n" value="${esc(b.name)}">
+<label>Shelly-Gerät</label><select id="be_d"><option value="">– nur URL-Aufruf –</option>${devOpts(b.dev,d=>(d.gen||0)>=2&&!(d.id||'').includes('~')||d.id==b.dev)}</select>
+<label>Eingang</label><select id="be_c">${[0,1,2,3].map(i=>`<option value="input:${i}" ${b.comp=='input:'+i?'selected':''}>Eingang ${i+1}${i==0?' (oben)':''}</option>`).join('')}</select>
+<label>Auslöser</label><div class="row">${(CCFG.ring_events||[]).map(e=>`<label class="row"><input type="checkbox" class="be_e" value="${e}" ${(b.events||[]).includes(e)?'checked':''}> ${e}</label>`).join(' ')}</div>
+<label>Kameras</label><div>${ordered.map(c=>`<label class="row"><input type="checkbox" class="be_k" value="${esc(c.id)}" ${sel.includes(c.id)?'checked':''}> ${esc(c.name)}</label>`).join('')||'<span class="l">Noch keine Kamera.</span>'}<div class="l">Reihenfolge: zuerst angehakte in dieser Reihenfolge. Die erste kommt in den Push, am Fernseher lässt sich umschalten.</div></div>
+<label>Relais schalten</label><div><select id="be_r"><option value="">– keins –</option>${devOpts(b.relay,d=>'output' in (d.status||{})&&!d.status.meter_only||d.id==b.relay)}</select>
+<div class="row">für <input id="be_rs" style="width:70px" value="${b.relay_s??2}"> s einschalten (0 = an lassen) – z. B. Gong, Licht, Türöffner</div></div>
+<label>Push mit Bild</label><input type="checkbox" id="be_p" ${b.push!==false?'checked':''}>
+<label>Sperrzeit</label><div class="row"><input id="be_db" style="width:70px" value="${b.debounce_s||5}"> s (mehrfaches Drücken nur einmal melden)</div>
+${hookU?`<label>URL-Aufruf</label><div><code style="word-break:break-all">${esc(hookU)}</code><div class="l">Für Shelly-Aktionen („Taster gedrückt“ → URL), falls das Gerät nicht mit der Cloud verbunden ist.</div></div>`:''}
+</div><div class="row sp" style="margin-top:12px"><div>${id?`<button class="bt r" onclick="bellDel('${id}')">Löschen</button>`:''}</div><div class="row"><button class="bt g" onclick="closeDlg()">Abbrechen</button><button class="bt" onclick="bellSave('${id||''}')">Speichern</button></div></div>`)}
+function bellSave(id){run(async()=>{await api('doorbells',{method:'POST',body:{id:id||undefined,name:$('be_n').value,dev:$('be_d').value,comp:$('be_c').value,events:[...document.querySelectorAll('.be_e:checked')].map(x=>x.value),cams:[...document.querySelectorAll('.be_k:checked')].map(x=>x.value),push:$('be_p').checked,debounce_s:$('be_db').value,relay:$('be_r').value,relay_s:$('be_rs').value}});CCFG=await api('cameras/config');closeDlg();await loadCams()},'Gespeichert')}
+function bellDel(id){if(!confirm('Klingel löschen?'))return;run(async()=>{await api('doorbells/'+id,{method:'DELETE'});CCFG=await api('cameras/config');closeDlg();await loadCams()},'Gelöscht')}
+
 // ---------- Dialog-Helfer ----------
 function dlg(html){const d=$('dlg');d.innerHTML=html;d.showModal();return d}
 function closeDlg(){$('dlg').close()}
@@ -272,14 +334,14 @@ const nIn=x=>+String(x).replace(',','.')||0;
 
 // ---------- Geraete ----------
 const CVS={open:'offen',closed:'geschlossen',opening:'öffnet …',closing:'schließt …',stopped:'angehalten',calibrating:'kalibriert …'};
-function devCard(d){const s=d.status||{},pm='apower' in s,err=(s.errors||[]),meter=s.meter_only,on=s.output,ap=d.appliance,cvr=(d.comp||'').startsWith('cover:'),cli=(d.comp||'').startsWith('climate:'),sen=d.comp=='sensor:0',pmo=(d.comp||'').startsWith('pm1:'),lk=d.comp=='lock:0',fan=(d.comp||'').startsWith('fan:'),inp=nInputs(d)==4&&!('output' in s);const canD=x=>canSw()&&!x.locked;const chs=d.channels?[d,...d.channels]:null,tw=chs?chs.reduce((t,c)=>t+((c.status||{}).apower||0),0):s.apower,twh=chs?chs.reduce((t,c)=>t+(c.today_wh||0),0):d.today_wh,tco=chs?chs.reduce((t,c)=>t+(c.today_cost||0),0):d.today_cost;
+function devCard(d){const s=d.status||{},pm='apower' in s,err=(s.errors||[]),meter=s.meter_only,on=s.output,ap=d.appliance,cvr=(d.comp||'').startsWith('cover:'),cli=(d.comp||'').startsWith('climate:'),sen=d.comp=='sensor:0',pmo=(d.comp||'').startsWith('pm1:'),lk=d.comp=='lock:0',cam=d.comp=='camera:0',fan=(d.comp||'').startsWith('fan:'),inp=nInputs(d)==4&&!('output' in s);const canD=x=>canSw()&&!x.locked;const chs=d.channels?[d,...d.channels]:null,tw=chs?chs.reduce((t,c)=>t+((c.status||{}).apower||0),0):s.apower,twh=chs?chs.reduce((t,c)=>t+(c.today_wh||0),0):d.today_wh,tco=chs?chs.reduce((t,c)=>t+(c.today_cost||0),0):d.today_cost;
 const lbl=meter&&!on?'AUS-<br>GELÖST':(on?'AN':'AUS');
 const chip=('output' in s||pm||cvr||pmo||cli),ctc=chip&&s.temperature?s.temperature.tC:null;
 return `<div class="dev ${d.online?'':'off'} ${err.length?'err':''}">
 <div class="row sp" style="align-items:flex-start"><div><div class="dn">${esc(d.name||d.id)}</div>
 <div class="dm"><span class="dot ${d.online?'on':''}"></span>${sen?'Batteriefühler · zuletzt '+ago(d.last_seen):d.online?'online':d.comp=='lock:0'?'keine Verbindung zum Broker':'offline seit '+ago(d.last_seen)} · ${esc(d.model||'?')} ${esc(d.ver||'')}</div></div>
 <div class="row" style="gap:4px">${d.fridge?`<span class="tag ${d.fridge.alarm?'r':d.fridge.state=='on'?'b':''}">${esc(d.fridge.label)}${d.fridge.alarm?' ⚠':d.fridge.state=='on'?' kühlt':''}</span>`:''}${ap?`<span class="tag ${ap.state=='running'?'b':ap.state=='finished'?'g':''}">${esc(ap.label)}${ap.state=='running'?' läuft':ap.state=='finished'?' fertig':''}</span>`:''}${d.winopen&&d.winopen.paused?`<span class="tag y" title="${esc(d.winopen.reason||'')}">Pausiert: ${d.winopen.until?'Temperatursturz':'Fenster offen'}</span>`:''}${d.locked?'<span class="tag" title="Schalten von Hand gesperrt, Automatik läuft">🔒 nur Anzeige</span>':''}${d.fw_new?`<span class="tag y" title="Firmware ${esc(d.fw_new)} verfügbar">Update</span>`:''}</div></div>
-<div class="dv"${chs?' style="flex-direction:column;align-items:stretch;gap:10px"':''}>${chs?`<div class="chs">${chs.map(c=>chRow(c,d)).join('')}</div>`:cvr||sen||pmo||inp||lk?'':`<button class="sw ${on?'on':''} ${meter&&!on?'trip':''}" ${meter||!d.online||!canD(d)||!('output' in s)?'disabled':''} onclick="sw('${esc(d.id)}')" title="${meter?'Messfirmware – Reset nur am Gerät':d.locked?'Nur Anzeige – Schalten von Hand gesperrt':''}">${lbl}</button>`}
+<div class="dv"${chs?' style="flex-direction:column;align-items:stretch;gap:10px"':''}>${chs?`<div class="chs">${chs.map(c=>chRow(c,d)).join('')}</div>`:cam?`<img class="camth" src="/api/cameras/${encodeURIComponent(d.id)}/snap.jpg?w=320&t=${Date.now()}" alt="" onclick="camLive('${esc(d.id)}')" onerror="this.style.visibility='hidden'">`:cvr||sen||pmo||inp||lk?'':`<button class="sw ${on?'on':''} ${meter&&!on?'trip':''}" ${meter||!d.online||!canD(d)||!('output' in s)?'disabled':''} onclick="sw('${esc(d.id)}')" title="${meter?'Messfirmware – Reset nur am Gerät':d.locked?'Nur Anzeige – Schalten von Hand gesperrt':''}">${lbl}</button>`}
 <div class="kv">${d.meter?`<div><div class="v">${d.meter.online&&d.meter.apower!=null?fmt(d.meter.apower,1,'W'):'–'}</div><div class="l">Leistung</div></div>
 <div><div class="v">${kwh(d.meter.today_wh)}</div><div class="l">heute · ${eur(d.meter.today_cost)}</div></div>`:''}${pm?`<div><div class="v">${fmt(tw,1,'W')}</div><div class="l">Leistung${chs?' gesamt':''}</div></div>
 <div><div class="v">${kwh(twh)}</div><div class="l">heute${chs?' gesamt':''} · ${eur(tco)}</div></div>`:''}
@@ -748,7 +810,7 @@ dlg(`<h2>${id?'Regel bearbeiten':'Neue Regel'}</h2><div class="f"><label>Name</l
 <label class="rt rt-d">Gerät</label><select id="ru_d" class="rt rt-d">${devOpts(t.dev)}</select><div class="l rt rt-a" id="ru_ah"></div>
 <label class="rt rt-p">Bedingung</label><div class="row rt rt-p"><select id="ru_op"><option value=">" ${t.op!='<'?'selected':''}>über</option><option value="<" ${t.op=='<'?'selected':''}>unter</option></select><input id="ru_w" style="width:80px" value="${t.w??100}"> W für <input id="ru_f" style="width:60px" value="${(t.for_s||0)/60}"> min</div>
 <label class="rt rt-s">Zustand</label><select id="ru_s" class="rt rt-s"><option value="on">eingeschaltet</option><option value="off" ${t.state=='off'?'selected':''}>ausgeschaltet</option></select>
-<label class="rt rt-e">Ereignis</label><input id="ru_e" class="rt rt-e" value="${esc(t.event||'single_push')}" placeholder="single_push, double_push, toggle_on, overpower …"><div class="l rt rt-e">RF Bridge: <code>rf:3.button</code> (Taste Nr. 3), <code>rf:2.open</code> / <code>rf:2.closed</code> (Kontakt Nr. 2) – die Nummer steht in der Bridge unter „Funk“.<br>Nuki: <code>locked</code>, <code>unlocked</code>, <code>unlatched</code>, <code>door_open</code>, <code>door_closed</code>, <code>battery_low</code>, <code>motor_blocked</code>.<br>BLU: <code>open</code> / <code>closed</code> (Fenster/Tür), <code>motion</code> / <code>no_motion</code>, Taster <code>single_push</code>, <code>double_push</code>, <code>long_push</code> – bei mehreren Tasten (RC Button 4) <code>button:2.single_push</code>.</div>
+<label class="rt rt-e">Ereignis</label><input id="ru_e" class="rt rt-e" value="${esc(t.event||'single_push')}" placeholder="single_push, double_push, toggle_on, overpower …"><div class="l rt rt-e">RF Bridge: <code>rf:3.button</code> (Taste Nr. 3), <code>rf:2.open</code> / <code>rf:2.closed</code> (Kontakt Nr. 2) – die Nummer steht in der Bridge unter „Funk“.<br>Nuki: <code>locked</code>, <code>unlocked</code>, <code>unlatched</code>, <code>door_open</code>, <code>door_closed</code>, <code>battery_low</code>, <code>motor_blocked</code>.<br>Kamera: <code>motion</code>, <code>no_motion</code>, <code>person</code>, <code>vehicle</code>, <code>animal</code>.<br>BLU: <code>open</code> / <code>closed</code> (Fenster/Tür), <code>motion</code> / <code>no_motion</code>, Taster <code>single_push</code>, <code>double_push</code>, <code>long_push</code> – bei mehreren Tasten (RC Button 4) <code>button:2.single_push</code>.</div>
 <label>Nur zwischen</label><div class="row"><input id="ru_wf" type="time" value="${w.from||''}"> und <input id="ru_wt" type="time" value="${w.to||''}"> <span class="l">leer = immer</span></div>
 <label>Nur an</label>${daysHtml(t.days??127,'ru_dy')}
 <label>Aktiv</label><div><input type="checkbox" id="ru_en" ${r.enabled?'checked':''}></div></div>
@@ -877,7 +939,7 @@ $('hs').textContent=(i.mqtt?'Broker verbunden':'⚠ Broker nicht verbunden')+' �
 $('bk').textContent=(i.broker||location.hostname)+':1883';{const b=i.broker||location.hostname;if(!$('g2_br').value)$('g2_br').value=b;if(!$('g2_net').value&&/^\d+\.\d+\.\d+\.\d+$/.test(b))$('g2_net').value=b.replace(/\.\d+$/,'.0/24')}$('me').textContent=ME.open?'Ohne Anmeldung (keine Benutzer angelegt)':'Angemeldet als '+ME.name;$('lo').style.display=ME.open?'none':''}
 let busy=false;
 async function refresh(force){if(busy&&!force)return;busy=true;try{await loadInfo();await loadDevs();await loadAl();
-if(TAB=='wa')await loadApps();if(TAB=='kg')await loadFridges();if(TAB=='kl'){await loadClimates(force);await loadHz().catch(()=>{})}if(TAB=='hz')await loadHz();if(TAB=='sc'&&force)await loadSc();if(TAB=='en'&&force)await loadEn();if(TAB=='au'&&force)await loadAuto();if(TAB=='sh')await loadShade();if(TAB=='se'&&force)await loadSet()}catch(e){if(e.message!='login')console.warn(e)}busy=false}
+if(TAB=='km')await loadCams(force);if(TAB=='wa')await loadApps();if(TAB=='kg')await loadFridges();if(TAB=='kl'){await loadClimates(force);await loadHz().catch(()=>{})}if(TAB=='hz')await loadHz();if(TAB=='sc'&&force)await loadSc();if(TAB=='en'&&force)await loadEn();if(TAB=='au'&&force)await loadAuto();if(TAB=='sh')await loadShade();if(TAB=='se'&&force)await loadSet()}catch(e){if(e.message!='login')console.warn(e)}busy=false}
 refresh(true);setInterval(()=>{if(!$('dlg').open&&!document.hidden)refresh()},5000);
 if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
