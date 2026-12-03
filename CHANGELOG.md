@@ -1,5 +1,13 @@
 # Änderungen
 
+## Pagurus TV 1.1.0 / Licht & Rollos 1.1.0
+- Pagurus TV: neuer Reiter **Übersicht** (Strom/PV jetzt und heute, Außen/Innen, Luftfeuchte, Lichter an,
+  Fenster offen), **📷 Kameras** (einzeln, abwechselnd, beide), **Meldungen über allen Apps** (z. B.
+  Waschmaschine fertig) und **Klingel mit Kamerabild** auf allen Fernsehern. Kameras direkt (IP/Benutzer/Passwort)
+  oder aus der Cloud (`/api/cameras`).
+- Licht & Rollos: **Szenen** (Film, Abend, Aus; jetzigen Zustand als Szene speichern), **Rollos nach
+  Sonnenauf-/-untergang** per Knopf, **Statusleiste** mit Lichtern an, offenen Fenstern und fahrenden Rollos.
+
 ## Pagurus OS 1.21.0
 - Neu: **Tuya-BLE-Gateway** (`pagurus-tuyable-esp32`, ESP32 DevKit): liest Tuya-Bluetooth-Fühler mit
   Original-Firmware aus (z. B. Temperatur/Feuchte TH05/TH5). Verbindet sich regelmäßig (Standard alle 5 min),

@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -32,6 +33,17 @@ private val DM = Color(0xFF8A9AA5)
 private val LAMP = Color(0xFFFFC940)
 private val BL = Color(0xFF4EA8F0)
 private val RD = Color(0xFFEF5350)
+
+/** Namensanfang der Zeitplaene „Rollos nach Sonne“ (in der Cloud) */
+private const val SUN = "TV-Sonne"
+private val SCENE_SORT = listOf("Film", "Abend", "Aus")
+private fun sceneIcon(n: String) = when {
+    n.contains("film", true) || n.contains("kino", true) -> "🎬 "
+    n.contains("abend", true) -> "🌙 "
+    n.equals("aus", true) -> "⏻ "
+    n.contains("morgen", true) -> "☀ "
+    else -> ""
+}
 
 private val LIGHT_NAME = Regex("licht|lampe|leuchte|led|spot|strahler|beleuchtung|light|lamp|deckenl|stehl|nachtl|dimm", RegexOption.IGNORE_CASE)
 
@@ -55,6 +67,31 @@ fun ControlScreen(
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
     val shown = devices?.let { l -> flat(l).filter { (it.isCover || lightCandidate(it)) && picked(prefs, it) } }
+    val scope = rememberCoroutineScope()
+
+    // Szenen und Sonnen-Zeitplaene aus der Cloud
+    var scenes by remember { mutableStateOf<List<Scene>>(emptyList()) }
+    var sun by remember { mutableStateOf<List<org.json.JSONObject>>(emptyList()) }
+    var reloadMeta by remember { mutableStateOf(0) }
+    var note by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    LaunchedEffect(reloadMeta) {
+        while (true) {
+            runCatching {
+                val api = Api(prefs.url, prefs.token)
+                scenes = api.scenes()
+                sun = api.schedules().filter { it.optString("name").startsWith(SUN) }
+            }
+            delay(60_000)
+        }
+    }
+    LaunchedEffect(note) { if (note != null) { delay(8000); note = null } }
+    val runApi: (suspend (Api) -> String?) -> Unit = { f ->
+        scope.launch {
+            note = try { f(Api(prefs.url, prefs.token)) } catch (e: Exception) { "Fehler: " + (e.message ?: e.javaClass.simpleName) }
+            reloadMeta++
+        }
+    }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -62,6 +99,22 @@ fun ControlScreen(
             Spacer(Modifier.width(24.dp))
             val lightsOn = shown?.filter { !it.isCover && it.on == true && it.online && !it.locked }.orEmpty()
             if (lightsOn.isNotEmpty()) SmallBtn("Alle Lichter aus (${lightsOn.size})") { act { a -> lightsOn.forEach { a.setOn(it.id, false) } } }
+            Spacer(Modifier.width(8.dp))
+            val covers = shown?.filter { it.isCover && it.online && !it.locked }.orEmpty()
+            if (covers.isNotEmpty()) SmallBtn("☀ Rollos nach Sonne: " + if (sun.isNotEmpty()) "an" else "aus") {
+                if (sun.isNotEmpty()) runApi { a -> sun.forEach { a.deleteSchedule(it.optInt("id")) }; "Rollos nach Sonne aus" }
+                else runApi { a ->
+                    covers.forEach {
+                        a.saveSchedule("$SUN ▲ ${it.name}", "sunrise", "dev:${it.id}", "on")
+                        a.saveSchedule("$SUN ▼ ${it.name}", "sunset", "dev:${it.id}", "off")
+                    }
+                    val t = a.schedules().filter { s -> s.optString("name").startsWith(SUN) }
+                    val up = t.firstOrNull { s -> s.optString("time") == "sunrise" }?.optString("today")?.takeIf { s -> s.isNotEmpty() && s != "null" }
+                    val dn = t.firstOrNull { s -> s.optString("time") == "sunset" }?.optString("today")?.takeIf { s -> s.isNotEmpty() && s != "null" }
+                    if (up == null) "Angelegt – aber in der Cloud fehlt der Standort (Einstellungen → Standort), sonst fahren die Rollos nicht"
+                    else "${covers.size} Rollos: auf $up, zu $dn"
+                }
+            }
             Spacer(Modifier.weight(1f))
             Text(
                 when {
@@ -77,7 +130,64 @@ fun ControlScreen(
             Spacer(Modifier.width(16.dp))
             OutlinedButton(onClick = onSettings) { Text("⚙", fontSize = 18.sp) }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
+        // Szenen: Cloud-Szenen + „Aus“, Zustand speichern als Szene
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Szenen", fontSize = 15.sp, color = DM)
+            Spacer(Modifier.width(12.dp))
+            if (saving) {
+                Text("Jetzigen Zustand speichern als:", fontSize = 15.sp, color = TX)
+                Spacer(Modifier.width(10.dp))
+                (listOf("Film", "Abend", "Aus") + scenes.map { it.name }).distinct().forEach { n ->
+                    SmallBtn(n) {
+                        saving = false
+                        val list = shown.orEmpty().filter { it.online && !it.locked }
+                        runApi { a ->
+                            val acts = org.json.JSONArray()
+                            list.forEach { d ->
+                                when {
+                                    d.isCover -> d.coverPos?.let { p -> acts.put(org.json.JSONObject().put("target", "dev:${d.id}").put("mode", "pos:$p")) }
+                                    d.on != null -> acts.put(org.json.JSONObject().put("target", "dev:${d.id}").put("mode", if (d.on == true) "on" else "off"))
+                                }
+                            }
+                            val old = scenes.firstOrNull { it.name.equals(n, true) }
+                            a.saveScene(old?.id, n, old?.sort ?: SCENE_SORT.indexOf(n).let { if (it < 0) 9 else it }, acts)
+                            "Szene „$n“ gespeichert (${acts.length()} Geräte)"
+                        }
+                    }
+                    Spacer(Modifier.width(6.dp))
+                }
+                SmallBtn("Abbrechen") { saving = false }
+            } else {
+                scenes.forEach { sc ->
+                    SmallBtn(sceneIcon(sc.name) + sc.name) { runApi { a -> a.runScene(sc.id); act { }; "„${sc.name}“ ausgeführt" } }
+                    Spacer(Modifier.width(6.dp))
+                }
+                if (scenes.none { it.name.equals("Aus", true) }) {
+                    SmallBtn("⏻ Aus") {
+                        act { a -> shown.orEmpty().filter { !it.isCover && it.on == true && it.online && !it.locked }.forEach { a.setOn(it.id, false) } }
+                    }
+                    Spacer(Modifier.width(6.dp))
+                }
+                SmallBtn("＋ Szene speichern") { saving = true }
+            }
+        }
+        note?.let { Text(it, fontSize = 14.sp, color = if (it.startsWith("Fehler") || it.contains("fehlt")) RD else LAMP) }
+        // Statusleiste: Lichter an, Fenster offen, Rollos in Fahrt
+        devices?.let { l ->
+            val all = flat(l)
+            val on = all.filter { !it.isCover && defaultPick(it) && it.on == true }
+            val open = all.filter { it.contactOpen }
+            val moving = all.filter { it.moving }
+            val parts = buildList {
+                add("💡 " + if (on.isEmpty()) "alle Lichter aus" else "${on.size} an: " + on.joinToString(", ") { it.name })
+                add("🪟 " + if (open.isEmpty()) "alle Fenster zu" else "${open.size} offen: " + open.joinToString(", ") { it.name })
+                if (moving.isNotEmpty()) add("⇅ " + moving.joinToString(", ") { it.name })
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(parts.joinToString("     "), fontSize = 15.sp, color = if (open.isNotEmpty()) LAMP else DM, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.height(12.dp))
         if (shown == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(error ?: "Lade Geräte …", color = DM, fontSize = 22.sp) }
             return@Column

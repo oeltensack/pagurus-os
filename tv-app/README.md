@@ -16,6 +16,23 @@ Aktualisiert alle 5 s.
 ![Räume](../docs/img/tv-app-raeume.png)
 ![Temperaturen](../docs/img/tv-app-temperaturen.png)
 
+### Übersicht, Kameras, Meldungen (ab 1.1.0)
+
+- Reiter **Übersicht**: Kacheln für Strom jetzt/heute, PV jetzt/heute (Geräte mit PV, Solar, Balkonkraftwerk,
+  Wechselrichter im Namen), Außen- und Innentemperatur, Luftfeuchte, Lichter an, Fenster/Türen offen, offline.
+- **📷 Kameras**: Live-Bild (1 Bild/s), Kameras einzeln, *Abwechselnd* (10 s) oder *Beide*. Quelle: Kameras der
+  Pagurus Cloud (`/api/cameras`, sobald vorhanden) und/oder direkt eingetragene Reolink-Kameras
+  (⚙ → IP, Benutzer, Passwort; Kamera 1 = Klingel-Kamera).
+- **Meldungen über allen Apps**: ein Hintergrunddienst holt die Cloud-Meldungen (`/api/alerts/wait`) und blendet
+  sie oben rechts ein, z. B. „Waschmaschine fertig“, Fenster offen. Online/Offline-Meldungen bleiben stumm.
+- **Klingel**: ⚙ → *Klingel einrichten …* → Shelly mit dem Klingeltaster und Eingang wählen → *Speichern* legt
+  in der Cloud die Regel „TV-Klingel“ an (Ereignis `single_push`, Meldung „Es klingelt …“) und zusätzlich
+  „TV-Klingel (URL)“ als Webhook. Beim Klingeln erscheint auf allen Fernsehern das Kamerabild (60 s).
+- Einblenden über anderen Apps braucht die Freigabe:
+  `adb shell appops set de.pagurus.tv SYSTEM_ALERT_WINDOW allow`. Ohne sie erscheinen Meldungen nur in der App.
+- Einstellungen per adb: `adb shell am start -n de.pagurus.tv/.MainActivity --es cam1_host 192.168.0.11
+  --es cam1_name Eingang --es cam1_user … --es cam1_pass …` (ebenso `cam2_…`, `notify 0/1`).
+
 ## Pagurus Licht & Rollos
 
 ![Licht & Rollos](../docs/img/tv-app-schalten.png)
@@ -24,6 +41,12 @@ Aktualisiert alle 5 s.
   ▲ Auf / ■ Stopp / ▼ Zu / 50 %. Im Raumkopf „aus“ und „▲/▼ alle“, oben „Alle Lichter aus“.
 - Welche Geräte: automatisch Rollos, Dimmer und Schalter mit Licht/Lampe/Leuchte/LED/Spot … im Namen;
   ⚙ → *Geräte auswählen …* für die eigene Auswahl. Gesperrte Geräte (🔒) lassen sich nicht schalten.
+- **Szenen** (ab 1.1.0): Knöpfe für alle Szenen der Cloud (🎬 Film, 🌙 Abend, ⏻ Aus …). *＋ Szene speichern*
+  speichert den jetzigen Zustand der angezeigten Lichter und Rollos als Film, Abend oder Aus (Rolle *admin*).
+  Ohne Cloud-Szene „Aus“ schaltet ⏻ Aus alle angezeigten Lichter aus.
+- **☀ Rollos nach Sonne**: legt in der Cloud je Rollo zwei Zeitpläne an (Auf bei Sonnenaufgang, Zu bei
+  Sonnenuntergang, Name „TV-Sonne …“); nochmal drücken löscht sie. Braucht den Standort in der Cloud.
+- **Statusleiste**: welche Lichter an sind, welche Fenster offen, welche Rollos gerade fahren.
 - Interne Gerätetemperaturen werden in keiner der Apps angezeigt.
 
 ## Installation
