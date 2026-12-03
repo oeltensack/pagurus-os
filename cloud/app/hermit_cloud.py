@@ -24,6 +24,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse, FileResponse, JSONResponse, PlainTextResponse
 
 import blu
+import cameras
 import climate
 import core
 import energy_view
@@ -226,8 +227,9 @@ def watchdog():
             # Geraete ohne Leistungsmessung (Plus 1, Mini, i4 …) senden oft minutenlang nichts: vor „offline“
             # erst selbst nachfragen (Sys.GetStatus). Nur wer nicht antwortet, gilt als offline.
             # Nuki meldet nur bei Aenderungen; online/offline kommt dort ueber „connected“ (Last Will des Brokers).
+            # Kameras fragt cameras.py selbst ab.
             stale = [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND last_seen<? "
-                                        "AND COALESCE(comp,'') NOT IN ('sensor:0','lock:0')", (lim,))]
+                                        "AND COALESCE(comp,'') NOT IN ('sensor:0','lock:0','camera:0')", (lim,))]
             alive = ping_devices({d.split("~")[0] for d in stale})
             for d in stale:
                 seen(d, online=None if d.split("~")[0] in alive else False)
@@ -270,6 +272,7 @@ def startup():
     roomctl.start(BUS)
     nuki.start(BUS)
     heizung.start()
+    cameras.start()
     scripts.start(BUS)
     threading.Thread(target=watchdog, daemon=True).start()
     threading.Thread(target=updater_loop, daemon=True).start()
@@ -278,6 +281,7 @@ def startup():
 
 app.include_router(hacompat.router)
 app.include_router(heizung.router)
+app.include_router(cameras.router)
 app.include_router(scripts.router)
 
 

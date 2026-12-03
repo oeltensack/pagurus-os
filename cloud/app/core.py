@@ -180,10 +180,11 @@ PUSH_KINDS = {
     "online": "Gerät wieder online", "reset": "Reset am Gerät", "finished": "Gerät fertig",
     "reminder": "Erinnerung", "fridge": "Kühlgerät-Warnung", "rule": "Regel", "update": "Updates",
     "window": "Fenster offen (Heizen/Kühlen pausiert)", "heating": "Warmwasser-Störung",
-    "lock": "Türschloss", "battery": "Batterie schwach",
+    "lock": "Türschloss", "battery": "Batterie schwach", "doorbell": "Klingel",
+    "camera": "Kamera: Person/Fahrzeug erkannt",
 }
 DEFAULT_PUSH = ["overpower", "overtemp", "offline", "finished", "reminder", "fridge", "rule", "window", "heating",
-                "lock", "battery"]
+                "lock", "battery", "doorbell", "camera"]
 _pushq = queue.Queue()
 
 

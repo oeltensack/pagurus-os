@@ -10,6 +10,7 @@ import time
 import paho.mqtt.client as mqtt
 
 import blu
+import cameras
 import nuki
 import roomctl
 import engine
@@ -548,6 +549,8 @@ def on_event(dev, e):
         return
     comp = e.get("component", "")
     ev = e.get("event", "")
+    if comp.startswith("input:"):
+        cameras.on_input(dev, comp, ev)           # Klingel
     if comp.startswith("input:") and ev in ("single_push", "double_push", "triple_push", "long_push"):
         r = q("SELECT status FROM devices WHERE id=?", (dev,), one=True)
         if r:                                     # letzte Taste fuer die Karte (Komponente der Zeile bleibt)

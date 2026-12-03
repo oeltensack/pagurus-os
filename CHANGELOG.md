@@ -3,6 +3,19 @@
 ## Pagurus TV 1.1.1 / Licht & Rollos 1.1.1
 - Kameras der Cloud (`camera:0`) erscheinen nicht mehr als Geräte; Klingel-Ereignisse nach einem Neustart der Cloud gehen nicht verloren.
 
+## Pagurus Cloud 1.32.0
+- Neu: **Kameras** (Reolink, z. B. RLC-410/510A) im Reiter *Kameras*: IP, Benutzer und Passwort als Eingabefelder
+  (Passwort bleibt in der Cloud), Verbindungstest, Standbild und Livebild (MJPEG aus Standbildern) – die Cloud holt
+  die Bilder, Fernseher und Handy brauchen keinen Zugang zum Kamera-Netz.
+- **Bewegungserkennung**: Bewegung, Person, Fahrzeug, Tier (KI der Kamera) im Sekundentakt; Push mit Bild
+  (ntfy-Anhang, Telegram-Foto) mit Sperrzeit; Ereignisse `motion`, `no_motion`, `person`, `vehicle`, `animal` für Regeln.
+  Kameras sind Geräte (`cam-<name>`, Raum, online/offline-Meldung).
+- **Klingel**: Eingang eines Shelly Gen2+ (z. B. i4) oder URL-Aufruf `/hook/ring/<token>` → Meldung „Es klingelt“,
+  Push mit Bild der ersten Kamera, wählbares Relais (Gong, Licht, Türöffner) für einstellbare Sekunden,
+  Ereignis für die TV-App mit den zugeordneten Kameras.
+- API für die TV-App: `/api/cameras`, `/api/cameras/<id>/snap.jpg?w=`, `/api/cameras/<id>/live.mjpg`,
+  `/api/cameras/events/wait`. Neue Push-Arten *Klingel* und *Kamera*.
+
 ## Pagurus TV 1.1.0 / Licht & Rollos 1.1.0
 - Pagurus TV: neuer Reiter **Übersicht** (Strom/PV jetzt und heute, Außen/Innen, Luftfeuchte, Lichter an,
   Fenster offen), **📷 Kameras** (einzeln, abwechselnd, beide), **Meldungen über allen Apps** (z. B.
