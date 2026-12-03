@@ -8,8 +8,9 @@ erscheint dadurch in Pagurus Cloud, Portal und App.
 | :------- | :----- | :--- | :--- | :------- |
 | `hermit-tclac-esp32` | TCL / Kesser (statt Tuya-Modul) | ESP32 | 9600 8E1 | TX GPIO16, RX GPIO17, DHT22 GPIO18 |
 | `hermit-midea-esp32c3` | Midea-Protokoll: Midea, Dimstal, Comfee, Qlima, Electrolux, Artel, Inventor, Carrier … | ESP32-C3 | 9600 8N1 | TX GPIO21, RX GPIO20 |
+| `hermit-midea-esp32s3` | wie oben (Midea-Protokoll) | ESP32-S3 Mini (4 MB) | 9600 8N1 | TX GPIO43, RX GPIO44 (Pins „TX“/„RX“) |
 
-Beide Belegungen entsprechen den bisherigen ESPHome-Konfigurationen.
+TCL und Midea-C3 entsprechen den bisherigen ESPHome-Konfigurationen.
 
 ## `climate:0`
 
@@ -69,11 +70,18 @@ Die Partitionstabelle von ESPHome bleibt dabei bestehen; beide Programme passen 
 ```
 esptool.py --chip esp32   --port COM5 write_flash 0x0 hermit-tclac-esp32-factory.bin
 esptool.py --chip esp32c3 --port COM5 write_flash 0x0 hermit-midea-esp32c3-factory.bin
+esptool.py --chip esp32s3 --port COM5 write_flash 0x0 hermit-midea-esp32s3-factory.bin
 ```
 
 Beim ESP32-C3 liegt die Klimaanlage auf den UART0-Pins (GPIO20/21); Pagurus OS benutzt dafür UART1, `Serial`
 ist der USB-Anschluss. Nach dem Einschalten schreibt der Bootloader des C3 ein paar Zeilen auf GPIO21 –
 das war mit ESPHome genauso und stört die Anlage nicht.
+
+ESP32-S3 Mini: Anlage an die Pins **TX (GPIO43)** und **RX (GPIO44)**, `Serial` ist USB. Versorgung 5 V vom
+Klima-Stecker an den **5V**-Pin, GND an GND. Die Anlage arbeitet meist mit 5-V-Pegel: vor RX des ESP einen
+Pegelwandler oder Spannungsteiler (z. B. 1 kΩ in Reihe, 2 kΩ nach GND); TX des ESP (3,3 V) reicht der Anlage
+in der Regel direkt. Vertauschte Leitungen lassen sich per Einstellung `swap_pins` korrigieren.
+Flashen: BOOT halten, USB einstecken, dann `esptool.py --chip esp32s3 … write_flash 0x0 …-factory.bin`.
 
 ## Updates
 
