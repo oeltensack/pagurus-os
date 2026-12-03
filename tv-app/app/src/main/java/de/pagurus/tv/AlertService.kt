@@ -125,7 +125,7 @@ class AlertService : Service() {
                 if (seq < 0) seq = (api.cameraEvents(Long.MAX_VALUE / 2, 0) ?: run { delay(600_000); null })?.second ?: continue
                 val r = api.cameraEvents(seq, 25)
                 if (r == null) { seq = -1; delay(600_000); continue }
-                seq = maxOf(seq, r.second)
+                seq = r.second               // springt nach Cloud-Neustart zurueck – einfach uebernehmen
                 val now = System.currentTimeMillis() / 1000.0
                 for (e in r.first) {
                     if (e.optString("kind") != "ring" || now - e.optDouble("ts", now) > 120) continue

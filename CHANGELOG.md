@@ -1,5 +1,8 @@
 # Änderungen
 
+## Pagurus TV 1.1.1 / Licht & Rollos 1.1.1
+- Kameras der Cloud (`camera:0`) erscheinen nicht mehr als Geräte; Klingel-Ereignisse nach einem Neustart der Cloud gehen nicht verloren.
+
 ## Pagurus Cloud 1.32.0
 - Neu: **Kameras** (Reolink, z. B. RLC-410/510A) im Reiter *Kameras*: IP, Benutzer und Passwort als Eingabefelder
   (Passwort bleibt in der Cloud), Verbindungstest, Standbild und Livebild (MJPEG aus Standbildern) – die Cloud holt

@@ -49,7 +49,8 @@ class Api(base: String, private val token: String?) {
 
     suspend fun devices(): List<Device> {
         val arr = JSONArray(call("/api/devices"))
-        return (0 until arr.length()).map { Device(arr.getJSONObject(it)) }
+        // Kameras (comp camera:0) zeigen die Apps ueber 📷, nicht als Geraet
+        return (0 until arr.length()).map { Device(arr.getJSONObject(it)) }.filter { !it.comp.startsWith("camera:") }
     }
 
     private fun sw(id: String) = "/api/devices/" + java.net.URLEncoder.encode(id, "UTF-8").replace("+", "%20") + "/switch"
