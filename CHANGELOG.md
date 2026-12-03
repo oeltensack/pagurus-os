@@ -1,5 +1,8 @@
 # Änderungen
 
+## Pagurus TV 1.1.1 / Licht & Rollos 1.1.1
+- Kameras der Cloud (`camera:0`) erscheinen nicht mehr als Geräte; Klingel-Ereignisse nach einem Neustart der Cloud gehen nicht verloren.
+
 ## Pagurus TV 1.1.0 / Licht & Rollos 1.1.0
 - Pagurus TV: neuer Reiter **Übersicht** (Strom/PV jetzt und heute, Außen/Innen, Luftfeuchte, Lichter an,
   Fenster offen), **📷 Kameras** (einzeln, abwechselnd, beide), **Meldungen über allen Apps** (z. B.
