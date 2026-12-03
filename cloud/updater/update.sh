@@ -31,9 +31,9 @@ do_update() {
   fi
   cd "$CLOUD" || return 1
   echo "-- docker compose build"
-  docker compose build cloud || return 1
+  docker compose build cloud matter || return 1
   echo "-- Container neu starten"
-  docker compose up -d mosquitto cloud || return 1
+  docker compose up -d mosquitto cloud matter || return 1
   docker image prune -f >/dev/null 2>&1
   echo "== FERTIG $(now '+%d.%m.%Y %H:%M:%S')"
 }

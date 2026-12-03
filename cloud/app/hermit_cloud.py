@@ -33,6 +33,7 @@ import engine
 import fridge
 import gen2
 import hacompat
+import matter
 import heizung
 import scripts
 import panel
@@ -279,6 +280,7 @@ def startup():
     heizung.start()
     cameras.start()
     adopt.start()
+    matter.start(BUS)
     scripts.start(BUS)
     threading.Thread(target=watchdog, daemon=True).start()
     threading.Thread(target=updater_loop, daemon=True).start()
@@ -290,6 +292,7 @@ app.include_router(heizung.router)
 app.include_router(cameras.router)
 app.include_router(scripts.router)
 app.include_router(adopt.router)
+app.include_router(matter.router)
 
 
 @app.get("/")

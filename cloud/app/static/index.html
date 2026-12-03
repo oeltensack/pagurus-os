@@ -171,7 +171,7 @@ Beim Speichern sichert die Cloud vorher den alten Code (je Script die letzten 20
 </section>
 
 <section class="tab" id="se">
-<div class="row sp" style="margin:8px 0"><div class="row rng" id="se_nav"><a data-g="allg">Allgemein</a><a data-g="dev">Geräte</a><a data-g="wd">Wandtafeln</a><a data-g="zu">Zugang</a><a data-g="sys">System</a></div>
+<div class="row sp" style="margin:8px 0"><div class="row rng" id="se_nav"><a data-g="allg">Allgemein</a><a data-g="dev">Geräte</a><a data-g="mt">Matter</a><a data-g="wd">Wandtafeln</a><a data-g="zu">Zugang</a><a data-g="sys">System</a></div>
 <div class="row"><span class="l" id="me"></span><button class="bt g s" id="lo" onclick="logout()" style="display:none">Abmelden</button></div></div>
 <div data-sg="allg" class="card admin-only"><h2>Strom &amp; Standort</h2><div class="f">
 <label>Strompreis</label><div class="row"><input id="s_price" style="width:110px" inputmode="decimal"> <span class="l">ct/kWh</span></div>
@@ -179,6 +179,16 @@ Beim Speichern sichert die Cloud vorher den alten Code (je Script die letzten 20
 <label>Längengrad</label><input id="s_lon" placeholder="z. B. 8,66" inputmode="decimal">
 <label>Adresse der Cloud</label><input id="s_pub" placeholder="http://192.168.0.50:8080 (für URL-Auslöser)">
 </div><p class="l">Standort nur für Zeitpläne mit Sonnenauf-/untergang. Kosten werden mit dem aktuellen Preis berechnet.</p><button class="bt" onclick="saveBase()">Speichern</button></div>
+
+<div data-sg="mt" class="card admin-only"><div class="row sp"><h2 style="margin:0">Matter (Alexa, Google Home, Apple Home)</h2><span id="mt_st" class="l"></span></div>
+<p class="l">Die Cloud meldet die ausgewählten Geräte als <b>eine Matter-Bridge</b> an – auch Gen1-Shellys mit Pagurus OS. Gesteuert wird lokal im Heimnetz.
+In der Alexa-, Google-Home- oder Home-App „Gerät hinzufügen → Matter“ wählen und den QR-Code scannen oder den Code eintippen. Weitere Systeme: dort „mit anderer App teilen“ oder hier „Kopplung öffnen“.
+Tür, Schloss und Taster (Türfalle) sind von Haus aus nicht dabei.</p>
+<div id="mt_pair" class="row" style="gap:16px;align-items:flex-start;flex-wrap:wrap;margin:8px 0"></div>
+<div class="f"><label>Matter-Bridge</label><label class="ck"><input type="checkbox" id="mt_on" style="width:auto" onchange="mtSave({enabled:this.checked})"> Geräte freigeben</label>
+<label>Neue Fühler</label><label class="ck"><input type="checkbox" id="mt_sens" style="width:auto" onchange="mtSave({sensors:this.checked})"> Temperatur und Feuchte automatisch mit freigeben</label></div>
+<div class="row" style="margin-top:8px"><button class="bt g" onclick="mtPair()">Kopplung öffnen (15 min)</button><button class="bt r" onclick="mtReset()">Alle Verbindungen löschen</button><button class="bt g s" onclick="run(loadMt)">Neu laden</button></div>
+<div class="scroll"><table id="mttab" style="margin-top:8px"></table></div></div>
 
 <div data-sg="wd" class="card admin-only"><h2>Wandtafeln (Wall Display)</h2>
 <p class="l">Eigene Bedienseite für das Shelly Wall Display oder ein Tablet: große Kacheln, nach Räumen sortiert, mit Szenen.
@@ -863,7 +873,7 @@ $('po_st').innerHTML=!po.url?'aus':po.ok===true?`<span style="color:var(--on)">v
 $('p_ntfy').value=s.push.ntfy_url;$('p_tchat').value=s.push.tg_chat;$('p_ntok').placeholder=s.push.ntfy_token_set?'gesetzt – leer = unverändert':'optional';$('p_ttok').placeholder=s.push.tg_token_set?'gesetzt – leer = unverändert':'optional';
 $('p_kinds').innerHTML=Object.entries(s.push_all).map(([k,v])=>`<label><input type="checkbox" value="${k}" ${s.push_kinds.includes(k)?'checked':''}>${v}</label>`).join(' ');
 PUB=(s.public_url||location.origin).replace(/\/$/,'');
-await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd()])}
+await Promise.all([loadFw(),loadBk(),loadUsers(),loadUpd(),loadPanels(),loadAd(),loadMt()])}
 let PN=[],PUB='';
 async function loadPanels(){PN=await api('panels');const L=await api('panels/log').catch(()=>[]);
 $('pnlog').innerHTML=L.length?`<div class="l" style="margin-bottom:4px">Letzte Anfragen von Displays (Home-Assistant-Prüfung):</div><div class="scroll"><table>${L.slice(0,12).map(x=>`<tr><td>${hm(x.ts)}</td><td>${esc(x.ip||'?')}</td><td>${esc(x.m)} ${esc(x.p)}</td><td>${x.s<300||x.s==101?'<span class="tag g">'+x.s+'</span>':'<span class="tag r">'+x.s+'</span>'}</td><td class="l">${x.bound?'gebunden':'nicht gebunden'}</td><td>${!x.bound&&x.ip?PN.map(p=>`<a class="lk admin-only" style="font-size:12px;white-space:nowrap" onclick="pnBind(${p.id},'${esc(x.ip)}')">an „${esc(p.name)}“ binden</a>`).join(' '):''}</td></tr>`).join('')}</table></div>`:'';if(!SCN.length)SCN=await api('scenes');
@@ -1249,6 +1259,31 @@ function g2Scan(){run(async()=>{$('g2tab').innerHTML='<tr><td class="l">Suche �
 $('g2tab').innerHTML=G2.length?'<tr><th>Gerät</th><th>IP</th><th></th></tr>'+G2.map((d,i)=>`<tr><td><b>${esc(d.name||d.id||d.model)}</b><div class="l">${esc(d.model||'')} · Gen${d.gen}${d.sensor?' · Batteriefühler ('+esc(d.app||'')+')':''}${d.auth?' · Passwort':''}${d.hermit?' · Pagurus OS':''}</div></td><td>${esc(d.ip)}</td><td class="n">${d.hermit?(d.known?'<span class="tag g">verbunden</span> <a class="lk" onclick="adDlg('+i+',G2)">erneut</a>':'<button class="bt s" onclick="adDlg('+i+',G2)">Einbinden</button>'):d.known?'<span class="tag g">verbunden</span> <a class="lk" onclick="g2Con('+i+')">erneut</a>':'<button class="bt s" onclick="g2Con('+i+')">Verbinden</button>'}</td></tr>`).join(''):'<tr><td class="empty">Keine passenden Shelly-Geräte gefunden.</td></tr>'})}
 function g2Con(i,force){const d=G2[i];run(async()=>{try{const r=await api('gen2/connect',{method:'POST',body:{ip:d.ip,password:$('g2_pw').value,broker:$('g2_br').value,force:!!force}});d.known=true;toast(`${d.name||d.id} verbunden${r.restarted?' – startet neu':''}`);
 setTimeout(()=>{g2Scan();loadDevs()},8000)}catch(e){if(/schon auf/.test(e.message)&&confirm(e.message+'\n\nTrotzdem umstellen?'))return g2Con(i,true);throw e}})}
+// ---------- Matter-Bridge ----------
+let MT={devices:[],bridge:{}};
+const MTV={4631:'Amazon Alexa',24582:'Google Home',4937:'Apple Home',4362:'SmartThings',4939:'Home Assistant',65521:'Test'};
+const MTT={plug:'Steckdose',light:'Licht',dimmer:'Dimmer',cover:'Rollladen',temp:'Temperatur',hum:'Feuchte'};
+async function loadMt(){MT=await api('matter');mtShow()}
+function mtVal(d){if(d.type=='cover')return d.pos==null?'–':d.pos+' % offen';if(d.type=='temp')return d.value==null?'–':String(d.value).replace('.',',')+' °C';if(d.type=='hum')return d.value==null?'–':Math.round(d.value)+' %';
+return d.on?(d.type=='dimmer'&&d.level!=null?'an '+d.level+' %':'an'):'aus'}
+function mtShow(){const b=MT.bridge||{};$('mt_on').checked=!!MT.enabled;$('mt_sens').checked=!!MT.sensors;
+$('mt_st').innerHTML=b.alive?`<span class="tag g">läuft</span> ${b.endpoints||0} Geräte · v${esc(b.version||'')}`:'<span class="tag y">Bridge nicht erreichbar</span>';
+const fab=(b.fabrics||[]).map(f=>esc(MTV[f.vendor]||f.label||('Hersteller '+f.vendor))).join(', ');
+const man=String(b.manual||'').replace(/^(\d{4})(\d{3})(\d{4})(.*)$/,'$1-$2-$3$4');
+$('mt_pair').innerHTML=!b.alive?`<p class="l">Der Container <code>hermit-matter</code> meldet sich nicht. Auf dem Docker-Rechner im Ordner <code>cloud/</code>: <code>docker compose up -d --build</code>, Protokoll: <code>docker logs hermit-matter</code>.</p>`:
+`${b.qr?`<img src="/api/matter/qr.svg?t=${encodeURIComponent(b.qr)}" alt="QR" style="width:160px;height:160px;background:#fff;padding:6px;border-radius:8px">`:''}
+<div><div class="l">Kopplungscode</div><div style="font-size:22px;font-weight:600;letter-spacing:1px">${esc(man)}</div>
+<div class="l" style="margin-top:8px">Verbunden mit</div><div>${b.commissioned?fab||'1 System':'noch keinem System'}</div>${b.err?`<div class="l" style="color:var(--r,#c33)">${esc(b.err)}</div>`:''}</div>`;
+const L=MT.devices||[];$('mttab').innerHTML=L.length?'<tr><th></th><th>Gerät</th><th>Raum</th><th>Als</th><th>Zustand</th></tr>'+L.map((d,i)=>`<tr><td><input type="checkbox" style="width:auto" ${d.selected?'checked':''} onchange="mtSel(${i},this.checked)"></td>
+<td><b>${esc(d.name)}</b>${d.door?' <span class="tag y">Tür/Taster</span>':''}<div class="l">${esc(d.key.replace(/^s:/,''))}</div></td><td>${esc(d.room)}</td>
+<td>${d.type=='plug'||d.type=='light'?`<select onchange="mtKind(${i},this.value)" style="width:auto"><option value="plug" ${d.type=='plug'?'selected':''}>Steckdose</option><option value="light" ${d.type=='light'?'selected':''}>Licht</option></select>`:MTT[d.type]||d.type}</td>
+<td>${d.online?'':'<span class="tag y">offline</span> '}${mtVal(d)}</td></tr>`).join(''):'<tr><td class="empty">Keine passenden Geräte.</td></tr>'}
+function mtSave(b){run(async()=>{MT=await api('matter',{method:'POST',body:b});mtShow()},'Gespeichert')}
+function mtSel(i,on){mtSave({sel:{[MT.devices[i].key]:on}})}
+function mtKind(i,k){mtSave({kind:{[MT.devices[i].key]:k}})}
+function mtPair(){run(async()=>{await api('matter/pair',{method:'POST',body:{}});setTimeout(()=>run(loadMt),1500)},'Kopplung 15 min offen – Code im neuen System eingeben')}
+function mtReset(){if(!confirm('Alle Matter-Verbindungen löschen? Die Geräte verschwinden aus Alexa/Google/Apple und müssen neu gekoppelt werden.'))return;
+run(async()=>{await api('matter/reset',{method:'POST',body:{}});setTimeout(()=>run(loadMt),8000)},'Bridge wird zurückgesetzt')}
 // ---------- Neue Pagurus-Geräte einbinden (Adopt) ----------
 let AD={found:[],cfg:{}},ADN=0;
 const ADST={neu:'<span class="tag y">neu</span>','anderer Broker':'<span class="tag y">anderer Broker</span>',wartet:'<span class="tag b">eingebunden – wartet auf MQTT</span>',verbunden:'<span class="tag g">verbunden</span>'};

@@ -40,6 +40,7 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
 - **Sicherung** der Geräte-Einstellungen (nachts automatisch) und Zurückspielen, auch auf ein Ersatzgerät
 - **Benutzer** mit Rollen (Administrator, Benutzer, Betrachter)
 - **Handy:** als App auf dem Startbildschirm (PWA)
+- **Matter-Bridge:** alle Geräte lokal in Alexa, Google Home und Apple Home (QR-Code in den Einstellungen)
 - **Selbst-Update** aus diesem Repo
 
 ![Wäsche](../docs/img/cloud-waesche.png)
@@ -164,6 +165,27 @@ Gerät → Bearbeiten → **Taster …**: je Taste kurz / doppelt / lang eine Ak
 umschalten oder eine Szene). Der Eingang muss am Gerät als Taster („button“) eingestellt sein. Die Einträge sind
 normale Regeln (Automatik → Regeln) und laufen ohne Shelly Cloud. Die Karte des i4 zeigt die zuletzt gedrückte Taste.
 
+## Matter (Alexa, Google Home, Apple Home)
+
+Der Container `hermit-matter` (matter.js) meldet die Geräte der Cloud als **eine Matter-Bridge** an – auch
+Gen1-Shellys mit Pagurus OS. Alexa, Google Home, Apple Home und Home Assistant steuern sie dann lokal, ohne
+Hue-Emulation (die bleibt auf den Geräten trotzdem an, wo sie eingeschaltet ist).
+
+- **Geräte:** Schalter (als Steckdose oder Licht), Dimmer, Rollläden (Position, Auf/Ab/Stopp), Temperatur- und
+  Feuchtefühler. Tür, Schloss und Taster (Türfalle) sind von Haus aus **nicht** dabei, lassen sich aber einzeln
+  freigeben (die Türfalle schaltet dann nur für die eingestellte Taster-Dauer). Klima, Ventilatoren und Messgeräte
+  sind nicht dabei.
+- **Koppeln:** *Einstellungen → Matter* zeigt QR-Code und Kopplungscode. In der App „Gerät hinzufügen → Matter“.
+  Für ein zweites System dort „mit anderer App teilen“ oder hier **Kopplung öffnen** (15 min).
+  Die Bridge ist nicht zertifiziert (Test-Hersteller 0xFFF1/0x8000): Apple fragt nach, Google Home braucht dafür
+  einmal ein Projekt in der Google Home Developer Console mit diesen Werten.
+- **Netz:** Der Container läuft im Host-Netz (mDNS, UDP 5540, IPv6). Echo/Nest/HomePod müssen im **selben Netz**
+  sein wie der Docker-Rechner (mDNS geht nicht über Router). Sonst dem Docker-Rechner eine zweite Netzwerkkarte
+  in diesem Netz geben und in der `.env` `MATTER_INTERFACE=eth1` setzen. IPv6 im Container nicht abschalten.
+- Kopplungsdaten liegen in `cloud/data/matter/` – mit sichern. **Alle Verbindungen löschen** setzt die Bridge zurück.
+
+Erstes Einrichten (einmal, danach über den Updater): `cd cloud && docker compose up -d --build`.
+
 ## Update
 
 Die Cloud aktualisiert sich selbst. Unter **Info → Cloud-Update**:
@@ -202,6 +224,8 @@ Sicherung: den Ordner `data/` kopieren.
 | `PUBLIC_BROKER` | IP des Rechners, wird in der Oberfläche unter *Info* angezeigt |
 | `WEB_PORT` | Port der Weboberfläche (Standard 8080) |
 | `TZ` | Zeitzone für die Tageswerte |
+| `MATTER_INTERFACE` | Netzwerkkarte für Matter (nur bei mehreren, z. B. `eth1`) |
+| `MATTER_PORT`, `MATTER_NAME` | Matter-Port (Standard 5540) und Name der Bridge |
 
 Weitere Werte im Container: `KEEP_POWER_DAYS` (Leistungsverlauf, Standard 31 Tage),
 `OFFLINE_AFTER` (s ohne Lebenszeichen bis „offline“, Standard 180), `OFFLINE_ALERT_AFTER` (s offline bis zur

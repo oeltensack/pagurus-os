@@ -1,0 +1,310 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 D.Koch – Pagurus OS
+//
+// Pagurus Matter-Bridge: meldet die Geraete der Pagurus Cloud als eine Matter-Bridge an (Alexa, Google Home,
+// Apple Home, Home Assistant). Laeuft neben der Cloud mit Host-Netz (mDNS, IPv6) und spricht mit ihr nur ueber MQTT:
+//
+//   hermit-cloud/matter/devices  (Cloud -> Bridge, retained)  {enabled, devices:[{key, type, name, room, online, ...}]}
+//   hermit-cloud/matter/cmd      (Bridge -> Cloud)            {key, on | level | pos | cover}
+//   hermit-cloud/matter/bridge   (Bridge -> Cloud, retained)  Zustand, QR-/Kopplungscode, verbundene Systeme
+//   hermit-cloud/matter/ctl      (Cloud -> Bridge)            {action: "pair" | "reset"}
+//
+// Typen: plug (Steckdose), light (Licht an/aus), dimmer (dimmbares Licht), cover (Rollladen), temp, hum (Fuehler).
+import { Endpoint, Environment, ServerNode, VendorId } from "@matter/main";
+import { BridgedDeviceBasicInformationServer } from "@matter/main/behaviors/bridged-device-basic-information";
+import { OnOffServer } from "@matter/main/behaviors/on-off";
+import { LevelControlServer } from "@matter/main/behaviors/level-control";
+import { WindowCoveringServer } from "@matter/main/behaviors/window-covering";
+import { OnOffPlugInUnitDevice } from "@matter/main/devices/on-off-plug-in-unit";
+import { OnOffLightDevice } from "@matter/main/devices/on-off-light";
+import { DimmableLightDevice } from "@matter/main/devices/dimmable-light";
+import { WindowCoveringDevice } from "@matter/main/devices/window-covering";
+import { TemperatureSensorDevice } from "@matter/main/devices/temperature-sensor";
+import { HumiditySensorDevice } from "@matter/main/devices/humidity-sensor";
+import { AggregatorEndpoint } from "@matter/main/endpoints/aggregator";
+import mqtt from "mqtt";
+import { randomInt } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+
+const VERSION = JSON.parse(readFileSync(new URL("./package.json", import.meta.url))).version;
+const DATA = process.env.DATA_DIR || "/data";
+const PORT = Number(process.env.MATTER_PORT || 5540);
+const T = "hermit-cloud/matter";
+const log = (...a) => console.log(new Date().toISOString().slice(0, 19), ...a);
+
+// ---------- feste Kennung, Kopplungscode ----------
+mkdirSync(DATA, { recursive: true });
+const CFG_FILE = `${DATA}/bridge.json`;
+const BAD = new Set([0, 11111111, 22222222, 33333333, 44444444, 55555555, 66666666, 77777777, 88888888,
+    99999999, 12345678, 87654321]);
+let cfg = {};
+try { cfg = JSON.parse(readFileSync(CFG_FILE, "utf8")); } catch { /* erster Start */ }
+if (!cfg.passcode) {
+    let p;
+    do { p = randomInt(1, 99999999); } while (BAD.has(p));
+    cfg = { passcode: p, discriminator: randomInt(0, 4096), serial: `pagurus-${Date.now().toString(36)}` };
+    writeFileSync(CFG_FILE, JSON.stringify(cfg, null, 1));
+}
+Environment.default.vars.set("storage.path", `${DATA}/storage`);
+if (process.env.MATTER_INTERFACE) Environment.default.vars.set("mdns.networkInterface", process.env.MATTER_INTERFACE);
+
+// ---------- MQTT ----------
+const bus = mqtt.connect(`mqtt://${process.env.MQTT_HOST || "127.0.0.1"}:${process.env.MQTT_PORT || 1883}`, {
+    username: process.env.MQTT_USER || undefined,
+    password: process.env.MQTT_PASS || undefined,
+    clientId: `pagurus-matter-${process.pid}`,
+    reconnectPeriod: 5000,
+    will: { topic: `${T}/bridge`, payload: JSON.stringify({ online: false, ts: 0 }), retain: true, qos: 0 },
+});
+
+const send = (key, cmd) => {
+    log("Befehl", key, JSON.stringify(cmd));
+    bus.publish(`${T}/cmd`, JSON.stringify({ key, ...cmd }));
+    reconcileSoon(key);
+};
+
+// ---------- Endpunkte ----------
+const EP = new Map();        // key -> {ep, type, sig, last}
+const KEY = new Map();       // endpoint.id -> key
+const keyOf = behavior => KEY.get(behavior.endpoint.id);
+
+class PagurusOnOff extends OnOffServer.with("Lighting") {
+    on() { send(keyOf(this), { on: true }); return super.on(); }
+    off() { send(keyOf(this), { on: false }); return super.off(); }
+    // toggle() ruft on()/off() auf
+}
+
+const toPct = l => Math.max(1, Math.min(100, Math.round((Number(l) || 0) / 254 * 100)));
+const toLevel = p => Math.max(1, Math.min(254, Math.round((Number(p) || 0) / 100 * 254)));
+
+class PagurusLevel extends LevelControlServer.with("OnOff", "Lighting") {
+    moveToLevelLogic(level, transitionTime, withOnOff, options) {
+        send(keyOf(this), level <= (this.minLevel ?? 1) && withOnOff ? { on: false } : { level: toPct(level) });
+        return super.moveToLevelLogic(level, 0, withOnOff, options);     // sofort, die Lampe dimmt selbst
+    }
+    stepLogic(stepMode, stepSize, transitionTime, withOnOff, options) {
+        const cur = this.state.currentLevel ?? 1;
+        const target = Math.max(1, Math.min(254, stepMode === 0 ? cur + stepSize : cur - stepSize));
+        return this.moveToLevelLogic(target, 0, withOnOff, options);
+    }
+}
+
+class PagurusCover extends WindowCoveringServer.with("Lift", "PositionAwareLift") {
+    // Matter: 0 % = offen, 100 % = zu. Pagurus/Shelly: pos 100 = offen.
+    handleMovement(type, reversed, direction, target) {
+        const key = keyOf(this);
+        if (target !== undefined && target !== null && target > 0 && target < 10000) {
+            send(key, { pos: 100 - Math.round(target / 100) });
+        } else {
+            send(key, { cover: direction === 0 ? "open" : "close" });
+        }
+    }
+    handleStopMovement() {
+        send(keyOf(this), { cover: "stop" });
+        return super.handleStopMovement();
+    }
+}
+
+const TYPES = {
+    plug: OnOffPlugInUnitDevice.with(BridgedDeviceBasicInformationServer, PagurusOnOff),
+    light: OnOffLightDevice.with(BridgedDeviceBasicInformationServer, PagurusOnOff),
+    dimmer: DimmableLightDevice.with(BridgedDeviceBasicInformationServer, PagurusOnOff, PagurusLevel),
+    cover: WindowCoveringDevice.with(BridgedDeviceBasicInformationServer, PagurusCover),
+    temp: TemperatureSensorDevice.with(BridgedDeviceBasicInformationServer),
+    hum: HumiditySensorDevice.with(BridgedDeviceBasicInformationServer),
+};
+
+const label = s => {                                   // Matter: hoechstens 32 Zeichen
+    const b = Buffer.from(String(s || "Pagurus"));
+    return b.length <= 32 ? String(s || "Pagurus") : b.subarray(0, 32).toString().replace(/�+$/, "");
+};
+const epId = (key, type) => `${key.replace(/[^A-Za-z0-9_-]/g, "_")}_${type}`;
+
+function stateOf(d) {
+    switch (d.type) {
+        case "plug":
+        case "light":
+            return { onOff: { onOff: !!d.on } };
+        case "dimmer": {
+            const s = { onOff: { onOff: !!d.on } };
+            if (d.level !== null && d.level !== undefined) s.levelControl = { currentLevel: toLevel(d.level) };
+            return s;
+        }
+        case "cover": {
+            if (d.pos === null || d.pos === undefined) return {};
+            const p = Math.max(0, Math.min(100, 100 - Number(d.pos))) * 100;
+            const mv = d.moving === "opening" ? 1 : d.moving === "closing" ? 2 : 0;
+            const s = { operationalStatus: { global: mv, lift: mv, tilt: 0 }, currentPositionLiftPercent100ths: p };
+            if (!mv) s.targetPositionLiftPercent100ths = p;
+            return { windowCovering: s };
+        }
+        case "temp":
+            return { temperatureMeasurement: { measuredValue: d.value === null ? null : Math.round(d.value * 100) } };
+        case "hum":
+            return { relativeHumidityMeasurement: { measuredValue: d.value === null ? null : Math.round(d.value * 100) } };
+    }
+    return {};
+}
+
+let server, aggregator;
+const SERIAL = cfg.serial;
+
+async function addEndpoint(d) {
+    const id = epId(d.key, d.type);
+    KEY.set(id, d.key);
+    const ep = new Endpoint(TYPES[d.type], {
+        id,
+        bridgedDeviceBasicInformation: {
+            nodeLabel: label(d.name), productName: label(d.model || "Pagurus"), productLabel: label(d.name),
+            vendorName: "Pagurus", serialNumber: label(`${SERIAL}-${id}`).slice(0, 32), uniqueId: label(id),
+            reachable: d.online !== false,
+        },
+        ...(d.type === "cover" ? { windowCovering: { type: 0 } } : {}),
+        ...stateOf(d),
+    });
+    await aggregator.add(ep);
+    return ep;
+}
+
+async function apply(list) {
+    const seen = new Set();
+    for (const d of list) {
+        if (!TYPES[d.type]) continue;
+        seen.add(d.key);
+        let cur = EP.get(d.key);
+        try {
+            if (cur && cur.type !== d.type) {                // Typ geaendert: neu anlegen
+                await cur.ep.delete();
+                EP.delete(d.key);
+                cur = undefined;
+            }
+            const sig = JSON.stringify(d);
+            if (!cur) {
+                const ep = await addEndpoint(d);
+                EP.set(d.key, { ep, type: d.type, sig, last: d });
+                log("Neu:", d.type, d.name);
+                continue;
+            }
+            cur.last = d;
+            if (cur.sig === sig) continue;
+            cur.sig = sig;
+            await cur.ep.set({
+                bridgedDeviceBasicInformation: { nodeLabel: label(d.name), reachable: d.online !== false },
+                ...stateOf(d),
+            });
+        } catch (e) {
+            log("Fehler bei", d.key, e?.message || e);
+        }
+    }
+    for (const [key, cur] of EP) {
+        if (seen.has(key)) continue;
+        try { await cur.ep.delete(); } catch (e) { log("Entfernen", key, e?.message || e); }
+        EP.delete(key);
+        log("Entfernt:", key);
+    }
+    status();
+}
+
+// Nach einem Befehl: kam von der Cloud kein neuer Zustand (Befehl abgelehnt, Geraet offline), den letzten
+// bekannten Stand wieder herstellen – sonst zeigt Alexa „an“, obwohl das Licht aus ist.
+const timers = new Map();
+function reconcileSoon(key) {
+    clearTimeout(timers.get(key));
+    timers.set(key, setTimeout(async () => {
+        timers.delete(key);
+        const cur = EP.get(key);
+        if (!cur?.last) return;
+        try { await cur.ep.set(stateOf(cur.last)); } catch { /* egal */ }
+    }, 6000));
+}
+
+// ---------- Zustand an die Cloud ----------
+let lastErr = "";
+function status() {
+    if (!server || !bus.connected) return;
+    const c = server.state.commissioning;
+    const fabrics = Object.values(c.fabrics || {}).map(f => ({
+        label: f.label || "", vendor: Number(f.rootVendorId), index: Number(f.fabricIndex),
+    }));
+    bus.publish(`${T}/bridge`, JSON.stringify({
+        online: true, ts: Math.floor(Date.now() / 1000), version: VERSION, port: PORT,
+        commissioned: !!c.commissioned, qr: c.pairingCodes?.qrPairingCode || "",
+        manual: c.pairingCodes?.manualPairingCode || "", fabrics, endpoints: EP.size, err: lastErr,
+    }), { retain: true });
+}
+
+// ---------- Start ----------
+let pending = null, busy = false;
+async function pump() {
+    if (busy || !pending || !aggregator) return;
+    busy = true;
+    const msg = pending;
+    pending = null;
+    try {
+        await apply(msg.enabled === false ? [] : (msg.devices || []));
+    } catch (e) {
+        lastErr = String(e?.message || e);
+        log("Fehler:", lastErr);
+    }
+    busy = false;
+    if (pending) pump();
+}
+
+bus.on("connect", () => {
+    log("MQTT verbunden");
+    bus.subscribe([`${T}/devices`, `${T}/ctl`]);
+    status();
+});
+bus.on("error", e => log("MQTT:", e.message));
+bus.on("message", async (topic, payload) => {
+    let msg;
+    try { msg = JSON.parse(payload.toString() || "{}"); } catch { return; }
+    if (topic === `${T}/devices`) {
+        pending = msg;
+        pump();
+    } else if (topic === `${T}/ctl`) {
+        try {
+            if (msg.action === "pair") {                   // Kopplungsfenster fuer ein weiteres System (15 min)
+                await server.act(agent => agent.commissioning.enterCommissionableMode());
+                log("Kopplung offen");
+            } else if (msg.action === "invoke" && process.env.MATTER_DEBUG) {   // nur zum Testen
+                const ep = EP.get(msg.key)?.ep;
+                await ep.act(agent => agent[msg.cluster][msg.cmd](msg.args));
+                log("Test", msg.key, msg.cluster, msg.cmd, JSON.stringify(ep.state[msg.cluster]));
+            } else if (msg.action === "reset") {           // alle Verbindungen loeschen, neu koppeln
+                log("Zuruecksetzen");
+                await server.erase();
+                process.exit(0);                           // Docker startet neu
+            }
+        } catch (e) {
+            lastErr = String(e?.message || e);
+            log("Steuerung:", lastErr);
+        }
+        status();
+    }
+});
+
+server = await ServerNode.create({
+    id: "pagurus-bridge",
+    network: { port: PORT },
+    commissioning: { passcode: cfg.passcode, discriminator: cfg.discriminator },
+    productDescription: { name: process.env.MATTER_NAME || "Pagurus Bridge", deviceType: AggregatorEndpoint.deviceType },
+    basicInformation: {
+        vendorName: "Pagurus", vendorId: VendorId(0xfff1), productName: "Pagurus Bridge", productId: 0x8000,
+        nodeLabel: label(process.env.MATTER_NAME || "Pagurus Bridge"), productLabel: "Pagurus Bridge",
+        serialNumber: SERIAL, uniqueId: SERIAL, hardwareVersion: 1, softwareVersion: 1,
+        softwareVersionString: VERSION,
+    },
+});
+aggregator = new Endpoint(AggregatorEndpoint, { id: "pagurus" });
+await server.add(aggregator);
+server.lifecycle.commissioned.on(() => { log("Gekoppelt"); status(); });
+server.lifecycle.decommissioned.on(() => { log("Entkoppelt"); status(); });
+server.events.commissioning.fabricsChanged.on(() => status());
+await server.start();
+log(`Matter-Bridge ${VERSION} laeuft auf Port ${PORT}`);
+const pc = server.state.commissioning.pairingCodes;
+log(`Kopplungscode ${pc.manualPairingCode}  QR ${pc.qrPairingCode}`);
+status();
+pump();
+setInterval(status, 60_000);
