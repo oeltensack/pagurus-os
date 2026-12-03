@@ -61,7 +61,108 @@ class Api(base: String, private val token: String?) {
     /** action: open / stop / close */
     suspend fun cover(id: String, action: String) { call(sw(id), "POST", JSONObject().put("cover", action)) }
     suspend fun coverPos(id: String, pos: Int) { call(sw(id), "POST", JSONObject().put("pos", pos)) }
+
+    // ---------- Szenen ----------
+    suspend fun scenes(): List<Scene> {
+        val arr = JSONArray(call("/api/scenes"))
+        return (0 until arr.length()).map { Scene(arr.getJSONObject(it)) }
+    }
+    suspend fun runScene(id: Int) { call("/api/scenes/$id/run", "POST", JSONObject()) }
+    /** Szene anlegen/ueberschreiben (Rolle admin). actions: [{target:"dev:ID", mode:"on"|"off"|"pos:NN"}] */
+    suspend fun saveScene(id: Int?, name: String, sort: Int, actions: JSONArray) {
+        val b = JSONObject().put("name", name).put("sort", sort).put("actions", actions)
+        if (id != null) b.put("id", id)
+        call("/api/scenes", "POST", b)
+    }
+
+    // ---------- Zeitplaene (Rollos nach Sonne) ----------
+    suspend fun schedules(): List<JSONObject> {
+        val arr = JSONArray(call("/api/schedules"))
+        return (0 until arr.length()).map { arr.getJSONObject(it) }
+    }
+    suspend fun saveSchedule(name: String, time: String, target: String, action: String) {
+        call("/api/schedules", "POST", JSONObject().put("name", name).put("enabled", true).put("days", 127)
+            .put("time", time).put("target", target).put("action", action))
+    }
+    suspend fun deleteSchedule(id: Int) { call("/api/schedules/$id", "DELETE") }
+
+    // ---------- Regeln (Klingel) ----------
+    suspend fun rules(): List<JSONObject> {
+        val arr = JSONArray(call("/api/rules"))
+        return (0 until arr.length()).map { arr.getJSONObject(it) }
+    }
+    suspend fun saveRule(id: Int?, name: String, trig: JSONObject, action: JSONArray) {
+        val b = JSONObject().put("name", name).put("enabled", true).put("trig", trig).put("action", action)
+        if (id != null) b.put("id", id)
+        call("/api/rules", "POST", b)
+    }
+    suspend fun deleteRule(id: Int) { call("/api/rules/$id", "DELETE") }
+
+    // ---------- Kameras (Pagurus Cloud, falls vorhanden) ----------
+    /** Kameras der Cloud; leer, wenn die Cloud (noch) keine Kameras kennt. */
+    suspend fun cameras(): List<Cam> {
+        val arr = try { JSONArray(call("/api/cameras")) } catch (e: AuthException) { throw e } catch (e: IOException) { return emptyList() }
+        return (0 until arr.length()).map { arr.getJSONObject(it) }.map { j ->
+            val id = j.optString("id")
+            val snap = j.optString("snap").ifEmpty { "/api/cameras/$id/snap.jpg" }
+            Cam(j.optString("name").ifEmpty { id }, j.optString("host"), "", "", id, if (snap.startsWith("http")) snap else base + snap, token)
+        }
+    }
+
+    /** Kamera-Ereignisse der Cloud (kind ring/motion); null, wenn es den Endpunkt nicht gibt. */
+    suspend fun cameraEvents(after: Long, timeout: Int = 25): Pair<List<JSONObject>, Long>? {
+        val txt = try { callLong("/api/cameras/events/wait?after=$after&timeout=$timeout", (timeout + 10) * 1000) }
+        catch (e: AuthException) { throw e } catch (e: IOException) { if (e.message == "HTTP 404") return null else throw e }
+        val r = JSONObject(txt)
+        val arr = r.optJSONArray("events") ?: JSONArray()
+        return (0 until arr.length()).map { arr.getJSONObject(it) } to r.optLong("seq", after)
+    }
+
+    // ---------- Meldungen ----------
+    /** Long-Polling: Meldungen mit id > after; liefert (Meldungen, hoechste id). */
+    suspend fun alertsWait(after: Long, timeout: Int = 25): Pair<List<Alert>, Long> {
+        val r = JSONObject(callLong("/api/alerts/wait?after=$after&timeout=$timeout", (timeout + 10) * 1000))
+        val arr = r.optJSONArray("alerts") ?: JSONArray()
+        return (0 until arr.length()).map { Alert(arr.getJSONObject(it)) } to r.optLong("last", after)
+    }
+
+    private suspend fun callLong(path: String, readMs: Int): String = withContext(Dispatchers.IO) {
+        val c = URL(base + path).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 5000
+            c.readTimeout = readMs
+            c.setRequestProperty("Accept", "application/json")
+            if (!token.isNullOrEmpty()) c.setRequestProperty("Authorization", "Bearer $token")
+            val code = c.responseCode
+            if (code == 401) throw AuthException()
+            if (code >= 400) throw IOException("HTTP $code")
+            c.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            c.disconnect()
+        }
+    }
 }
+
+class Scene(j: JSONObject) {
+    val id = j.optInt("id")
+    val name: String = j.optString("name")
+    val sort = j.optInt("sort")
+    val actions: JSONArray = j.optJSONArray("actions") ?: JSONArray()
+}
+
+/** Eine Meldung aus /api/alerts (Tabelle alerts + Geraetename). */
+class Alert(j: JSONObject) {
+    val id = j.optLong("id")
+    val ts = j.optDouble("ts", 0.0)
+    val dev: String = j.optString("dev")
+    val kind: String = j.optString("kind")
+    val text: String = j.optString("text")
+    val name: String = j.optString("name").let { if (it == "null") "" else it }
+    val isBell get() = text.contains(BELL_MARK)
+}
+
+/** Text der Cloud-Regel, an dem die Apps das Klingeln erkennen. */
+const val BELL_MARK = "Es klingelt"
 
 /** Eine Zeile aus /api/devices (dev_row in hermit_cloud.py). */
 class Device(val j: JSONObject) {
@@ -113,4 +214,6 @@ class Device(val j: JSONObject) {
     val coverPos: Int? get() = num(status, "current_pos")?.toInt()
     val brightness: Int? get() = if (status.has("brightness")) status.optInt("brightness") else null
     val on: Boolean? get() = if (hasOutput) status.optBoolean("output") else null
+    /** Fenster-/Tuerkontakt offen */
+    val contactOpen get() = status.has("contact") && !status.isNull("contact") && status.optBoolean("contact")
 }
