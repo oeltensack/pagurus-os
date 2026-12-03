@@ -5,8 +5,10 @@ und für den Umstieg per WLAN den bekannten Pagurus Flasher starten.
 
 ## Start
 
-- **Doppelklick auf `Pagurus-Werkzeug.pyw`** (Python 3 für Windows) – oder einmal `tools\build_exe.bat`, dann
-  `Pagurus-Werkzeug.exe`.
+- **Doppelklick auf `Pagurus-Werkzeug.pyw`** (Python 3 für Windows).
+- **Als EXE**: einmal `tools\build_werkzeug.bat` doppelklicken → `Pagurus-Werkzeug.exe` im Hauptordner. Eine Datei,
+  ohne Konsolenfenster, enthält auch den WLAN-Flasher und lädt die Firmware selbst – sie läuft auch allein,
+  z. B. kopiert auf den Desktop.
 - Das Werkzeug startet einen kleinen Webserver auf dem PC (Port **8270**) und öffnet `http://localhost:8270/`.
   Für USB **Chrome oder Edge** nehmen (Web Serial). „Beenden“ oben rechts stoppt das Werkzeug.
 - Konsole: `python tools/pagurus_werkzeug.py [--port 8270] [--no-browser]`

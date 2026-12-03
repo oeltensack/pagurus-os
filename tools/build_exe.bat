@@ -11,7 +11,7 @@ python -m PyInstaller --noconfirm --onefile --console --name pagurus-flash --dis
 echo Baue Pagurus-Scanner.exe ...
 python -m PyInstaller --noconfirm --onefile --windowed --name Pagurus-Scanner --distpath . --workpath build\pyi --specpath build\pyi tools\pagurus_scanner.py || goto err
 echo Baue Pagurus-Werkzeug.exe ...
-python -m PyInstaller --noconfirm --onefile --console --name Pagurus-Werkzeug --distpath . --workpath build\pyi --specpath build\pyi --add-data "%cd%\tools\web;web" --paths tools tools\pagurus_werkzeug.py || goto err
+python -m PyInstaller --noconfirm --onefile --windowed --name Pagurus-Werkzeug --icon "%cd%\tools\web\pagurus.ico" --distpath . --workpath build\pyi --specpath build\pyi --add-data "%cd%\tools\web;web" --paths "%cd%\tools" --hidden-import pagurus_scanner --hidden-import pagurus_flash --hidden-import pagurus_flash_gui tools\pagurus_werkzeug.py || goto err
 rmdir /s /q build
 echo.
 echo Fertig: Pagurus-Flasher.exe, pagurus-flash.exe, Pagurus-Scanner.exe und Pagurus-Werkzeug.exe liegen in %cd%
