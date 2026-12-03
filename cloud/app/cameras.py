@@ -389,6 +389,8 @@ def ring(b, why=""):
     for x in ids:
         _state.setdefault(x, {})["ring_ts"] = now
     _event("ring", ids[0] if ids else "", ids, name=name, what=why)
+    if b.get("relay"):
+        threading.Thread(target=_relay, args=(b,), daemon=True).start()
     text = f"Es klingelt – {name}" + (f" ({why})" if why else "")
     q("INSERT INTO alerts(ts, dev, kind, text) VALUES(?,?,?,?)", (now, b.get("dev") or "cloud", "doorbell", text))
     if b.get("push", True) and _push_ok("doorbell"):
@@ -400,6 +402,19 @@ def ring(b, why=""):
                 pass
         push_photo("Klingel", text, img, 5)
     return True
+
+
+def _relay(b):
+    """Relais beim Klingeln (Gong, Licht …): einschalten, nach relay_s Sekunden wieder aus (0 = anlassen)."""
+    import engine
+    t = "dev:" + b["relay"]
+    errs = engine.do_switch(t, "on")
+    if errs:
+        alert("cloud", "doorbell", f"Klingel „{b.get('name')}“: " + "; ".join(errs), push=False)
+        return
+    secs = float(b.get("relay_s") or 0)
+    if secs > 0:
+        threading.Timer(secs, engine.do_switch, args=(t, "off")).start()
 
 
 def on_input(dev, comp, ev):
@@ -574,7 +589,8 @@ def _clean_bell(d, old):
              comp=d.get("comp") if re.fullmatch(r"input:\d{1,2}", str(d.get("comp") or "")) else "input:0",
              events=[e for e in (d.get("events") or ["single_push"]) if e in RING_EVENTS] or ["single_push"],
              cams=[x for x in (d.get("cams") or []) if cam(x)], push=bool(d.get("push", True)),
-             debounce_s=_num(d.get("debounce_s"), 5, 1, 300))
+             debounce_s=_num(d.get("debounce_s"), 5, 1, 300), relay=str(d.get("relay") or "").strip(),
+             relay_s=_num(d.get("relay_s"), 2, 0, 3600))
     if not b.get("token"):
         b["token"] = secrets.token_urlsafe(12)
     return b

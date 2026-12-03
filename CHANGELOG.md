@@ -8,7 +8,8 @@
   (ntfy-Anhang, Telegram-Foto) mit Sperrzeit; Ereignisse `motion`, `no_motion`, `person`, `vehicle`, `animal` für Regeln.
   Kameras sind Geräte (`cam-<name>`, Raum, online/offline-Meldung).
 - **Klingel**: Eingang eines Shelly Gen2+ (z. B. i4) oder URL-Aufruf `/hook/ring/<token>` → Meldung „Es klingelt“,
-  Push mit Bild der ersten Kamera, Ereignis für die TV-App mit den zugeordneten Kameras.
+  Push mit Bild der ersten Kamera, wählbares Relais (Gong, Licht, Türöffner) für einstellbare Sekunden,
+  Ereignis für die TV-App mit den zugeordneten Kameras.
 - API für die TV-App: `/api/cameras`, `/api/cameras/<id>/snap.jpg?w=`, `/api/cameras/<id>/live.mjpg`,
   `/api/cameras/events/wait`. Neue Push-Arten *Klingel* und *Kamera*.
 
