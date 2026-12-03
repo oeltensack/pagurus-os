@@ -66,7 +66,8 @@ ESP32 = {"tclac": ("hermit-tclac-esp32", "esp32", "0x1000"),
          "aztouch": ("pagurus-aztouch-esp32", "esp32", "0x1000"),
          "irsend": ("pagurus-ir-esp32", "esp32", "0x1000"),
          "tuyable": ("pagurus-tuyable-esp32", "esp32", "0x1000"),
-         "ir_d1mini": ("pagurus-ir-d1mini", "esp8266", None)}   # ESP8266: firmware.bin ab 0x0 ist schon komplett
+         "ir_d1mini": ("pagurus-ir-d1mini", "esp8266", None),   # ESP8266: firmware.bin ab 0x0 ist schon komplett
+         "handtaster": ("pagurus-handtaster-esp01s", "esp8266", None)}
 boot_app0 = next(pathlib.Path.home().glob(".platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin"))
 esptool = str(next(pathlib.Path.home().glob(".platformio/packages/tool-esptoolpy/esptool.py")))
 for env, (name, chip, boot) in ESP32.items():

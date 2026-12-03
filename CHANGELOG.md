@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus Handtaster 1.0 (ESP-01S)
+- Neu: **Batterie-Handtaster** auf ESP-01S (`pagurus-handtaster-esp01s`, esp32/platformio.ini Env `handtaster`):
+  Taster an RST, schaltet per HTTP-RPC direkt ein Pagurus/Shelly-Gerät für einige Sekunden ein (z. B. Türfalle)
+  und schläft dann. Einrichtung über eigenen Zugangspunkt. Anleitung in [esp32/README.md](esp32/README.md#batterie-handtaster-esp-01s-pagurus-handtaster-esp01s).
+
 ## Pagurus Cloud 1.34.0
 - Neu: **Taster/Türöffner**: Schalter lassen sich in den Geräte-Einstellungen als *Taster* markieren (Dauer in
   Sekunden, Beschriftung, Standard „Öffnen“). Die Karte zeigt dann einen Knopf statt An/Aus; er schaltet den Ausgang

@@ -245,3 +245,25 @@ MQTT: `<prefix>/status/tuyable:<n>` mit `addr`, `name`, `temperature.tC`, `humid
 Protokoll nach der Beschreibung in [PlusPlus-ua/ha_tuya_ble](https://github.com/PlusPlus-ua/ha_tuya_ble)
 (Home-Assistant-Integration, MIT-Lizenz); Bluetooth über
 [h2zero/NimBLE-Arduino](https://github.com/h2zero/NimBLE-Arduino) (Apache-2.0).
+
+## Batterie-Handtaster ESP-01S (`pagurus-handtaster-esp01s`)
+
+Kleiner WLAN-Handtaster mit Batterie, z. B. zum Öffnen der Türfalle. Druck → der ESP wacht auf, verbindet sich
+(feste IP und gemerkter Zugangspunkt: meist unter 1 s), schickt `Switch.Set {on:true, toggle_after:<s>}` direkt an
+das Zielgerät und schläft wieder (Tiefschlaf ~20 µA). Keine Cloud nötig, das Zielgerät schaltet selbst ab.
+
+**Anschluss**
+- Taster zwischen **RST** und **GND**. GPIO2 geht nicht: Wecken aus dem Tiefschlaf geht beim ESP-01S nur über RST,
+  und GPIO2 muss beim Start HIGH sein.
+- EN/CH_PD an VCC (beim ESP-01S schon auf der Platine), GPIO2 = blaue LED als Rückmeldung.
+- Batterie: LiFePO4 (3,2 V, z. B. 14500/AA-Größe) direkt an VCC/GND, oder 2× AAA (3 V). LiPo/Li-Ion (4,2 V) nur
+  mit LDO mit kleinem Ruhestrom (z. B. HT7333/MCP1700), kein AMS1117. Eine rote Strom-LED (alte ESP-01) auslöten.
+
+**LED**: 1× lang = ausgelöst, 3× kurz = Fehler (WLAN oder Zielgerät), schnelles Blinken = Einrichtung.
+
+**Einrichtung**: beim ersten Start oder **2× kurz hintereinander drücken** → WLAN `Pagurus-Handtaster-XXXX`,
+`http://192.168.4.1`: WLAN, feste IP (empfohlen), Zielgerät (IP), Passwort des Zielgeräts (falls gesetzt),
+Schaltkanal und Dauer. Nach 5 min ohne Eingabe schläft er wieder.
+
+**Flashen** (USB-Seriell-Adapter 3,3 V, GPIO0 beim Einschalten auf GND):
+`esptool.py --chip esp8266 write_flash -fm dout 0x0 pagurus-handtaster-esp01s.bin`
