@@ -15,6 +15,8 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -45,15 +47,15 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 // ---------- Farben ----------
-private val BG = Color(0xFF0F1418)
-private val CARD = Color(0xFF1A2228)
-private val CARD_F = Color(0xFF24313A)
-private val TXT = Color(0xFFECEFF1)
-private val DIM = Color(0xFF8A9AA5)
-private val GREEN = Color(0xFF4CC38A)
-private val BLUE = Color(0xFF4EA8F0)
-private val YELLOW = Color(0xFFF0B429)
-private val RED = Color(0xFFEF5350)
+internal val BG = Color(0xFF0F1418)
+internal val CARD = Color(0xFF1A2228)
+internal val CARD_F = Color(0xFF24313A)
+internal val TXT = Color(0xFFECEFF1)
+internal val DIM = Color(0xFF8A9AA5)
+internal val GREEN = Color(0xFF4CC38A)
+internal val BLUE = Color(0xFF4EA8F0)
+internal val YELLOW = Color(0xFFF0B429)
+internal val RED = Color(0xFFEF5350)
 
 class Prefs(ctx: Context) {
     private val p = ctx.getSharedPreferences("pagurus", Context.MODE_PRIVATE)
@@ -79,18 +81,64 @@ class Prefs(ctx: Context) {
     var tab: Int
         get() = p.getInt("tab", 0)
         set(v) = p.edit().putInt("tab", v).apply()
+    /** Kameras (Reolink: Schnappschuss ueber /cgi-bin/api.cgi?cmd=Snap); Kamera 1 = Klingel-Kamera */
+    var cams: List<Cam>
+        get() = runCatching {
+            val a = org.json.JSONArray(p.getString("cams", "[]"))
+            (0 until a.length()).map { Cam(a.getJSONObject(it)) }
+        }.getOrDefault(emptyList())
+        set(v) = p.edit().putString("cams", org.json.JSONArray(v.map { it.json() }).toString()).apply()
+    fun cam(i: Int): Cam = cams.getOrNull(i) ?: Cam("Kamera ${i + 1}", "", "", "")
+    fun setCam(i: Int, c: Cam) {
+        val l = (0..maxOf(i, cams.size - 1)).map { cam(it) }.toMutableList()
+        l[i] = c
+        cams = l
+    }
+    /** Kameraansicht: Index der Kamera, -1 = abwechselnd, -2 = beide */
+    var camMode: Int
+        get() = p.getInt("camMode", 0)
+        set(v) = p.edit().putInt("camMode", v).apply()
+    /** Meldungen (Waschmaschine fertig, Fenster offen …) und Klingel ueber allen Apps einblenden */
+    var notify: Boolean
+        get() = p.getBoolean("notify", true)
+        set(v) = p.edit().putBoolean("notify", v).apply()
+    /** Geraete-ID der Klingel (Shelly-Eingang), "" = keine */
+    var bellDev: String
+        get() = p.getString("bellDev", "")!!
+        set(v) = p.edit().putString("bellDev", v).apply()
+    /** Einstellungen per adb setzen: am start -n de.pagurus.tv/.MainActivity --es cam1_host 192.168.0.11 --es cam1_user … --es cam1_pass … */
+    fun applyExtras(i: android.content.Intent?) {
+        val e = i?.extras ?: return
+        for (n in 1..2) {
+            val k = "cam$n"
+            if (listOf("_host", "_user", "_pass", "_name").none { e.containsKey(k + it) }) continue
+            val c = cam(n - 1)
+            setCam(n - 1, Cam(e.getString(k + "_name") ?: c.name, e.getString(k + "_host")?.trim() ?: c.host,
+                e.getString(k + "_user")?.trim() ?: c.user, e.getString(k + "_pass") ?: c.pass))
+        }
+        e.getString("url")?.let { url = it.trim() }
+        if (e.containsKey("notify")) notify = e.getString("notify") != "0" && e.getString("notify") != "false"
+    }
 }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = Prefs(this)
+        prefs.applyExtras(intent)
         applyKeepOn(prefs.keepOn)
+        AlertService.start(this)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(background = BG, surface = BG, onSurface = TXT, primary = GREEN)) {
                 Box(Modifier.fillMaxSize().background(BG)) { App(prefs) { applyKeepOn(it) } }
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        Prefs(this).applyExtras(intent)
+        AlertService.start(this)
     }
 
     private fun applyKeepOn(on: Boolean) {
@@ -146,22 +194,55 @@ fun App(prefs: Prefs, onKeepOn: (Boolean) -> Unit) {
         }
     }
 
-    if (settings) {
-        BackHandler(enabled = prefs.token != null) { settings = false }
-        SettingsScreen(prefs, error, onKeepOn, onPick = if (BuildConfig.CONTROL && devices != null) ({ settings = false; picker = true }) else null) {
-            error = null; settings = false; reload++
+    var camera by remember { mutableStateOf(false) }
+    var camBell by remember { mutableStateOf(false) }
+    var bell by remember { mutableStateOf(false) }
+    // Meldungen in der App, falls der Dienst nicht ueber anderen Apps einblenden darf
+    var banner by remember { mutableStateOf<Alert?>(null) }
+    LaunchedEffect(Unit) {
+        AlertBus.flow.collect { a ->
+            banner = a
+            if (a.isBell) { camBell = true; camera = true }
         }
-    } else if (picker && devices != null) {
-        BackHandler { picker = false }
-        PickerScreen(prefs, devices!!) { picker = false }
-    } else if (BuildConfig.CONTROL) {
-        ControlScreen(prefs, devices, error, updated, onSettings = { settings = true }, act = act)
-    } else {
-        MainScreen(
-            prefs, devices, error, updated,
-            onSettings = { settings = true },
-            onToggle = { d -> act { it.toggle(d.id) } },
-        )
+    }
+    LaunchedEffect(banner) { if (banner != null) { delay(15_000); banner = null } }
+
+    Box(Modifier.fillMaxSize()) {
+        if (settings) {
+            BackHandler(enabled = prefs.token != null) { settings = false }
+            SettingsScreen(prefs, error, onKeepOn,
+                onPick = if (BuildConfig.CONTROL && devices != null) ({ settings = false; picker = true }) else null,
+                onBell = if (!BuildConfig.CONTROL && devices != null) ({ settings = false; bell = true }) else null,
+            ) {
+                error = null; settings = false; reload++
+            }
+        } else if (picker && devices != null) {
+            BackHandler { picker = false }
+            PickerScreen(prefs, devices!!) { picker = false }
+        } else if (bell && devices != null) {
+            BackHandler { bell = false }
+            BellScreen(prefs, devices!!) { bell = false }
+        } else if (camera) {
+            BackHandler { camera = false }
+            CameraScreen(prefs, camBell) { camera = false; camBell = false }
+        } else if (BuildConfig.CONTROL) {
+            ControlScreen(prefs, devices, error, updated, onSettings = { settings = true }, act = act)
+        } else {
+            MainScreen(
+                prefs, devices, error, updated,
+                onSettings = { settings = true },
+                onCamera = { camera = true },
+                onToggle = { d -> act { it.toggle(d.id) } },
+            )
+        }
+        banner?.let { a ->
+            Column(Modifier.align(Alignment.TopEnd).padding(top = 90.dp, end = 48.dp).width(480.dp)
+                .background(CARD.copy(alpha = 0.96f), RoundedCornerShape(16.dp)).border(2.dp, if (a.isBell) YELLOW else GREEN, RoundedCornerShape(16.dp))
+                .padding(horizontal = 20.dp, vertical = 14.dp)) {
+                Text(if (a.isBell) "🔔 Klingel" else a.name.ifEmpty { "Pagurus" }, color = if (a.isBell) YELLOW else GREEN, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(a.text, color = TXT, fontSize = 20.sp)
+            }
+        }
     }
 }
 
@@ -169,9 +250,9 @@ fun App(prefs: Prefs, onKeepOn: (Boolean) -> Unit) {
 @Composable
 fun MainScreen(
     prefs: Prefs, devices: List<Device>?, error: String?, updated: Long,
-    onSettings: () -> Unit, onToggle: (Device) -> Unit,
+    onSettings: () -> Unit, onCamera: () -> Unit, onToggle: (Device) -> Unit,
 ) {
-    var tab by remember { mutableStateOf(prefs.tab.coerceIn(0, 1)) }
+    var tab by remember { mutableStateOf(prefs.tab.coerceIn(0, 2)) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
 
@@ -180,7 +261,7 @@ fun MainScreen(
             Text("Pagurus", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT)
             Spacer(Modifier.width(32.dp))
             TabRow(selectedTabIndex = tab) {
-                listOf("Räume", "Temperaturen").forEachIndexed { i, t ->
+                listOf("Übersicht", "Räume", "Temperaturen").forEachIndexed { i, t ->
                     Tab(selected = tab == i, onFocus = { tab = i; prefs.tab = i }) {
                         Text(t, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
                     }
@@ -197,6 +278,8 @@ fun MainScreen(
             Spacer(Modifier.width(20.dp))
             Text(SimpleDateFormat("HH:mm", Locale.GERMANY).format(Date(now)), fontSize = 28.sp, color = TXT)
             Spacer(Modifier.width(16.dp))
+            OutlinedButton(onClick = onCamera) { Text("📷", fontSize = 18.sp) }
+            Spacer(Modifier.width(8.dp))
             OutlinedButton(onClick = onSettings) { Text("⚙", fontSize = 18.sp) }
         }
         Spacer(Modifier.height(16.dp))
@@ -206,6 +289,8 @@ fun MainScreen(
                 Text(error ?: "Lade Geräte …", color = DIM, fontSize = 22.sp)
             }
         } else if (tab == 0) {
+            Overview(list)
+        } else if (tab == 1) {
             RoomsGrid(list.filter { !it.hiddenInList }, prefs.allowSwitch, onToggle)
         } else {
             TempGrid(list.filter { it.temperature != null && !it.hiddenInList })
@@ -401,7 +486,10 @@ fun valuesOf(d: Device): String {
 
 // ======================= Einstellungen =======================
 @Composable
-fun SettingsScreen(prefs: Prefs, initialError: String?, onKeepOn: (Boolean) -> Unit, onPick: (() -> Unit)?, onDone: () -> Unit) {
+fun SettingsScreen(
+    prefs: Prefs, initialError: String?, onKeepOn: (Boolean) -> Unit, onPick: (() -> Unit)?, onBell: (() -> Unit)? = null,
+    onDone: () -> Unit,
+) {
     var url by remember { mutableStateOf(prefs.url) }
     var user by remember { mutableStateOf(prefs.user) }
     var pw by remember { mutableStateOf("") }
@@ -413,8 +501,8 @@ fun SettingsScreen(prefs: Prefs, initialError: String?, onKeepOn: (Boolean) -> U
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
 
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(Modifier.width(560.dp)) {
+    Row(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 24.dp), horizontalArrangement = Arrangement.spacedBy(48.dp, Alignment.CenterHorizontally)) {
+        Column(Modifier.width(520.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
             Text(if (BuildConfig.CONTROL) "Pagurus Licht & Rollos" else "Pagurus Cloud verbinden", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT)
             Spacer(Modifier.height(20.dp))
             Field("Adresse", url, { url = it }, KeyboardType.Uri, Modifier.focusRequester(first))
@@ -453,6 +541,62 @@ fun SettingsScreen(prefs: Prefs, initialError: String?, onKeepOn: (Boolean) -> U
             Spacer(Modifier.height(20.dp))
             Text("Version ${BuildConfig.VERSION_NAME}", color = DIM, fontSize = 12.sp)
         }
+        if (!BuildConfig.CONTROL) AlertSettings(prefs, onBell)
+    }
+}
+
+/** Rechte Spalte der Anzeige-App: Kamera, Einblendungen, Klingel. */
+@Composable
+fun AlertSettings(prefs: Prefs, onBell: (() -> Unit)?) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var camIdx by remember { mutableStateOf(0) }
+    var name by remember(camIdx) { mutableStateOf(prefs.cam(camIdx).name) }
+    var host by remember(camIdx) { mutableStateOf(prefs.cam(camIdx).host) }
+    var cu by remember(camIdx) { mutableStateOf(prefs.cam(camIdx).user) }
+    var cp by remember(camIdx) { mutableStateOf(prefs.cam(camIdx).pass) }
+    var notify by remember { mutableStateOf(prefs.notify) }
+    var msg by remember { mutableStateOf<String?>(null) }
+    val overlayOk = android.os.Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(ctx)
+    val save = { prefs.setCam(camIdx, Cam(name.trim().ifEmpty { "Kamera ${camIdx + 1}" }, host.trim(), cu.trim(), cp)) }
+    Column(Modifier.width(520.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
+        Text("Kameras & Meldungen", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = TXT)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            (0..1).forEach { i ->
+                val label = prefs.cam(i).name.ifEmpty { "Kamera ${i + 1}" } + if (i == 0) " 🔔" else ""
+                if (i == camIdx) Button(onClick = {}) { Text(label) } else OutlinedButton(onClick = { camIdx = i; msg = null }) { Text(label) }
+            }
+        }
+        Text("Kamera 1 erscheint beim Klingeln.", color = DIM, fontSize = 13.sp)
+        Spacer(Modifier.height(10.dp))
+        Field("Name", name, { name = it })
+        Field("IP der Reolink (oder volle Bild-Adresse)", host, { host = it }, KeyboardType.Uri)
+        Field("Benutzer", cu, { cu = it })
+        Field("Passwort", cp, { cp = it }, KeyboardType.Password, password = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = { save(); msg = "${name.ifEmpty { "Kamera" }} gespeichert" }) { Text("Speichern") }
+            OutlinedButton(onClick = {
+                save()
+                AlertService.start(ctx, AlertService.ACTION_TEST_BELL)
+                msg = if (overlayOk) "Test: Klingel wird eingeblendet" else "Test läuft – Einblenden über anderen Apps ist nicht erlaubt"
+            }) { Text("Klingel testen") }
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = {
+                notify = !notify; prefs.notify = notify
+                if (notify) AlertService.start(ctx) else AlertService.stop(ctx)
+            }) { Text("Meldungen einblenden: " + if (notify) "an" else "aus") }
+            if (onBell != null) OutlinedButton(onClick = onBell) { Text("Klingel einrichten …") }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            if (overlayOk) "Einblenden über anderen Apps: erlaubt"
+            else "Einblenden über anderen Apps: nicht erlaubt – Meldungen erscheinen nur in dieser App.\n" +
+                "Freigeben: adb shell appops set de.pagurus.tv SYSTEM_ALERT_WINDOW allow",
+            color = if (overlayOk) DIM else YELLOW, fontSize = 13.sp,
+        )
+        msg?.let { Spacer(Modifier.height(10.dp)); Text(it, color = DIM, fontSize = 15.sp) }
     }
 }
 
