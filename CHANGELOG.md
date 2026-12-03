@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus Cloud 1.33.0
+- Neu: **Shelly Presence Gen4** (mmWave-Präsenzmelder, Original-Firmware über MQTT): die Hauptzone erscheint als
+  Bewegung/ruhig mit Anzahl Personen, dazu die Helligkeit (dunkel/dämmrig/hell bzw. Lux). Auch in den TV-Apps.
+  Regeln: Ereignis `motion` / `no_motion` (Hauptzone), weitere Zonen `presencezone:201.motion`, dazu `enter`, `leave`.
+- BLU über Gateway: Modell wird jetzt auch dann erkannt, wenn der Shelly die Attribute nur ohne `include` liefert.
+
 ## Pagurus OS 1.21.1
 - Neu: **Midea/Dimstal-Klima am ESP32-S3 Mini** (`hermit-midea-esp32s3`, 4 MB Flash): gleiche Funktionen wie
   die C3-Variante, Anlage an den Pins TX (GPIO43) / RX (GPIO44), USB als Konsole. Komplettabbild

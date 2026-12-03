@@ -81,9 +81,8 @@ def _refresh(gw):
     try:
         comps, off = [], 0
         while True:
-            try:
-                r = BUS.rpc(gw, "Shelly.GetComponents", {"dynamic_only": True, "include": ["config", "status"],
-                                                         "offset": off})
+            try:                                 # ohne include: config, status und attrs (Modell)
+                r = BUS.rpc(gw, "Shelly.GetComponents", {"dynamic_only": True, "offset": off})
             except Exception:
                 r = BUS.rpc(gw, "Shelly.GetComponents", {"offset": off})
             part = r.get("components") or []

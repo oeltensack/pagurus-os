@@ -12,6 +12,7 @@ import paho.mqtt.client as mqtt
 import blu
 import cameras
 import nuki
+import presence
 import roomctl
 import engine
 import shade
@@ -206,6 +207,12 @@ class Bus:
                 set_status(self.chan_row(dev, comp), comp, d, live=live)
             elif comp.startswith(SENSOR_COMPS):
                 shade.sensor(dev, comp, d)
+                if comp.startswith("illuminance:"):
+                    presence.illuminance(dev, d)
+                if live:
+                    seen(dev)
+            elif comp.startswith("presencezone:"):
+                presence.zone(dev, comp, d, live=live)
                 if live:
                     seen(dev)
             elif comp.startswith("bthome"):
@@ -236,6 +243,10 @@ class Bus:
                         set_status(row_id(dev, k), k, v, merge=True)
                     elif isinstance(v, dict) and k.startswith(SENSOR_COMPS):
                         shade.sensor(dev, k, v)
+                        if k.startswith("illuminance:"):
+                            presence.illuminance(dev, v)
+                    elif isinstance(v, dict) and k.startswith("presencezone:"):
+                        presence.zone(dev, k, v)
                     elif isinstance(v, dict) and k.startswith("bthome"):
                         blu.status(dev, k, v)
                     elif isinstance(v, dict) and k.startswith("tuyable:"):
