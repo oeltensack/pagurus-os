@@ -185,7 +185,8 @@ top = f"Pagurus-Werkzeug-{wv}"
 with zipfile.ZipFile(dist / f"{top}.zip", "w", zipfile.ZIP_DEFLATED) as z:
     for f in ("Pagurus-Werkzeug.pyw", "Pagurus-Flasher.pyw", "Pagurus-Scanner.pyw", "LICENSE"):
         z.write(ROOT / f, f"{top}/{f}")
-    for f in ("pagurus_werkzeug.py", "pagurus_flash.py", "pagurus_flash_gui.py", "pagurus_scanner.py", "build_exe.bat"):
+    for f in ("pagurus_werkzeug.py", "pagurus_flash.py", "pagurus_flash_gui.py", "pagurus_scanner.py", "build_exe.bat",
+              "build_werkzeug.bat"):
         z.write(ROOT / "tools" / f, f"{top}/tools/{f}")
     for f in sorted((ROOT / "tools" / "web").iterdir()):
         z.write(f, f"{top}/tools/web/{f.name}")

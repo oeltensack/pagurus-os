@@ -35,7 +35,7 @@ else:
 sys.path.insert(0, str(HERE))
 import pagurus_scanner as ps  # noqa: E402
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 RAW = "https://raw.githubusercontent.com/riffos-dev/pagurus/main/"
 PORT = 8270
 UA = f"PagurusWerkzeug/{VERSION}"
@@ -502,6 +502,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.send(403, "nur lokal", "text/plain")
             if u.path in ("/", "/index.html"):
                 return self.send_file(WEB / "werkzeug.html", "text/html; charset=utf-8")
+            if u.path == "/favicon.ico":
+                return self.send_file(WEB / "pagurus.ico", "image/x-icon")
             if u.path == "/esptool.js":
                 return self.send_file(WEB / "esptool-js-0.6.1.js", "text/javascript; charset=utf-8")
             if u.path == "/api/info":
@@ -573,15 +575,33 @@ def default_ranges_text():
 
 
 def launch_gen1_flasher():
+    """Startet den WLAN-Flasher in eigenem Prozess (EXE: dieselbe Datei mit --gen1)."""
     if getattr(sys, "frozen", False):
-        exe = ROOT / "Pagurus-Flasher.exe"
-        if not exe.exists():
-            raise RuntimeError("Pagurus-Flasher.exe liegt nicht neben dem Werkzeug")
-        subprocess.Popen([str(exe)], cwd=str(ROOT))
+        subprocess.Popen([sys.executable, "--gen1"], cwd=str(ROOT))
         return
     py = pathlib.Path(sys.executable)
     pyw = py.with_name("pythonw.exe")
-    subprocess.Popen([str(pyw if pyw.exists() else py), str(HERE / "pagurus_flash_gui.py")], cwd=str(ROOT))
+    subprocess.Popen([str(pyw if pyw.exists() else py), str(HERE / "pagurus_werkzeug.py"), "--gen1"], cwd=str(ROOT))
+
+
+def run_gen1():
+    """Pagurus Flasher (WLAN-Umstieg) mit frischer ESP8266-Firmware aus GitHub; ohne Internet bin/ daneben."""
+    import pagurus_flash as hf
+    import pagurus_flash_gui
+    try:
+        m = FW.get_manifest(fresh=True)
+        names = {"hermit-loader.bin.gz"}
+        for v, f in (m.get("files") or {}).items():
+            if v.startswith("hermit-") and "esp32" not in v:
+                names.add(f["url"].split("/", 1)[1])
+                if f.get("loader"):
+                    names.add(f["loader"].split("/", 1)[1])
+        dirs = {FW.file(n).parent for n in sorted(names)}
+        if len(dirs) == 1:
+            hf.BIN_DIR = dirs.pop()
+    except Exception as e:
+        log("Firmware für den WLAN-Flasher nicht geladen, nehme bin/:", e)
+    pagurus_flash_gui.main()
 
 
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
@@ -610,7 +630,10 @@ def main():
     ap.add_argument("--local", action="store_true", help="mit --cli-update: gleich über den PC (lokaler Spiegel)")
     ap.add_argument("--password", default="")
     ap.add_argument("--parallel", type=int, default=1)
+    ap.add_argument("--gen1", action="store_true", help="nur den WLAN-Flasher (Umstieg Gen1) öffnen")
     a = ap.parse_args()
+    if a.gen1:
+        return run_gen1()
     if a.cli_update:
         return cli_update(a)
     try:
