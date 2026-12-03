@@ -1,5 +1,9 @@
 # Änderungen
 
+## Pagurus Cloud 1.35.1
+- Oberfläche mit mehr Kontrast: hellere Neben-Texte (z. B. „1 von 6 an“, „7 Geräte“), dunklerer Seitenhintergrund,
+  deutlichere Rahmen um Räume, Karten und Geräte. Raumfarben bleiben unverändert.
+
 ## Pagurus Cloud 1.35.0
 - Neu: **Neue Pagurus-Geräte einbinden (Adopt)**: Die Cloud sucht alle 10 Minuten (und auf Knopfdruck) in den
   eingestellten Netzen (Standard `192.168.3.0/24`) nach Pagurus-Geräten, die noch nicht verbunden sind – z. B. frisch
