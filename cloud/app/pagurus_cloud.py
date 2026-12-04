@@ -42,6 +42,7 @@ import nuki
 import portal
 import roomctl
 import shade
+import vision
 import winopen
 from bus import BUS, check_offline, seen, set_status
 from core import (DATA, dev_name, KEEP_POWER_DAYS, OFFLINE_AFTER, TZ, alert, now_local, price_eur_kwh, q, qid,
@@ -282,6 +283,7 @@ def startup():
     cameras.start()
     adopt.start()
     matter.start(BUS)
+    vision.start()
     scripts.start(BUS)
     demo.start()                                # nur mit DEMO=1: simulierte Geraete
     threading.Thread(target=watchdog, daemon=True).start()
@@ -295,6 +297,7 @@ app.include_router(cameras.router)
 app.include_router(scripts.router)
 app.include_router(adopt.router)
 app.include_router(matter.router)
+app.include_router(vision.router)
 
 
 @app.get("/")

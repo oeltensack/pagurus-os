@@ -1,0 +1,6 @@
+# Optional: Erkennung in Kamerabildern (Gesichter, QR-Codes, Kennzeichen) – vision.py.
+# Ohne diese Pakete laeuft die Cloud normal, die Erkennung zeigt dann "OpenCV fehlt".
+numpy>=1.26
+opencv-python-headless>=4.10
+onnxruntime>=1.18
+fast-alpr==0.4.*

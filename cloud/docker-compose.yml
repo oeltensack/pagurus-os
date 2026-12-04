@@ -18,7 +18,10 @@ services:
       - mosquitto-data:/mosquitto/data
 
   cloud:
-    build: ./app
+    build:
+      context: ./app
+      args:
+        VISION: ${VISION:-1}       # Erkennung (Gesichter/QR/Kennzeichen); 0 = ohne OpenCV/ONNX bauen
     image: pagurus-cloud:latest
     container_name: pagurus-cloud
     restart: unless-stopped

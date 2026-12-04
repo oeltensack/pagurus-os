@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 D.Koch – Pagurus OS
-"""Kameras (Reolink, HTTP-API) und Klingel.
+"""Kameras (Reolink, HTTP-API, oder beliebige Kamera per Standbild-URL, MJPEG oder RTSP) und Klingel.
+
+Andere Kameras (kind "url"): ESP32-CAM (http://IP/capture), MJPEG-Stream (http://IP:81/stream), RTSP
+(rtsp://benutzer:passwort@IP:554/…, braucht OpenCV). Benutzer/Passwort fuer HTTP per Basic oder Digest.
+Keine eigene Bewegungserkennung – dafuer gibt es vision.py (Gesichter, QR-Codes, Kennzeichen).
 
 Kameras: Die Cloud meldet sich mit Benutzer/Passwort aus den Einstellungen an (Token), fragt im Sekundentakt
 GetMdState/GetAiState (Bewegung, Person, Fahrzeug, Tier) und holt Standbilder (cmd=Snap). Zugangsdaten bleiben in der
@@ -92,8 +96,137 @@ def public(c):
 def admin_view(c):
     v = {k: c.get(k) for k in ("id", "name", "host", "port", "proto", "user", "channel", "push_motion",
                                 "push_kinds", "cooldown_s")}
+    v["kind"] = kind(c)
+    v["url"] = _url_safe(c.get("url") or "")
     v["pass_set"] = bool(c.get("password"))
     return v
+
+
+def kind(c):
+    return "url" if c.get("kind") == "url" else "reolink"
+
+
+def _url_safe(u):
+    """URL ohne Passwort (fuer Anzeige)."""
+    try:
+        p = urllib.parse.urlsplit(u)
+        if p.password:
+            net = f"{p.username}:***@{p.hostname}" + (f":{p.port}" if p.port else "")
+            return urllib.parse.urlunsplit((p.scheme, net, p.path, p.query, p.fragment))
+    except ValueError:
+        pass
+    return u
+
+
+# ======================= Andere Kameras (URL) =======================
+def _http_open(c, url, timeout=8):
+    p = urllib.parse.urlsplit(url)
+    user, pw = c.get("user") or "", c.get("password") or ""
+    if p.username:                                  # Zugangsdaten in der URL haben Vorrang
+        user, pw = urllib.parse.unquote(p.username), urllib.parse.unquote(p.password or "")
+        net = p.hostname + (f":{p.port}" if p.port else "")
+        url = urllib.parse.urlunsplit((p.scheme, net, p.path, p.query, p.fragment))
+    handlers = [urllib.request.HTTPSHandler(context=_SSL)]
+    if user:
+        mgr = urllib.request.HTTPPasswordMgrWithDefaultRealm()
+        mgr.add_password(None, url, user, pw)
+        handlers += [urllib.request.HTTPDigestAuthHandler(mgr), urllib.request.HTTPBasicAuthHandler(mgr)]
+    return urllib.request.build_opener(*handlers).open(url, timeout=timeout)
+
+
+def _first_jpeg(resp, limit=8 << 20):
+    """Erstes vollstaendiges JPEG aus einem MJPEG-Stream (multipart/x-mixed-replace)."""
+    buf = b""
+    while len(buf) < limit:
+        chunk = resp.read1(65536) if hasattr(resp, "read1") else resp.read(16384)
+        if not chunk:
+            break
+        buf += chunk
+        a = buf.find(b"\xff\xd8")
+        if a >= 0:
+            e = buf.find(b"\xff\xd9", a + 2)
+            if e >= 0:
+                return buf[a:e + 2]
+    raise RuntimeError("kein Bild im Stream")
+
+
+class _Rtsp:
+    """Liest einen RTSP-Stream dauerhaft (OpenCV/FFmpeg) und haelt das neueste Bild bereit.
+    Beendet sich, wenn 60 s lang niemand ein Bild wollte."""
+    def __init__(self, url):
+        self.url, self.jpeg, self.ts, self.err, self.want = url, None, 0, "", time.time()
+        self.cond = threading.Condition()
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self):
+        try:
+            import cv2
+        except ImportError:
+            self.err = "RTSP braucht OpenCV (opencv-python-headless)"
+            return
+        cap = None
+        try:
+            while time.time() - self.want < 60:
+                if cap is None:
+                    cap = cv2.VideoCapture(self.url, cv2.CAP_FFMPEG)
+                    if not cap.isOpened():
+                        self.err = "RTSP-Stream nicht erreichbar"
+                        cap = None
+                        time.sleep(5)
+                        continue
+                ok, frame = cap.read()
+                if not ok:
+                    self.err = "RTSP-Stream abgebrochen"
+                    cap.release()
+                    cap = None
+                    time.sleep(2)
+                    continue
+                if time.time() - self.ts >= 0.25:     # hoechstens 4 Bilder/s kodieren, Rest nur lesen
+                    ok, enc = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 85])
+                    if ok:
+                        with self.cond:
+                            self.jpeg, self.ts, self.err = enc.tobytes(), time.time(), ""
+                            self.cond.notify_all()
+        finally:
+            if cap is not None:
+                cap.release()
+
+    def get(self, timeout=10):
+        self.want = time.time()
+        fresh = lambda: self.jpeg and time.time() - self.ts <= 5  # noqa: E731
+        with self.cond:
+            if not fresh():
+                self.cond.wait_for(fresh, timeout)
+            if not fresh():
+                raise RuntimeError(self.err or "kein Bild vom RTSP-Stream")
+            return self.jpeg
+
+    def alive(self):
+        return time.time() - self.want < 55
+
+
+_rtsp = {}
+
+
+def _url_snapshot(c):
+    url = c.get("url") or ""
+    if url.lower().startswith("rtsp"):
+        r = _rtsp.get(c["id"])
+        if not r or r.url != url or not r.alive():
+            r = _rtsp[c["id"]] = _Rtsp(url)
+        return r.get()
+    with _http_open(c, url) as resp:
+        ct = (resp.headers.get("Content-Type") or "").lower()
+        data = _first_jpeg(resp) if "multipart" in ct else resp.read(16 << 20)
+    if data[:2] != b"\xff\xd8":
+        try:                                        # PNG o. a. -> JPEG
+            from PIL import Image
+            out = io.BytesIO()
+            Image.open(io.BytesIO(data)).convert("RGB").save(out, "JPEG", quality=85)
+            return out.getvalue()
+        except Exception:
+            raise RuntimeError("Kamera liefert kein Bild")
+    return data
 
 
 # ======================= Reolink-API =======================
@@ -150,6 +283,8 @@ def api(c, cmds, retry=True):
 
 
 def snapshot(c, retry=True):
+    if kind(c) == "url":
+        return _url_snapshot(c)
     s = _session(c)
     url = (f"{s['base']}/cgi-bin/api.cgi?cmd=Snap&channel={int(c.get('channel') or 0)}"
            f"&rs={secrets.token_hex(4)}&token={s['token']}")
@@ -300,8 +435,30 @@ def _motion(c, active, kinds):
             push_photo("Kamera", text, img, 4)
 
 
+def _poll_url(c):
+    """Andere Kamera: nur erreichbar ja/nein (Bild alle paar Sekunden, nutzt den Bild-Zwischenspeicher)."""
+    import bus
+    st = _state.setdefault(c["id"], {})
+    try:
+        snap_cached(c["id"], 0, 4.5)
+        if st.get("err"):
+            print(f"Kamera {c['id']}: wieder erreichbar", flush=True)
+        st["err"] = ""
+        st["model"] = c.get("model") or "IP-Kamera"
+        bus.seen(c["id"])
+        time.sleep(4)
+    except Exception as e:
+        if not st.get("err"):
+            print(f"Kamera {c['id']}: {e}", flush=True)
+        st["err"] = str(e)
+        bus.seen(c["id"], online=False)
+        time.sleep(10)
+
+
 def _poll_one(c):
     import bus
+    if kind(c) == "url":
+        return _poll_url(c)
     st = _state.setdefault(c["id"], {})
     try:
         ch = int(c.get("channel") or 0)
@@ -374,8 +531,10 @@ def _ensure_threads():
 def _register(c):
     import bus
     bus.ensure(c["id"])
-    q("UPDATE devices SET comp=?, app='Reolink', gen=0, ip=?, name=COALESCE(NULLIF(name,''), ?), "
-      "model=COALESCE(model, 'Reolink') WHERE id=?", (COMP, c["host"], c["name"], c["id"]))
+    app = "Reolink" if kind(c) == "reolink" else "Kamera"
+    q("UPDATE devices SET comp=?, app=?, gen=0, ip=?, name=COALESCE(NULLIF(name,''), ?), "
+      "model=COALESCE(model, ?) WHERE id=?",
+      (COMP, app, c["host"], c["name"], "Reolink" if app == "Reolink" else "IP-Kamera", c["id"]))
 
 
 # ======================= Klingel =======================
@@ -454,18 +613,42 @@ def _num(v, d, lo, hi):
 
 
 def _clean_cam(d, old):
+    if d.get("kind") == "url":
+        return _clean_url_cam(d, old)
     host = str(d.get("host") or "").strip()
     host = re.sub(r"^https?://", "", host).strip("/")
     if not host or not re.fullmatch(r"[A-Za-z0-9.\-]+", host):
         raise HTTPException(400, "IP-Adresse bzw. Hostname der Kamera fehlt oder ist ungültig")
     name = str(d.get("name") or "").strip() or host
     c = dict(old or {})
+    c.pop("kind", None)
+    c.pop("url", None)
     c.update(name=name, host=host, port=_num(d.get("port"), 0, 0, 65535) or None,
              proto=d.get("proto") if d.get("proto") in ("http", "https") else "auto",
              user=str(d.get("user") or "admin").strip(), channel=_num(d.get("channel"), 0, 0, 15),
              push_motion=bool(d.get("push_motion")),
              push_kinds=[k for k in (d.get("push_kinds") or ["person", "vehicle"]) if k in AI_TEXT],
              cooldown_s=_num(d.get("cooldown_s"), 120, 10, 86400))
+    if d.get("password") is not None:
+        c["password"] = str(d["password"])
+    return c
+
+
+def _clean_url_cam(d, old):
+    url = str(d.get("url") or "").strip()
+    old_url = (old or {}).get("url") or ""
+    if "***@" in url and old_url and _url_safe(old_url) == url:
+        url = old_url                               # Passwort in der URL unveraendert
+    try:
+        p = urllib.parse.urlsplit(url)
+        host = p.hostname or ""
+    except ValueError:
+        p, host = None, ""
+    if not p or p.scheme.lower() not in ("http", "https", "rtsp", "rtsps") or not host:
+        raise HTTPException(400, "Adresse der Kamera fehlt oder ist ungültig (http://…, https://… oder rtsp://…)")
+    c = dict(old or {})
+    c.update(kind="url", url=url, host=host, name=str(d.get("name") or "").strip() or host,
+             user=str(d.get("user") or "").strip(), push_motion=False)
     if d.get("password") is not None:
         c["password"] = str(d["password"])
     return c
@@ -489,6 +672,9 @@ async def camera_save(request: Request):
         lst = [c if x["id"] == c["id"] else x for x in lst]
     set_setting("cameras", lst)
     _sess.pop(c["id"], None)
+    _rtsp.pop(c["id"], None)
+    for k in [k for k in _snap if k[0] == c["id"]]:
+        _snap.pop(k, None)
     _state.get(c["id"], {}).pop("model", None)
     _register(c)
     if old and old.get("name") != c["name"]:
@@ -504,6 +690,7 @@ def camera_delete(cid: str, request: Request):
     set_setting("doorbells", [{**b, "cams": [x for x in b.get("cams", []) if x != cid]} for b in bells()])
     q("DELETE FROM devices WHERE id=?", (cid,))
     _sess.pop(cid, None)
+    _rtsp.pop(cid, None)
     for k in [k for k in _snap if k[0] == cid]:
         _snap.pop(k, None)
     return {"ok": True}
@@ -518,6 +705,22 @@ async def camera_test(request: Request):
     c = _clean_cam(d, old)
     c["id"] = "_test"
     _sess.pop("_test", None)
+    if kind(c) == "url":
+        _rtsp.pop("_test", None)
+        try:
+            img = await asyncio.to_thread(snapshot, c)
+        except Exception as e:
+            raise HTTPException(502, f"Kamera: {e}")
+        finally:
+            _rtsp.pop("_test", None)
+        size = ""
+        try:
+            from PIL import Image
+            im = Image.open(io.BytesIO(img))
+            size = f"{im.width}×{im.height}, "
+        except Exception:
+            pass
+        return {"model": "IP-Kamera", "name": "", "firmware": f"Bild {size}{len(img) // 1024} KB", "serial": ""}
     try:
         info = await asyncio.to_thread(device_info, c)
         await asyncio.to_thread(snapshot, c)
