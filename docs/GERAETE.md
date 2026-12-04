@@ -161,7 +161,26 @@ gleich bleibt – 2700 K nur warm, 6500 K nur kalt, dazwischen gemischt. Gamma 2
 - **Nach Einschalten am Wandschalter:** an (Standard), aus oder letzter Zustand
 - Helligkeit und Farbtemperatur werden gespeichert (verzögert, um den Flash zu schonen)
 - **Warm-/Kaltkanal tauschen**, falls die Farben vertauscht sind
+- **Nachtmodus** wie beim Dimmer 2 (ab 1.25.0)
 - Die Duo RGBW (`SHCB-1`) ist eine andere Hardware und wird nicht unterstützt
+
+---
+
+## Shelly RGBW2
+
+LED-Controller `SHRGBW2` (12/24 V) im **Farbmodus**: ein Licht mit RGB + Weiß, Komponente `rgbw:0` wie die
+Shelly Plus RGBW PM (siehe [API.md](API.md#rgbw-shelly-rgbw2-farbmodus)). Firmware `pagurus-rgbw2`.
+
+| | |
+|---|---|
+| PWM (1 kHz, Gamma 2,2) | Rot GPIO12, Grün GPIO15, Blau GPIO14, Weiß GPIO4 |
+| Eingang SW | GPIO5 (`input:0`), Modus wie Schalter: folgen, umschalten, Taster, getrennt |
+| Taster auf der Platine | GPIO13, 10 s halten = WLAN zurücksetzen |
+
+- Weboberfläche: Helligkeit, Farbwähler, Weiß-Regler, Nachtmodus, Überblendzeit
+- Die Strommessung der RGBW2 (Shunt am ADC) ist sehr ungenau und wird nicht ausgewertet
+- Der Weißmodus (4 getrennte Kanäle) ist noch nicht umgesetzt
+- Umstieg von der Original-Firmware mit dem Flasher (mg2tasmota-Paket `ShellyRGBW2`)
 
 ---
 

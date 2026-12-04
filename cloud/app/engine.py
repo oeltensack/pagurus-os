@@ -490,7 +490,7 @@ def restore_backup(bid, dev, with_hooks=True):
         step("System (Name, Zeit, LED)", "Sys.SetConfig", {"config": sc})
     for key, c in cfg.items():
         kind, _, cid = key.partition(":")
-        m = {"switch": "Switch", "cct": "CCT", "light": "Light", "cover": "Cover", "input": "Input"}.get(kind)
+        m = {"switch": "Switch", "cct": "CCT", "rgbw": "RGBW", "light": "Light", "cover": "Cover", "input": "Input"}.get(kind)
         if m and cid.isdigit():
             step(f"{key}", f"{m}.SetConfig", {"id": int(cid), "config": _clean(c)})
     if with_hooks and data.get("hooks") is not None:

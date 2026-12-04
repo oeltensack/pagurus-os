@@ -52,6 +52,7 @@ USB_VARIANTS = [
     ("pagurus-plug", "ESP8266", "pagurus-plug.bin", "Shelly Plug (16 A)", 2),
     ("pagurus-plug-meter", "ESP8266", "pagurus-plug-meter.bin", "Shelly Plug – Messfirmware", 2),
     ("pagurus-duo", "ESP8266", "pagurus-duo.bin", "Shelly Duo", 2),
+    ("pagurus-rgbw2", "ESP8266", "pagurus-rgbw2.bin", "Shelly RGBW2 (Farbmodus)", 2),
     ("pagurus-dimmer2", "ESP8266", "pagurus-dimmer2.bin", "Shelly Dimmer 2", 2),
     ("pagurus-25", "ESP8266", "pagurus-25.bin", "Shelly 2.5 – Schalter", 2),
     ("pagurus-25-cover", "ESP8266", "pagurus-25-cover.bin", "Shelly 2.5 – Rollladen", 2),

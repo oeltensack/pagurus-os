@@ -53,7 +53,7 @@ def candidates(c=None):
     for r in q("SELECT * FROM devices WHERE hidden=0"):
         comp = r["comp"] or ""
         kind = comp.split(":")[0]
-        if kind not in ("switch", "light", "cct", "cover"):
+        if kind not in ("switch", "light", "cct", "rgbw", "cover"):
             continue
         st = json.loads(r["status"] or "{}")
         if st.get("meter_only"):
@@ -68,7 +68,7 @@ def candidates(c=None):
         if kind == "cover":
             d.update(type="cover", pos=st.get("current_pos"),
                      moving=st.get("state") if st.get("state") in ("opening", "closing") else "stopped")
-        elif kind in ("light", "cct"):
+        elif kind in ("light", "cct", "rgbw"):
             d.update(type="dimmer", on=bool(st.get("output")), level=st.get("brightness"))
         else:
             t = c["kind"].get(r["id"]) or ("light" if LIGHT_RE.search(name) else "plug")

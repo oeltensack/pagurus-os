@@ -27,7 +27,7 @@ MQTT_USER = os.environ.get("MQTT_USER", "")
 MQTT_PASS = os.environ.get("MQTT_PASS", "")
 SRC = "pagurus-cloud"
 OLD_SRC = "hermit-cloud"                 # bis Cloud 1.37 – Antworten/Matter-Bridge mit altem Namen weiter annehmen
-MAIN_COMPS = ("switch:", "cct:", "light:", "cover:", "climate:", "pm1:", "fan:")   # fan: Deckenventilator (Pagurus IR)
+MAIN_COMPS = ("switch:", "cct:", "rgbw:", "light:", "cover:", "climate:", "pm1:", "fan:")   # fan: Deckenventilator (Pagurus IR)
 METER_COMPS = ("pm1:",)                   # reine Messgeraete (Plus PM Mini, Mini PM G3): kein Schalten
 
 
@@ -271,7 +271,7 @@ class Bus:
         topics = set(self.topics.pop(dev, set()))
         topics |= {f"{dev}/online", f"{dev}/info", f"{dev}/status/sys", f"{dev}/status/wifi",
                    f"{dev}/status/mqtt", f"{dev}/status/switch:0", f"{dev}/status/switch:1",
-                   f"{dev}/status/input:0", f"{dev}/status/cover:0", f"{dev}/status/light:0", f"{dev}/status/cct:0",
+                   f"{dev}/status/input:0", f"{dev}/status/cover:0", f"{dev}/status/light:0", f"{dev}/status/cct:0", f"{dev}/status/rgbw:0",
                    f"{dev}/status/fan:0", f"{dev}/status/ir:0"}
         if self.connected:
             for t in topics:
@@ -427,8 +427,8 @@ class Bus:
             except Exception:
                 pass
             return res
-        m = {"switch": "Switch", "cct": "CCT", "light": "Light", "climate": "Climate", "fan": "Fan"}.get(kind, "Switch")
-        if brightness is not None and kind in ("light", "cct"):
+        m = {"switch": "Switch", "cct": "CCT", "rgbw": "RGBW", "light": "Light", "climate": "Climate", "fan": "Fan"}.get(kind, "Switch")
+        if brightness is not None and kind in ("light", "cct", "rgbw"):
             b = max(0, min(100, int(round(float(brightness)))))
             p = {"id": int(cid), "brightness": b} if b > 0 else {"id": int(cid), "on": False}
             if b > 0:

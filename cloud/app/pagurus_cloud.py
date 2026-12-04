@@ -446,9 +446,9 @@ async def dev_push(dev: str, request: Request):
     secs = float(r["push"] or 0) or 1.0
     comp = r["comp"] or "switch:0"
     kind, _, cid = comp.partition(":")
-    if kind not in ("switch", "light", "cct"):
+    if kind not in ("switch", "light", "cct", "rgbw"):
         raise HTTPException(400, "Kein Schaltausgang")
-    m = {"switch": "Switch", "light": "Light", "cct": "CCT"}[kind]
+    m = {"switch": "Switch", "light": "Light", "cct": "CCT", "rgbw": "RGBW"}[kind]
     res = await rpc_async(dev, f"{m}.Set", {"id": int(cid or 0), "on": True, "toggle_after": secs})
     try:
         set_status(dev, comp, await rpc_async(dev, f"{m}.GetStatus", {"id": int(cid or 0)}), merge=True)
