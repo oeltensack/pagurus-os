@@ -165,7 +165,7 @@ static const char* METHODS[] = {
   "Switch.Set", "Switch.Toggle", "Switch.GetStatus",
 #elif HAS_DIM
   "Light.Set", "Light.Toggle", "Light.GetStatus", "Light.GetConfig", "Light.SetConfig",
-  "Light.DimUp", "Light.DimDown", "Light.DimStop", "Light.ResetCounters", "Light.Calibrate", "Pagurus.Stm",
+  "Light.DimUp", "Light.DimDown", "Light.DimStop", "Light.ResetCounters", "Light.Calibrate", "Pagurus.Stm", "Pagurus.StmSend",
 #else
   "Switch.Set", "Switch.Toggle", "Switch.GetStatus", "Switch.GetConfig", "Switch.SetConfig",
 #if HAS_PM
@@ -1974,6 +1974,15 @@ void stmInfo(JsonObject o) {
   hex.trim();
   o["state_raw"] = hex;
   o["frames"] = stmd.frames; o["bad_frames"] = stmd.badFrames;
+  o["tables"] = stmd.tables;
+  JsonArray lg = o["log"].to<JsonArray>();
+  for (int i = 0; i < stmd.logCnt; i++) {
+    auto& e = stmd.log[(stmd.logPos + StmDimmer<HardwareSerial>::LOG_N - stmd.logCnt + i) % StmDimmer<HardwareSerial>::LOG_N];
+    String h = String(e.ms) + (e.tx ? " > " : " < ");
+    char b[8]; snprintf(b, sizeof b, "%02X/%u:", e.cmd, e.len); h += b;
+    for (int k = 0; k < e.n; k++) { snprintf(b, sizeof b, " %02X", e.d[k]); h += b; }
+    lg.add(h);
+  }
 }
 #endif
 #if IS_COVER
@@ -2616,6 +2625,22 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
 #endif
 #if HAS_DIM
   if (m == "pagurus.stm") { stmInfo(out.to<JsonObject>()); return 0; }
+  if (m == "pagurus.stmsend") {            // Diagnose: {cmd, data:"hex"} roh an den STM32, {tables}, {log_polls}
+    if (p["tables"].is<bool>()) stmd.tables = p["tables"];
+    if (p["log_polls"].is<bool>()) stmd.logPolls = p["log_polls"];
+    if (p["cmd"].is<int>()) {
+      String hx = p["data"] | "";
+      uint8_t buf[200]; uint8_t n = 0;
+      for (unsigned i = 0; i + 1 < hx.length() && n < sizeof buf; ) {
+        if (hx[i] == ' ') { i++; continue; }
+        buf[n++] = (uint8_t)strtoul(hx.substring(i, i + 2).c_str(), nullptr, 16); i += 2;
+      }
+      stmd.send((uint8_t)p["cmd"].as<int>(), buf, n);
+    }
+    if (p["settings"].is<bool>()) stmd.sendSettings(msPause);
+    delay(150); stmd.receive();
+    stmInfo(out.to<JsonObject>()); return 0;
+  }
   if (m.startsWith("switch.")) ERR(404, "Dimmer: Light.* verwenden (wie Shelly Dimmer Gen3)");
   if (m.startsWith("light.") && pid != 0) ERR(-103, "Ungültige id – Dimmer hat nur light:0");
   if (m == "light.set") {

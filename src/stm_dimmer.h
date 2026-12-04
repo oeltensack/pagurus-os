@@ -34,6 +34,11 @@ class StmDimmer {
   bool briValid = false;
   float pW = 0, vV = NAN, iA = NAN;     // Messwerte (ohne Korrekturfaktor)
   uint8_t pollRaw[24]; uint8_t pollLen = 0;
+  // Diagnose: die letzten Rahmen (Richtung, Befehl, bis 24 Byte Nutzdaten)
+  struct LogEntry { uint32_t ms; bool tx; uint8_t cmd, len, n; uint8_t d[24]; };
+  static const uint8_t LOG_N = 16;
+  LogEntry log[LOG_N]; uint8_t logPos = 0, logCnt = 0;
+  bool tables = true;                   // STOCK: Kalibriertabellen 0x30/0x31 mitsenden
   bool pwrFmt20 = false;                // STOCK: Leistung als W*20 (ab STM 2.63) statt Periodendauer
 
   // Einstellungen (werden nach Erkennung bzw. Aenderung gesendet)
@@ -52,6 +57,7 @@ class StmDimmer {
     io->write(h, 4);
     if (len) io->write(pl, len);
     io->write(t, 3);
+    addLog(true, cmd, pl, len);
     return cnt++;
   }
 
@@ -74,10 +80,12 @@ class StmDimmer {
       for (int i = 0; i < 6; i++) { p[i * 2] = (uint8_t)v[i]; p[i * 2 + 1] = (uint8_t)(v[i] >> 8); }
       send(0x20, p, 12); pause(15);
       // Kalibriertabelle (leer = linear); laut Analyse noetig, damit ein Wechsel der Dimmart greift
-      static uint8_t zero[200];
-      send(0x30, zero, 200); pause(25);
-      send(0x31, zero, 200); pause(25);
-      send(0x20, p, 12); pause(15);
+      if (tables) {
+        static uint8_t zero[200];
+        send(0x30, zero, 200); pause(25);
+        send(0x31, zero, 200); pause(25);
+        send(0x20, p, 12); pause(15);
+      }
     } else if (proto == OPEN) {
       uint16_t v[5] = {b, (uint16_t)(leading ? 1 : 2), 0, 0, 0};
       uint8_t p[10];
@@ -106,6 +114,7 @@ class StmDimmer {
           uint16_t got16 = ((uint16_t)rx[need - 3] << 8) | rx[need - 2];
           if (cs != got16 || rx[need - 1] != 0x04) { badFrames++; continue; }
           frames++; lastRxMs = clock(); online = true;
+          if (rx[2] != 0x10 || logPolls) addLog(false, rx[2], rx + 4, rx[3]);
           handle(rx[2], rx + 4, rx[3]);
           got = true;
         }
@@ -147,6 +156,14 @@ class StmDimmer {
 
   // Nach Neustart ohne Stromausfall: STM32 laeuft weiter, Einstellungen nicht erneut senden
   void keepState() { skipInit = true; }
+
+  bool logPolls = false;                // Abfragen 0x10 mitprotokollieren
+  void addLog(bool tx, uint8_t cmd, const uint8_t* pl, uint8_t len) {
+    if (cmd == 0x10 && !logPolls) return;
+    LogEntry& e = log[logPos]; logPos = (logPos + 1) % LOG_N; if (logCnt < LOG_N) logCnt++;
+    e.ms = clock ? clock() : 0; e.tx = tx; e.cmd = cmd; e.len = len; e.n = len > 24 ? 24 : len;
+    if (e.n) memcpy(e.d, pl, e.n);
+  }
 
   const char* protoName() const { return proto == STOCK ? "stock" : proto == OPEN ? "open" : "none"; }
 
