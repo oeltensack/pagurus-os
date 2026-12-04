@@ -165,7 +165,7 @@ static const char* METHODS[] = {
   "Switch.Set", "Switch.Toggle", "Switch.GetStatus",
 #elif HAS_DIM
   "Light.Set", "Light.Toggle", "Light.GetStatus", "Light.GetConfig", "Light.SetConfig",
-  "Light.DimUp", "Light.DimDown", "Light.DimStop", "Light.ResetCounters", "Light.Calibrate", "Pagurus.Stm",
+  "Light.DimUp", "Light.DimDown", "Light.DimStop", "Light.ResetCounters", "Light.Calibrate", "Pagurus.Stm", "Pagurus.StmSend",
 #else
   "Switch.Set", "Switch.Toggle", "Switch.GetStatus", "Switch.GetConfig", "Switch.SetConfig",
 #if HAS_PM
@@ -1667,8 +1667,14 @@ String resolveUrl(const String& base, const String& rel) {
 }
 
 // Oeffnet HTTP(S)-Verbindung; Client muss bis http.end() leben
+void tlsFreeRam();
 bool updOpen(HTTPClient& http, std::unique_ptr<WiFiClient>& cl, const String& url) {
   if (url.startsWith("https://")) {
+    // TLS braucht ca. 27 KB Heap (16 KB Empfangspuffer, Kontext, 6 KB BearSSL-Stack). Beim Dimmer 2 reichte das
+    // nicht – eine fehlgeschlagene Reservierung endete in einem Absturz (StoreProhibited). Darum vorher MQTT
+    // trennen (Puffer + TCP) und abbrechen statt abstuerzen, wenn es trotzdem nicht reicht.
+    tlsFreeRam();
+    if (ESP.getFreeHeap() < 27000 || ESP.getMaxFreeBlockSize() < 17500) return false;
     auto* sc = new BearSSL::WiFiClientSecure();
     sc->setInsecure();            // Zertifikat wird nicht geprueft – Integritaet ueber SHA-256
     sc->setBufferSizes(16384, 512);
@@ -1695,7 +1701,7 @@ bool updCheck() {
   JsonDocument d;
   for (int attempt = 1; ; attempt++) {
     HTTPClient http; std::unique_ptr<WiFiClient> cl;
-    if (!updOpen(http, cl, cfg.updUrl)) { updLastErr = "URL ungültig"; return false; }
+    if (!updOpen(http, cl, cfg.updUrl)) { updLastErr = "URL ungültig oder zu wenig RAM für HTTPS"; return false; }
     http.useHTTP10(true);                       // kein Chunked-Encoding im Datenstrom
     int code = http.GET();
     if (code == 200) {
@@ -1770,7 +1776,7 @@ String updInstall(const String& url, const String& sha) {
 String updFlash(const String& url, const String& sha) {
   updState = "downloading";
   HTTPClient http; std::unique_ptr<WiFiClient> cl;
-  if (!updOpen(http, cl, url)) { updState = "idle"; return "URL ungültig"; }
+  if (!updOpen(http, cl, url)) { updState = "idle"; return "URL ungültig oder zu wenig RAM für HTTPS"; }
   int code = http.GET();
   if (code != 200) { http.end(); updState = "idle"; return "Download: HTTP " + String(code); }
   int len = http.getSize();
@@ -1974,6 +1980,15 @@ void stmInfo(JsonObject o) {
   hex.trim();
   o["state_raw"] = hex;
   o["frames"] = stmd.frames; o["bad_frames"] = stmd.badFrames;
+  o["tables"] = stmd.tables;
+  JsonArray lg = o["log"].to<JsonArray>();
+  for (int i = 0; i < stmd.logCnt; i++) {
+    auto& e = stmd.log[(stmd.logPos + StmDimmer<HardwareSerial>::LOG_N - stmd.logCnt + i) % StmDimmer<HardwareSerial>::LOG_N];
+    String h = String(e.ms) + (e.tx ? " > " : " < ");
+    char b[8]; snprintf(b, sizeof b, "%02X/%u:", e.cmd, e.len); h += b;
+    for (int k = 0; k < e.n; k++) { snprintf(b, sizeof b, " %02X", e.d[k]); h += b; }
+    lg.add(h);
+  }
 }
 #endif
 #if IS_COVER
@@ -2066,7 +2081,12 @@ void sysStatus(JsonObject o) {
   } else { o["time"] = nullptr; o["unixtime"] = nullptr; }
   o["uptime"] = millis() / 1000;
   o["reset_reason"] = ESP.getResetReason();
-  o["ram_size"] = 81920; o["ram_free"] = ESP.getFreeHeap();
+  o["ram_size"] = 81920; o["ram_free"] = ESP.getFreeHeap(); o["ram_max_block"] = ESP.getMaxFreeBlockSize();
+  { rst_info* ri = ESP.getResetInfoPtr();
+    if (ri && ri->reason == REASON_EXCEPTION_RST) {
+      char b[48]; snprintf(b, sizeof b, "cause %u epc1 0x%08x addr 0x%08x", ri->exccause, ri->epc1, ri->excvaddr);
+      o["reset_info"] = b;
+    } }
   FSInfo fi; LittleFS.info(fi);
   o["fs_size"] = fi.totalBytes; o["fs_free"] = fi.totalBytes - fi.usedBytes;
   o["flash_size"] = ESP.getFlashChipSize();          // laut Firmware-Header
@@ -2167,6 +2187,12 @@ String applyHook(Hook& h, JsonVariantConst p) {
 WiFiClient mqNet;
 PubSubClient mq(mqNet);
 uint32_t mqNextTry = 0, mqLastStatus = 0, mqBackoff = 5000;
+void tlsFreeRam() {
+  if (mq.connected()) mq.disconnect();
+  mqNet.stop();
+  mq.setBufferSize(16);                     // wird beim Wiederverbinden wieder auf 2048 gesetzt
+  mqNextTry = millis() + 15000;
+}
 bool mqDirty = false;
 
 String mqPre() { return cfg.mqPrefix.length() ? cfg.mqPrefix : devId; }
@@ -2616,6 +2642,22 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
 #endif
 #if HAS_DIM
   if (m == "pagurus.stm") { stmInfo(out.to<JsonObject>()); return 0; }
+  if (m == "pagurus.stmsend") {            // Diagnose: {cmd, data:"hex"} roh an den STM32, {tables}, {log_polls}
+    if (p["tables"].is<bool>()) stmd.tables = p["tables"];
+    if (p["log_polls"].is<bool>()) stmd.logPolls = p["log_polls"];
+    if (p["cmd"].is<int>()) {
+      String hx = p["data"] | "";
+      uint8_t buf[200]; uint8_t n = 0;
+      for (unsigned i = 0; i + 1 < hx.length() && n < sizeof buf; ) {
+        if (hx[i] == ' ') { i++; continue; }
+        buf[n++] = (uint8_t)strtoul(hx.substring(i, i + 2).c_str(), nullptr, 16); i += 2;
+      }
+      stmd.send((uint8_t)p["cmd"].as<int>(), buf, n);
+    }
+    if (p["settings"].is<bool>()) stmd.sendSettings(msPause);
+    delay(150); stmd.receive();
+    stmInfo(out.to<JsonObject>()); return 0;
+  }
   if (m.startsWith("switch.")) ERR(404, "Dimmer: Light.* verwenden (wie Shelly Dimmer Gen3)");
   if (m.startsWith("light.") && pid != 0) ERR(-103, "Ungültige id – Dimmer hat nur light:0");
   if (m == "light.set") {
@@ -3098,7 +3140,7 @@ void handleRpcGet(const String& method) {
     for (int i = 0; i < server.args(); i++) {
       String n = server.argName(i);
       if (n == "plain") continue;
-      setArg(params[n], server.arg(i));
+      setArg(params[n].to<JsonVariant>(), server.arg(i));
     }
   }
   String err;
@@ -3521,7 +3563,7 @@ void setup() {
   // STM32: nach Stromausfall neu starten; nach Neustart des ESP laeuft er weiter und behaelt die Helligkeit
   loadLight();
   bool stmAdopt = false, stmOn = false;
-  stmd.begin(&Serial, msClock);
+  stmd.begin(&Serial, msClock); stmd.pauseFn = msPause;
   stmd.leading = cfg.leadEdge; stmd.fadeRate = cfg.stmFade;
   if (softReset) stmd.keepState(); else stmReset();
   {

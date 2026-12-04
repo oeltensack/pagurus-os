@@ -34,6 +34,11 @@ class StmDimmer {
   bool briValid = false;
   float pW = 0, vV = NAN, iA = NAN;     // Messwerte (ohne Korrekturfaktor)
   uint8_t pollRaw[24]; uint8_t pollLen = 0;
+  // Diagnose: die letzten Rahmen (Richtung, Befehl, bis 24 Byte Nutzdaten)
+  struct LogEntry { uint32_t ms; bool tx; uint8_t cmd, len, n; uint8_t d[24]; };
+  static const uint8_t LOG_N = 16;
+  LogEntry log[LOG_N]; uint8_t logPos = 0, logCnt = 0;
+  bool tables = true;                   // STOCK: Kalibriertabellen 0x30/0x31 mitsenden
   bool pwrFmt20 = false;                // STOCK: Leistung als W*20 (ab STM 2.63) statt Periodendauer
 
   // Einstellungen (werden nach Erkennung bzw. Aenderung gesendet)
@@ -44,7 +49,22 @@ class StmDimmer {
   void begin(S* s, uint32_t (*ms)()) { io = s; clock = ms; }
 
   // ---- Senden ----
+  // Der STM32 verschluckt sich, wenn ein neuer Rahmen kommt, bevor er den vorigen beantwortet hat
+  // (danach antwortet er gar nicht mehr, bis sein Watchdog ihn neu startet). Darum vor jedem Senden
+  // auf die Antwort des vorigen Rahmens warten (hoechstens 60 ms) und kurze Pause lassen.
+  void (*pauseFn)(uint32_t) = nullptr;
+  bool awaitAck = false; uint32_t lastTxMs = 0;
+  void pace() {
+    if (!pauseFn || !clock) return;
+    uint32_t t0 = clock();
+    while (awaitAck && clock() - t0 < 60) { receive(); if (!awaitAck) break; pauseFn(1); }
+    awaitAck = false;
+    uint32_t since = clock() - lastTxMs;
+    if (since < 5) pauseFn(5 - since);
+  }
+
   uint8_t send(uint8_t cmd, const uint8_t* pl, uint8_t len) {
+    pace();
     uint8_t h[4] = {0x01, cnt, cmd, len};
     uint16_t c = cnt + cmd + len;
     for (uint8_t i = 0; i < len; i++) c += pl[i];
@@ -52,6 +72,8 @@ class StmDimmer {
     io->write(h, 4);
     if (len) io->write(pl, len);
     io->write(t, 3);
+    awaitAck = true; lastTxMs = clock ? clock() : 0;
+    addLog(true, cmd, pl, len);
     return cnt++;
   }
 
@@ -74,10 +96,12 @@ class StmDimmer {
       for (int i = 0; i < 6; i++) { p[i * 2] = (uint8_t)v[i]; p[i * 2 + 1] = (uint8_t)(v[i] >> 8); }
       send(0x20, p, 12); pause(15);
       // Kalibriertabelle (leer = linear); laut Analyse noetig, damit ein Wechsel der Dimmart greift
-      static uint8_t zero[200];
-      send(0x30, zero, 200); pause(25);
-      send(0x31, zero, 200); pause(25);
-      send(0x20, p, 12); pause(15);
+      if (tables) {
+        static uint8_t zero[200];
+        send(0x30, zero, 200); pause(25);
+        send(0x31, zero, 200); pause(25);
+        send(0x20, p, 12); pause(15);
+      }
     } else if (proto == OPEN) {
       uint16_t v[5] = {b, (uint16_t)(leading ? 1 : 2), 0, 0, 0};
       uint8_t p[10];
@@ -105,7 +129,8 @@ class StmDimmer {
           for (uint16_t i = 1; i < 4 + rx[3]; i++) cs += rx[i];
           uint16_t got16 = ((uint16_t)rx[need - 3] << 8) | rx[need - 2];
           if (cs != got16 || rx[need - 1] != 0x04) { badFrames++; continue; }
-          frames++; lastRxMs = clock(); online = true;
+          frames++; lastRxMs = clock(); online = true; awaitAck = false;
+          if (rx[2] != 0x10 || logPolls) addLog(false, rx[2], rx + 4, rx[3]);
           handle(rx[2], rx + 4, rx[3]);
           got = true;
         }
@@ -120,6 +145,7 @@ class StmDimmer {
   void tick(bool mayReset, void (*resetFn)(), void (*pause)(uint32_t)) {
     uint32_t now = clock();
     receive();
+    if (online && now - lastRxMs > 6000) online = false;   // auch waehrend der Erkennung: Ausfall melden
     if (proto == NONE) {
       if (now - detMs < 250) return;
       detMs = now;
@@ -137,14 +163,23 @@ class StmDimmer {
       skipInit = false;
       if (haveTarget) setBrightness(target);
     }
-    if (online && now - lastRxMs > 6000) {             // keine Antwort mehr: neu erkennen
-      online = false; proto = NONE; detStep = 0; briValid = false;
+    if (!online) {                                     // keine Antwort mehr: neu erkennen
+      proto = NONE; detStep = 0; briValid = false;
+      return;
     }
     if (now - pollMs >= 1000) { pollMs = now; poll(); }
   }
 
   // Nach Neustart ohne Stromausfall: STM32 laeuft weiter, Einstellungen nicht erneut senden
   void keepState() { skipInit = true; }
+
+  bool logPolls = false;                // Abfragen 0x10 mitprotokollieren
+  void addLog(bool tx, uint8_t cmd, const uint8_t* pl, uint8_t len) {
+    if (cmd == 0x10 && !logPolls) return;
+    LogEntry& e = log[logPos]; logPos = (logPos + 1) % LOG_N; if (logCnt < LOG_N) logCnt++;
+    e.ms = clock ? clock() : 0; e.tx = tx; e.cmd = cmd; e.len = len; e.n = len > 24 ? 24 : len;
+    if (e.n) memcpy(e.d, pl, e.n);
+  }
 
   const char* protoName() const { return proto == STOCK ? "stock" : proto == OPEN ? "open" : "none"; }
 
@@ -168,7 +203,7 @@ class StmDimmer {
       // OPEN: Version v5x.y; STOCK: v2.x
       if (cmd == 0x11 && n >= 2 && p[1] >= 40) { proto = OPEN; verMin = p[0]; verMaj = p[1]; justDetected = true; return; }
       if (cmd == 0x01 && n >= 2) { proto = STOCK; verMin = p[0]; verMaj = p[1]; justDetected = true;
-                                   pwrFmt20 = verMaj == 2 && verMin >= 0x3F; return; }
+                                   pwrFmt20 = verMaj > 2 || (verMaj == 2 && verMin >= 0x3F); return; }
       return;
     }
     if (cmd == 0x10 && n >= 8) parseState(p, n);

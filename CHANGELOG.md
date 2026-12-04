@@ -49,6 +49,18 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Oberfläche und Doku zeigen **RiffOS** als Dachmarke (technische Namen bleiben `pagurus-…`).
 - **Bleibt:** MQTT-Benutzer `hermit` (steht auf jedem Gerät), API-Felder `hermit`/`hermit_latest` (Oberfläche, TV-App).
 
+## Pagurus OS 1.23.0
+- **Dimmer 2:** dimmt jetzt auch mit STM32-Firmware 3.x (z. B. 3.111). Pagurus schickte die Befehle an den STM32 zu dicht
+  hintereinander; er hängte sich auf, bis sein Watchdog ihn neu startete – Licht ließ sich nicht dimmen, Leistung 0 W.
+  Jetzt wird vor jedem Befehl seine Antwort abgewartet. Leistung bei STM 3.x im W×20-Format.
+- **Dimmer 2:** Fehler „STM antwortet nicht“ wird wieder gemeldet (blieb bisher während der Neuerkennung aus).
+- **Dimmer 2:** `Pagurus.Stm` zeigt die letzten Rahmen (`log`), `Pagurus.StmSend` sendet Rohbefehle (Diagnose).
+- **Update über HTTPS:** stürzte beim Dimmer 2 aus Speichermangel ab (Update-Prüfung 2 min nach dem Start → Neustart
+  im Kreis). MQTT wird jetzt vor der TLS-Verbindung getrennt; reicht der Speicher trotzdem nicht, gibt es eine
+  Fehlermeldung statt eines Absturzes.
+- **RPC per GET:** Parameter in der URL (`/rpc/Light.Set?id=0&on=true`) wurden ignoriert, jetzt wieder ausgewertet.
+- `Sys.GetStatus`: `ram_max_block` und nach einem Absturz `reset_info` (Ursache, Adresse).
+
 ## Pagurus OS 1.22.0
 Umbenennung hermit → pagurus, Schritt 2 und 3 aus [docs/UMBENENNUNG.md](docs/UMBENENNUNG.md). Vorhandene Geräte merken nichts davon.
 - Firmware meldet sich als **`pagurus-os/<ver>`**, Modelle heißen **`PAGURUS-…`**, Varianten **`pagurus-…`**
