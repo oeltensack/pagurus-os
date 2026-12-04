@@ -49,7 +49,22 @@ class StmDimmer {
   void begin(S* s, uint32_t (*ms)()) { io = s; clock = ms; }
 
   // ---- Senden ----
+  // Der STM32 verschluckt sich, wenn ein neuer Rahmen kommt, bevor er den vorigen beantwortet hat
+  // (danach antwortet er gar nicht mehr, bis sein Watchdog ihn neu startet). Darum vor jedem Senden
+  // auf die Antwort des vorigen Rahmens warten (hoechstens 60 ms) und kurze Pause lassen.
+  void (*pauseFn)(uint32_t) = nullptr;
+  bool awaitAck = false; uint32_t lastTxMs = 0;
+  void pace() {
+    if (!pauseFn || !clock) return;
+    uint32_t t0 = clock();
+    while (awaitAck && clock() - t0 < 60) { receive(); if (!awaitAck) break; pauseFn(1); }
+    awaitAck = false;
+    uint32_t since = clock() - lastTxMs;
+    if (since < 5) pauseFn(5 - since);
+  }
+
   uint8_t send(uint8_t cmd, const uint8_t* pl, uint8_t len) {
+    pace();
     uint8_t h[4] = {0x01, cnt, cmd, len};
     uint16_t c = cnt + cmd + len;
     for (uint8_t i = 0; i < len; i++) c += pl[i];
@@ -57,6 +72,7 @@ class StmDimmer {
     io->write(h, 4);
     if (len) io->write(pl, len);
     io->write(t, 3);
+    awaitAck = true; lastTxMs = clock ? clock() : 0;
     addLog(true, cmd, pl, len);
     return cnt++;
   }
@@ -113,7 +129,7 @@ class StmDimmer {
           for (uint16_t i = 1; i < 4 + rx[3]; i++) cs += rx[i];
           uint16_t got16 = ((uint16_t)rx[need - 3] << 8) | rx[need - 2];
           if (cs != got16 || rx[need - 1] != 0x04) { badFrames++; continue; }
-          frames++; lastRxMs = clock(); online = true;
+          frames++; lastRxMs = clock(); online = true; awaitAck = false;
           if (rx[2] != 0x10 || logPolls) addLog(false, rx[2], rx + 4, rx[3]);
           handle(rx[2], rx + 4, rx[3]);
           got = true;

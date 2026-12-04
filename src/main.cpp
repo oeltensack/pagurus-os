@@ -3123,7 +3123,7 @@ void handleRpcGet(const String& method) {
     for (int i = 0; i < server.args(); i++) {
       String n = server.argName(i);
       if (n == "plain") continue;
-      setArg(params[n], server.arg(i));
+      setArg(params[n].to<JsonVariant>(), server.arg(i));
     }
   }
   String err;
@@ -3546,7 +3546,7 @@ void setup() {
   // STM32: nach Stromausfall neu starten; nach Neustart des ESP laeuft er weiter und behaelt die Helligkeit
   loadLight();
   bool stmAdopt = false, stmOn = false;
-  stmd.begin(&Serial, msClock);
+  stmd.begin(&Serial, msClock); stmd.pauseFn = msPause;
   stmd.leading = cfg.leadEdge; stmd.fadeRate = cfg.stmFade;
   if (softReset) stmd.keepState(); else stmReset();
   {
