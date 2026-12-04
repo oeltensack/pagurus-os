@@ -38,6 +38,7 @@ import matter
 import heizung
 import scripts
 import panel
+import fritz
 import nuki
 import portal
 import roomctl
@@ -279,6 +280,7 @@ def startup():
     climate.start(BUS)
     roomctl.start(BUS)
     nuki.start(BUS)
+    fritz.start(BUS)
     heizung.start()
     cameras.start()
     adopt.start()
@@ -298,6 +300,7 @@ app.include_router(scripts.router)
 app.include_router(adopt.router)
 app.include_router(matter.router)
 app.include_router(vision.router)
+app.include_router(fritz.router)
 
 
 @app.get("/")
@@ -1468,7 +1471,7 @@ def backups():
 async def backup_now(request: Request):
     need(request, "admin")
     d = await request.json() if (await request.body()) else {}
-    devs = [d["dev"]] if d.get("dev") else [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND hidden=0 AND id NOT LIKE '%~%' AND COALESCE(comp,'')!='sensor:0'")]
+    devs = [d["dev"]] if d.get("dev") else [r["id"] for r in q("SELECT id FROM devices WHERE online=1 AND hidden=0 AND id NOT LIKE '%~%' AND COALESCE(comp,'')!='sensor:0' AND id NOT LIKE 'fritz-%'")]
     res = {}
     for dev in devs:
         try:
