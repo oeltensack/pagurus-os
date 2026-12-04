@@ -1,5 +1,20 @@
 # Änderungen
 
+## Pagurus OS 1.22.0
+Umbenennung hermit → pagurus, Schritt 2 und 3 aus [docs/UMBENENNUNG.md](docs/UMBENENNUNG.md). Vorhandene Geräte merken nichts davon.
+- Firmware meldet sich als **`pagurus-os/<ver>`**, Modelle heißen **`PAGURUS-…`**, Varianten **`pagurus-…`**
+  (z. B. `pagurus-1pm`, `pagurus-midea-esp32s3`), Loader `pagurus-loader-…`, User-Agent `PagurusOS/…`.
+- **Geräte-ID bleibt:** Ein Gerät, das schon eingerichtet war, behält beim Update seine ID `hermit-<modell>-<mac>` –
+  und damit MQTT-Präfix, Hostname/mDNS, Zugangspunkt und den Eintrag in der Cloud. Gemerkt in `/idpre`
+  (ESP32: Einstellung `idPre`), übersteht auch das Zurücksetzen. Nur frisch geflashte Geräte heißen `pagurus-…`.
+- RPC `Pagurus.Gpio`, `Pagurus.Stm`, `Pagurus.TestImport`; die alten Namen `Hermit.*` gehen weiter.
+- Update-Adresse jetzt `riffos-dev/pagurus`; eine gespeicherte alte Adresse (`oeltensack/pagurus-os`) wird beim Start umgestellt.
+- Release: `bin/pagurus-*.bin` und `update/pagurus-*.json`. Die alten Namen (`hermit-*` in `update.json`, `update/hermit-*.json`,
+  `bin/hermit-*.bin`) bleiben als Weiterleitung auf dieselben Dateien – Geräte mit älterer Firmware finden ihr Update.
+
+## Pagurus Werkzeug 1.0.3 / Scanner 1.1.1
+- RiffOS Flasher und Werkzeug arbeiten mit den Variantennamen `pagurus-…` (`--variant pagurus-1pm`), erkennen
+  Geräte mit alter Firmware (`HERMIT-…`) weiterhin und laden `bin/pagurus-*.bin`. mg2hermit heißt jetzt mg2pagurus.
 ## Pagurus Cloud 1.37.0
 - Neu: **Installer für Linux** (`cloud/install.sh`, Debian/Ubuntu/Mint/Raspberry Pi OS):
   `curl -fsSL https://raw.githubusercontent.com/riffos-dev/pagurus/main/cloud/install.sh | sudo bash`.

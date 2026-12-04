@@ -35,36 +35,36 @@ else:
 sys.path.insert(0, str(HERE))
 import pagurus_scanner as ps  # noqa: E402
 
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 RAW = "https://raw.githubusercontent.com/riffos-dev/pagurus/main/"
 PORT = 8270
 UA = f"PagurusWerkzeug/{VERSION}"
 
 # USB: Variante -> (Chip, Datei in bin/, Beschreibung, Flashgröße in MB oder None)
 USB_VARIANTS = [
-    ("hermit-1", "ESP8266", "hermit-1.bin", "Shelly 1", 2),
-    ("hermit-1-addon", "ESP8266", "hermit-1-addon.bin", "Shelly 1 mit Add-on-Taster", 2),
-    ("hermit-1pm", "ESP8266", "hermit-1pm.bin", "Shelly 1PM", 2),
-    ("hermit-1pm-addon", "ESP8266", "hermit-1pm-addon.bin", "Shelly 1PM mit Add-on-Taster", 2),
-    ("hermit-1pm-meter", "ESP8266", "hermit-1pm-meter.bin", "Shelly 1PM – Messfirmware", 2),
-    ("hermit-plugs", "ESP8266", "hermit-plugs.bin", "Shelly Plug S", 2),
-    ("hermit-plugs-meter", "ESP8266", "hermit-plugs-meter.bin", "Shelly Plug S – Messfirmware", 2),
-    ("hermit-plug", "ESP8266", "hermit-plug.bin", "Shelly Plug (16 A)", 2),
-    ("hermit-plug-meter", "ESP8266", "hermit-plug-meter.bin", "Shelly Plug – Messfirmware", 2),
-    ("hermit-duo", "ESP8266", "hermit-duo.bin", "Shelly Duo", 2),
-    ("hermit-dimmer2", "ESP8266", "hermit-dimmer2.bin", "Shelly Dimmer 2", 2),
-    ("hermit-25", "ESP8266", "hermit-25.bin", "Shelly 2.5 – Schalter", 2),
-    ("hermit-25-cover", "ESP8266", "hermit-25-cover.bin", "Shelly 2.5 – Rollladen", 2),
-    ("hermit-rfbridge", "ESP8266", "hermit-rfbridge.bin", "Sonoff RF Bridge (ESP8285, 1 MB)", 1),
-    ("hermit-plug1m", "ESP8266", "hermit-plug1m.bin", "1-MB-Steckdose (ESP8285)", 1),
-    ("hermit-sp112", "ESP8266", "hermit-sp112.bin", "Gosund SP112 (ESP8285, 1 MB)", 1),
+    ("pagurus-1", "ESP8266", "pagurus-1.bin", "Shelly 1", 2),
+    ("pagurus-1-addon", "ESP8266", "pagurus-1-addon.bin", "Shelly 1 mit Add-on-Taster", 2),
+    ("pagurus-1pm", "ESP8266", "pagurus-1pm.bin", "Shelly 1PM", 2),
+    ("pagurus-1pm-addon", "ESP8266", "pagurus-1pm-addon.bin", "Shelly 1PM mit Add-on-Taster", 2),
+    ("pagurus-1pm-meter", "ESP8266", "pagurus-1pm-meter.bin", "Shelly 1PM – Messfirmware", 2),
+    ("pagurus-plugs", "ESP8266", "pagurus-plugs.bin", "Shelly Plug S", 2),
+    ("pagurus-plugs-meter", "ESP8266", "pagurus-plugs-meter.bin", "Shelly Plug S – Messfirmware", 2),
+    ("pagurus-plug", "ESP8266", "pagurus-plug.bin", "Shelly Plug (16 A)", 2),
+    ("pagurus-plug-meter", "ESP8266", "pagurus-plug-meter.bin", "Shelly Plug – Messfirmware", 2),
+    ("pagurus-duo", "ESP8266", "pagurus-duo.bin", "Shelly Duo", 2),
+    ("pagurus-dimmer2", "ESP8266", "pagurus-dimmer2.bin", "Shelly Dimmer 2", 2),
+    ("pagurus-25", "ESP8266", "pagurus-25.bin", "Shelly 2.5 – Schalter", 2),
+    ("pagurus-25-cover", "ESP8266", "pagurus-25-cover.bin", "Shelly 2.5 – Rollladen", 2),
+    ("pagurus-rfbridge", "ESP8266", "pagurus-rfbridge.bin", "Sonoff RF Bridge (ESP8285, 1 MB)", 1),
+    ("pagurus-plug1m", "ESP8266", "pagurus-plug1m.bin", "1-MB-Steckdose (ESP8285)", 1),
+    ("pagurus-sp112", "ESP8266", "pagurus-sp112.bin", "Gosund SP112 (ESP8285, 1 MB)", 1),
     ("pagurus-ir-d1mini", "ESP8266", "pagurus-ir-d1mini.bin", "IR-Sender D1 mini", 4),
-    ("hermit-tclac-esp32", "ESP32", "hermit-tclac-esp32-factory.bin", "Klima TCL (ESP32)", None),
+    ("pagurus-tclac-esp32", "ESP32", "pagurus-tclac-esp32-factory.bin", "Klima TCL (ESP32)", None),
     ("pagurus-aztouch-esp32", "ESP32", "pagurus-aztouch-esp32-factory.bin", "AZ-Touch Display (ESP32)", None),
     ("pagurus-ir-esp32", "ESP32", "pagurus-ir-esp32-factory.bin", "IR-Sender (ESP32)", None),
     ("pagurus-tuyable-esp32", "ESP32", "pagurus-tuyable-esp32-factory.bin", "Tuya-BLE-Brücke (ESP32)", None),
-    ("hermit-midea-esp32c3", "ESP32-C3", "hermit-midea-esp32c3-factory.bin", "Klima Midea/Dimstal (ESP32-C3)", None),
-    ("hermit-midea-esp32s3", "ESP32-S3", "hermit-midea-esp32s3-factory.bin", "Klima Midea/Dimstal (ESP32-S3 Mini)", None),
+    ("pagurus-midea-esp32c3", "ESP32-C3", "pagurus-midea-esp32c3-factory.bin", "Klima Midea/Dimstal (ESP32-C3)", None),
+    ("pagurus-midea-esp32s3", "ESP32-S3", "pagurus-midea-esp32s3-factory.bin", "Klima Midea/Dimstal (ESP32-S3 Mini)", None),
 ]
 NAME_OK = re.compile(r"^[A-Za-z0-9._-]+$")
 
@@ -295,7 +295,7 @@ def update_device(ip, mode="auto", password="", port=PORT, status=lambda s: None
     if vtuple(d["ver"]) >= vtuple(target):
         res["way"] = "aktuell"
         return res
-    slow = d["variant"] in ("hermit-rfbridge", "hermit-plug1m", "hermit-sp112")      # 1 MB: Umweg über den Loader
+    slow = d["variant"].split("-", 1)[-1] in ("rfbridge", "plug1m", "sp112")      # 1 MB: Umweg über den Loader (hermit-/pagurus-)
     wait = 420 if slow else 240
     err = ""
     if mode in ("auto", "github"):
@@ -590,9 +590,9 @@ def run_gen1():
     import pagurus_flash_gui
     try:
         m = FW.get_manifest(fresh=True)
-        names = {"hermit-loader.bin.gz"}
+        names = {"pagurus-loader.bin.gz"}
         for v, f in (m.get("files") or {}).items():
-            if v.startswith("hermit-") and "esp32" not in v:
+            if v.startswith("pagurus-") and "esp32" not in v:         # hermit-* sind nur Weiterleitungen
                 names.add(f["url"].split("/", 1)[1])
                 if f.get("loader"):
                     names.add(f["loader"].split("/", 1)[1])

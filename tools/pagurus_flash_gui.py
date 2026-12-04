@@ -14,9 +14,9 @@ from tkinter import ttk, filedialog, messagebox
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import pagurus_flash as hf  # noqa: E402
 
-VARIANTS = ["automatisch", "hermit-1", "hermit-1-addon", "hermit-1pm", "hermit-1pm-addon", "hermit-plugs", "hermit-plug", "hermit-duo", "hermit-dimmer2", "hermit-25", "hermit-25-cover", "hermit-rfbridge", "hermit-plug1m", "hermit-sp112",
-            "hermit-1pm-meter", "hermit-plugs-meter", "hermit-plug-meter"]
-KIND_NAMES = {"stock": "Original-Shelly-Firmware", "tasmota": "Tasmota", "esphome": "ESPHome", "loader": "Pagurus Loader", "hermit": "Pagurus OS"}
+VARIANTS = ["automatisch", "pagurus-1", "pagurus-1-addon", "pagurus-1pm", "pagurus-1pm-addon", "pagurus-plugs", "pagurus-plug", "pagurus-duo", "pagurus-dimmer2", "pagurus-25", "pagurus-25-cover", "pagurus-rfbridge", "pagurus-plug1m", "pagurus-sp112",
+            "pagurus-1pm-meter", "pagurus-plugs-meter", "pagurus-plug-meter"]
+KIND_NAMES = {"stock": "Original-Shelly-Firmware", "tasmota": "Tasmota", "esphome": "ESPHome", "loader": "Pagurus Loader", "pagurus": "Pagurus OS"}
 
 
 class App:
@@ -230,7 +230,7 @@ class App:
                 try:
                     with urllib.request.urlopen(f"http://{ip}/shelly", timeout=1.2) as r:
                         j = json.loads(r.read())
-                    if str(j.get("fw_id", "")).startswith(("hermit-os", "pagurus-os")):
+                    if str(j.get("fw_id", "")).startswith(("pagurus-os", "hermit-os")):
                         return f"{ip}   Pagurus OS · {j.get('model')} · {j.get('name') or j.get('id')}"
                     if j.get("type") in hf.GEN1_MODELS:
                         return f"{ip}   Original · {hf.GEN1_MODELS[j['type']][0]}"
@@ -276,13 +276,13 @@ class App:
                 return
             v = a.variant or hf.variant_from(dev, kind, info, a.addon, a.meter) or "? (bitte Firmware wählen)"
             extra = ""
-            if kind == "hermit":
+            if kind == "pagurus":
                 extra = f" · {info.get('fw_id')}"
             elif kind == "stock":
                 extra = f" · {info.get('fw', '')}"
             elif kind == "esphome":
                 extra = f" · „{info.get('title', '')}“ – WLAN unten eintragen"
-            if kind != "hermit" and not self.ssid.get().strip():
+            if kind != "pagurus" and not self.ssid.get().strip():
                 ss = hf.device_ssid(dev, kind, info)
                 if ss:
                     self.q.put(("ssid", ss))
@@ -302,13 +302,13 @@ class App:
             if not variant:
                 hf.die("Modell nicht erkannt – bitte Firmware im Auswahlfeld wählen")
             ssid, wpass = self.ssid.get().strip(), self.wpass.get()
-            if kind != "hermit" and not ssid:
+            if kind != "pagurus" and not ssid:
                 ss = hf.device_ssid(dev, kind, info)
                 if ss:
                     self.q.put(("ssid", ss))
                     ssid = ss
             warn = ""
-            if kind != "hermit":
+            if kind != "pagurus":
                 warn += (f"\nWLAN: {ssid}" + ("" if wpass else "  (ohne Passwort!)")) if ssid else \
                         "\nWLAN: wird aus der alten Firmware übernommen (klappt nicht immer – besser oben eintragen)"
             if kind == "stock":
@@ -319,7 +319,7 @@ class App:
             if not self.ask(f"Gefunden: {KIND_NAMES[kind]}\nInstalliert wird: {variant}\nGerät: {a.ip}{warn}\n\nFortfahren?"):
                 hf.log("Abgebrochen")
                 return
-            if kind != "hermit" and ssid and not wpass and not self.ask(
+            if kind != "pagurus" and ssid and not wpass and not self.ask(
                     f"Für das WLAN „{ssid}“ ist kein Passwort eingetragen.\n\nNur fortfahren, wenn das WLAN offen ist."):
                 hf.log("Abgebrochen – WLAN-Passwort fehlt")
                 return
@@ -329,7 +329,7 @@ class App:
              "tasmota": lambda: hf.flash_tasmota(dev, a, variant, fw),
              "esphome": lambda: hf.flash_esphome(dev, a, variant, fw),
              "loader": lambda: hf.flash_loader(dev, a, variant, fw),
-             "hermit": lambda: hf.flash_hermit(dev, a, variant, fw)}[kind]()
+             "pagurus": lambda: hf.flash_pagurus(dev, a, variant, fw)}[kind]()
         self.thread(job, "Installiere …", installing=True)
 
 

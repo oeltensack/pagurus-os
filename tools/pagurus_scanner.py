@@ -30,7 +30,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 PORT = int(os.environ.get("PAGURUS_SCAN_PORT", "80"))      # nur fuer Tests anders
 TIMEOUT = 4.0              # ESP8266 (Gen1) antwortet unter Last manchmal erst nach 2–3 s
 WORKERS = 48               # weniger gleichzeitige Verbindungen: WLAN-Geraete verlieren sonst Anfragen
@@ -252,14 +252,14 @@ def probe(ip, auth=None, connect=CONNECT_1, tries=1):
     sh = http_json(ip, "/shelly")
     if isinstance(sh, dict) and ("type" in sh or "gen" in sh or "model" in sh):
         gen = sh.get("gen") or (1 if "type" in sh else 2)
-        hermit = str(sh.get("fw_id", "")).startswith(("hermit", "pagurus")) or \
+        pag = str(sh.get("fw_id", "")).startswith(("hermit", "pagurus")) or \
             str(sh.get("model", "")).upper().startswith(("HERMIT", "PAGURUS"))
         d["gen"] = gen
         d["mac"] = fmt_mac(sh.get("mac"))
-        if hermit or gen >= 2:
-            d["kind"] = "Pagurus OS" if hermit else "Shelly Gen2+"
+        if pag or gen >= 2:
+            d["kind"] = "Pagurus OS" if pag else "Shelly Gen2+"
             d["model"] = sh.get("model") or ""
-            if not hermit and sh.get("app"):
+            if not pag and sh.get("app"):
                 d["model"] = f"{sh['app']} ({sh.get('model', '')})"
             d["fw"] = sh.get("ver") or sh.get("fw") or ""
             d["name"] = sh.get("name") or ""

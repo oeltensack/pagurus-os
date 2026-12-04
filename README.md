@@ -9,18 +9,18 @@ Alles läuft lokal; wer eine Übersicht will, nimmt die optionale **[Pagurus Clo
 
 | Gerät | Firmware | Verhält sich wie | Besonderheiten |
 |---|---|---|---|
-| **Shelly 1** | `hermit-1` | Shelly Plus 1 (`switch:0`) | SW-Eingang für AC/DC, optional Add-on-Taster |
-| **Shelly 1PM** | `hermit-1pm` | Shelly Plus 1PM | Wirkleistung, Energie, Temperatur, Schutzabschaltung, optional Add-on-Taster oder **Messfirmware** |
-| **Shelly Plug S** | `hermit-plugs` | Shelly Plus Plug S | Leistung, **Spannung, Strom, cos φ**, Gerätetaster, zwei LEDs, optional **Messfirmware** |
-| **Shelly Plug** (16 A, `SHPLG-1`/`SHPLG2-1`) | `hermit-plug` | Shelly Plus Plug S | Wirkleistung, Energie, Gerätetaster, LEDs, optional **Messfirmware** |
-| **Shelly Duo** (E27/GU10, weiß) | `hermit-duo` | Shelly Duo Bulb Gen3 (`cct:0`) | Helligkeit, Farbtemperatur 2700–6500 K, Überblenden |
-| **Shelly 2.5** (`SHSW-25`) | `hermit-25` | Shelly Plus 2PM (`switch:0`, `switch:1`) | zwei Kanäle mit Leistung, Spannung, Strom, cos φ, Energie (ADE7953), Temperatur |
-| **Shelly 2.5 Rollladen** | `hermit-25-cover` | Shelly Plus 2PM im Rollladenbetrieb (`cover:0`) | Auf/Ab/Stopp, Position nach Kalibrierfahrt, Endlagen am Motorstrom, Hinderniserkennung |
-| **Shelly Dimmer 2** (`SHDM-2`) | `hermit-dimmer2` | Shelly Dimmer Gen3 (`light:0`) | Dimmen per Taster (1 oder 2), Leistung, Energie, Temperatur, Licht bleibt beim Update an |
-| **Sonoff RF Bridge 433** (R2 mit EFM8, 1 MB) | `hermit-rfbridge` | eigene Komponente `rf`, Funksteckdosen als `switch:<n>` | Codes empfangen, speichern (Taste, Kontakt, Schalter), senden; Aktionen je Code; Standard- und Portisch-Firmware |
-| **1-MB-Steckdose mit ESP8285** (Touch-Taste, ohne Messung) | `hermit-plug1m` | `switch:0` wie Plus Plug S ohne Messung | Relais, Touch-Taste, LED je Relais/WLAN; Wechsel von ESPHome/Tasmota über eigenen 1-MB-Loader |
-| **TCL-/Kesser-Klimaanlage** mit ESP32 am UART (statt Tuya-Modul/ESPHome) | `hermit-tclac-esp32` | `climate:0`, DHT22 als `temperature:0`/`humidity:0` | Modus, Soll-/Raumtemperatur, Lüfter, Swing, Eco/Turbo/Leise; Anleitung in [esp32/README.md](esp32/README.md) |
-| **Midea-Klimaanlage** (auch Dimstal, Comfee, Qlima, Electrolux, Artel …) mit ESP32-C3 am UART (statt WLAN-Stick/ESPHome) | `hermit-midea-esp32c3` | `climate:0` | Modus, Soll (0,5 °C)/Raum-/Außentemperatur, Lüfter, Swing, Eco/Turbo/Leise/Nacht, Anzeige; Fähigkeiten fragt die Firmware bei der Anlage ab; Anleitung in [esp32/README.md](esp32/README.md) |
+| **Shelly 1** | `pagurus-1` | Shelly Plus 1 (`switch:0`) | SW-Eingang für AC/DC, optional Add-on-Taster |
+| **Shelly 1PM** | `pagurus-1pm` | Shelly Plus 1PM | Wirkleistung, Energie, Temperatur, Schutzabschaltung, optional Add-on-Taster oder **Messfirmware** |
+| **Shelly Plug S** | `pagurus-plugs` | Shelly Plus Plug S | Leistung, **Spannung, Strom, cos φ**, Gerätetaster, zwei LEDs, optional **Messfirmware** |
+| **Shelly Plug** (16 A, `SHPLG-1`/`SHPLG2-1`) | `pagurus-plug` | Shelly Plus Plug S | Wirkleistung, Energie, Gerätetaster, LEDs, optional **Messfirmware** |
+| **Shelly Duo** (E27/GU10, weiß) | `pagurus-duo` | Shelly Duo Bulb Gen3 (`cct:0`) | Helligkeit, Farbtemperatur 2700–6500 K, Überblenden |
+| **Shelly 2.5** (`SHSW-25`) | `pagurus-25` | Shelly Plus 2PM (`switch:0`, `switch:1`) | zwei Kanäle mit Leistung, Spannung, Strom, cos φ, Energie (ADE7953), Temperatur |
+| **Shelly 2.5 Rollladen** | `pagurus-25-cover` | Shelly Plus 2PM im Rollladenbetrieb (`cover:0`) | Auf/Ab/Stopp, Position nach Kalibrierfahrt, Endlagen am Motorstrom, Hinderniserkennung |
+| **Shelly Dimmer 2** (`SHDM-2`) | `pagurus-dimmer2` | Shelly Dimmer Gen3 (`light:0`) | Dimmen per Taster (1 oder 2), Leistung, Energie, Temperatur, Licht bleibt beim Update an |
+| **Sonoff RF Bridge 433** (R2 mit EFM8, 1 MB) | `pagurus-rfbridge` | eigene Komponente `rf`, Funksteckdosen als `switch:<n>` | Codes empfangen, speichern (Taste, Kontakt, Schalter), senden; Aktionen je Code; Standard- und Portisch-Firmware |
+| **1-MB-Steckdose mit ESP8285** (Touch-Taste, ohne Messung) | `pagurus-plug1m` | `switch:0` wie Plus Plug S ohne Messung | Relais, Touch-Taste, LED je Relais/WLAN; Wechsel von ESPHome/Tasmota über eigenen 1-MB-Loader |
+| **TCL-/Kesser-Klimaanlage** mit ESP32 am UART (statt Tuya-Modul/ESPHome) | `pagurus-tclac-esp32` | `climate:0`, DHT22 als `temperature:0`/`humidity:0` | Modus, Soll-/Raumtemperatur, Lüfter, Swing, Eco/Turbo/Leise; Anleitung in [esp32/README.md](esp32/README.md) |
+| **Midea-Klimaanlage** (auch Dimstal, Comfee, Qlima, Electrolux, Artel …) mit ESP32-C3 am UART (statt WLAN-Stick/ESPHome) | `pagurus-midea-esp32c3` | `climate:0` | Modus, Soll (0,5 °C)/Raum-/Außentemperatur, Lüfter, Swing, Eco/Turbo/Leise/Nacht, Anzeige; Fähigkeiten fragt die Firmware bei der Anlage ab; Anleitung in [esp32/README.md](esp32/README.md) |
 | **AZ-Touch MOD 2,4"** (ESP32, ILI9341 + Touch) als **Heizungsanzeige** | `pagurus-aztouch-esp32` | `display:0` | Speicher, Kessel, Brenner, Pumpe, Öl heute, Boost und Zirkulation per Touch – liest die Shelly-Heizungslogik; Anleitung in [esp32/README.md](esp32/README.md) |
 | **IR-Sender** (ESP32, IR-Diode an GPIO4/D4, optional IR-Empfänger) | `pagurus-ir-esp32` | `ir:0`, Schalter als `switch:<n>`, Deckenventilatoren als `fan:<n>` | Ventilator: Aus, Stufen, Licht, Richtung; NEC, Samsung, Sony, RC5/RC6, LG, Panasonic, Klima-Protokolle, RAW, Pronto senden; Tasten speichern; mit Empfänger anlernen; Anleitung in [esp32/README.md](esp32/README.md) |
 | **IR-Sender** auf **Wemos D1 mini** (ESP8266, IR-Diode an GPIO14/D5) | `pagurus-ir-d1mini` | wie `pagurus-ir-esp32` | gleiche Funktionen und Weboberfläche; Anleitung in [esp32/README.md](esp32/README.md) |
@@ -45,8 +45,9 @@ Energiemessung, Relais bleibt an, Reset nach Überlast nur am Gerät).
 - **Auto-Update** aus diesem Repo (`update.json`), SHA-256-geprüft, Relais bleibt beim Neustart im Zustand
 - **WLAN und feste IP werden übernommen** – aus der Original-Firmware, aus Tasmota oder vom Pagurus Loader
 - **Gen1-kompatibel:** `/relay/0`, `/light/0`, `/status`, `/meter/0`, `/shelly`
-- **Zugangspunkt** `hermit-…` auf **192.168.33.1** mit Captive-Portal, falls kein WLAN erreichbar ist
-- **mDNS** `hermit-<modell>-<mac>.local`, Dienst `_shelly._tcp`
+- **Zugangspunkt** `pagurus-…` auf **192.168.33.1** mit Captive-Portal, falls kein WLAN erreichbar ist
+- **mDNS** `pagurus-<modell>-<mac>.local`, Dienst `_shelly._tcp`
+  (Geräte, die schon vor 1.22 liefen, behalten ihre Kennung `hermit-<modell>-<mac>` – siehe [Umbenennung](docs/UMBENENNUNG.md))
 - **Passwortschutz** optional (Benutzer `admin`, Digest oder Basic)
 - **Kalibrierung pro Gerät**, bleibt auch bei Werkseinstellungen erhalten
 - **MQTT im Gen2-Format** (optional) – für die Pagurus Cloud, Home Assistant oder Node-RED
@@ -187,5 +188,5 @@ repository, and comes with an optional self-hosted **Pagurus Cloud** (Docker). U
 
 - **Tasmota** – Pinbelegungen, BL0937-Formeln und das Einstellungsformat, auf dem der WLAN-Import beruht
 - **mgos-to-tasmota** (Mark Dornbach, GPL-3.0) – der Flasher lädt es und ändert nur die Download-Adresse
-  („mg2hermit“), um von der Original-Firmware direkt zu Pagurus OS zu wechseln
+  („mg2pagurus“), um von der Original-Firmware direkt zu Pagurus OS zu wechseln
 - **ESPHome**-Gerätedatenbank – Pinbelegung der Duo

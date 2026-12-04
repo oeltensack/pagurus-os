@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 D.Koch – Pagurus OS
-#ifndef HERMIT_LOADER   // Pagurus Loader wird separat gebaut (src/loader.cpp)
+#ifndef PAGURUS_LOADER   // Pagurus Loader wird separat gebaut (src/loader.cpp)
 // Pagurus OS – Shelly-Gen2-kompatible Firmware fuer Shelly 1 / 1PM (ESP8266)
 // RPC-API wie Gen2 (/rpc/Switch.Set, POST /rpc JSON-RPC), Webhooks, Gen1-Kompat-API,
 // WLAN mit AP-Fallback (192.168.33.1), OTA, Energiezaehler, Uebertemperatur/-leistung.
@@ -110,7 +110,7 @@ struct Cfg {
   String tz = "CET-1CEST,M3.5.0,M10.5.0/3";
   String sntp = "pool.ntp.org";
   // Auto-Update
-  String updUrl = "https://raw.githubusercontent.com/oeltensack/pagurus-os/main/update.json";
+  String updUrl = "https://raw.githubusercontent.com/riffos-dev/pagurus/main/update.json";
   String updToken;                 // optional: GitHub-Token fuer privates Repo
   String updMode = "check";        // off | check | install
   int updHour = 3;                 // taegliche Pruefung um diese Stunde
@@ -372,6 +372,7 @@ void loadCfg() {
   cfg.stmFade = d["sfade"] | 3; cfg.btnFade = d["bfade"] | 3;
   cfg.authPass = jstr(d["auth"], ""); cfg.tz = jstr(d["tz"], cfg.tz); cfg.sntp = jstr(d["sntp"], cfg.sntp);
   cfg.updUrl = jstr(d["uurl"], cfg.updUrl); cfg.updToken = jstr(d["utok"], "");
+  cfg.updUrl.replace("/oeltensack/pagurus-os/", "/riffos-dev/pagurus/");   // Repo umgezogen (GitHub leitet nur weiter)
   cfg.updMode = jstr(d["umode"], cfg.updMode); cfg.updHour = d["uhour"] | cfg.updHour;
   { JsonObjectConst q = d["mq"];
     cfg.mqEnable = q["en"] | false; cfg.mqServer = jstr(q["srv"], ""); cfg.mqUser = jstr(q["u"], ""); cfg.mqPass = jstr(q["p"], "");
@@ -1633,7 +1634,7 @@ void handleWifi() {
 
 // ======================= Auto-Update =======================
 // update.json (im Repo-Hauptverzeichnis):
-// {"version":"1.4.0","files":{"hermit-1pm":{"url":"bin/hermit-1pm.bin","sha256":"…"}, …}}
+// {"version":"1.4.0","files":{"pagurus-1pm":{"url":"bin/pagurus-1pm.bin","sha256":"…"}, …}}
 // Relative URLs werden relativ zur update.json aufgeloest.
 String updAvailVer, updAvailUrl, updAvailSha, updLastErr, updState = "idle";
 #if FLASH_1M
@@ -1676,7 +1677,7 @@ bool updOpen(HTTPClient& http, std::unique_ptr<WiFiClient>& cl, const String& ur
   http.setTimeout(15000);
   http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
   if (!http.begin(*cl, url)) return false;
-  http.setUserAgent("HermitOS/" FW_VERSION);
+  http.setUserAgent("PagurusOS/" FW_VERSION);
   if (cfg.updToken.length()) http.addHeader("Authorization", "token " + cfg.updToken);
   return true;
 }
@@ -1839,7 +1840,7 @@ void deviceInfo(JsonObject o) {
   if (cfg.name.length()) o["name"] = cfg.name; else o["name"] = nullptr;
   o["id"] = devId; o["mac"] = macStr; o["slot"] = 0;
   o["model"] = DEV_MODEL_STR; o["gen"] = 2;
-  o["fw_id"] = String("hermit-os/") + FW_VERSION;
+  o["fw_id"] = String("pagurus-os/") + FW_VERSION;
   o["ver"] = FW_VERSION; o["app"] = DEV_APP;
   o["auth_en"] = cfg.authPass.length() > 0;
   if (cfg.authPass.length()) o["auth_domain"] = devId; else o["auth_domain"] = nullptr;
@@ -2080,7 +2081,7 @@ void sysStatus(JsonObject o) {
 void sysConfig(JsonObject o) {
   JsonObject d = o["device"].to<JsonObject>();
   if (cfg.name.length()) d["name"] = cfg.name; else d["name"] = nullptr;
-  d["mac"] = macStr; d["fw_id"] = String("hermit-os/") + FW_VERSION;
+  d["mac"] = macStr; d["fw_id"] = String("pagurus-os/") + FW_VERSION;
   o["location"]["tz"] = cfg.tz;
   o["sntp"]["server"] = cfg.sntp;
   o["ui"]["led"] = cfg.led;
@@ -2192,6 +2193,7 @@ bool mqPub(const String& t, JsonDocument& d, bool retain = false) {
 
 int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const String& src) {
   m.toLowerCase();
+  if (m.startsWith("hermit.")) m = "pagurus." + m.substring(7);   // alte Namen (bis 1.21) weiter annehmen
 
   // ---- Shelly ----
   if (m == "shelly.getdeviceinfo") { deviceInfo(out.to<JsonObject>()); return 0; }
@@ -2294,7 +2296,7 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     return 0;
   }
 #if !LITE
-  if (m == "hermit.gpio") {
+  if (m == "pagurus.gpio") {
     // Diagnose: {"pin":5,"value":512} PWM 0..1023 ausgeben | {"pin":5} Pegel als Eingang lesen
     // | {"scan":true} alle freien Pins als Eingang lesen
     if (p["scan"] | false) {
@@ -2323,7 +2325,7 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     return 0;
   }
 #endif
-  if (m == "hermit.testimport") {
+  if (m == "pagurus.testimport") {
     // Diagnose: WLAN-Uebernahme erneut ausfuehren (aendert nichts). Passwort wird nie ausgegeben.
     String ss, pw;
     JsonObject mg = out["mgos"].to<JsonObject>();
@@ -2378,7 +2380,7 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     return 0;
   }
   if (m == "shelly.update") {
-    // {"stage":"stable"} oder {"url":"http(s)://…/hermit-1pm.bin"}
+    // {"stage":"stable"} oder {"url":"http(s)://…/pagurus-1pm.bin"}
     if (UPD_RELAY_BLOCKS && CH[0].on) ERR(-114, "Relais ist an – Update nur bei ausgeschaltetem Relais");
     if (p["url"].is<const char*>()) updManualUrl = p["url"].as<const char*>();
     else {
@@ -2613,7 +2615,7 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
   }
 #endif
 #if HAS_DIM
-  if (m == "hermit.stm") { stmInfo(out.to<JsonObject>()); return 0; }
+  if (m == "pagurus.stm") { stmInfo(out.to<JsonObject>()); return 0; }
   if (m.startsWith("switch.")) ERR(404, "Dimmer: Light.* verwenden (wie Shelly Dimmer Gen3)");
   if (m.startsWith("light.") && pid != 0) ERR(-103, "Ungültige id – Dimmer hat nur light:0");
   if (m == "light.set") {
@@ -3342,6 +3344,22 @@ extern "C" void resetPins() {
 bool relayLatched[NCH];      // Relais war vor dem Neustart an
 #endif
 
+// Geraete-ID-Praefix: bis 1.21 hiessen alle Geraete hermit-<variante>-<mac>. Die ID ist zugleich MQTT-Praefix,
+// Hostname und Schluessel in der Cloud – vorhandene Geraete behalten sie deshalb. Gemerkt in /idpre
+// (ueberlebt auch das Zuruecksetzen); nur frisch geflashte Geraete heissen pagurus-…
+String devPrefix() {
+  File f = LittleFS.open("/idpre", "r");
+  if (f) {
+    String s = f.readString(); f.close(); s.trim();
+    if (s.startsWith("hermit-") || s.startsWith("pagurus-")) return s;
+  }
+  String pre = DEV_PREFIX;
+  if (LittleFS.exists("/config.json")) pre = "hermit-" + pre.substring(8);   // Update von hermit-Firmware
+  f = LittleFS.open("/idpre", "w");
+  if (f) { f.print(pre); f.close(); }
+  return pre;
+}
+
 void setup() {
   {
     uint32_t r = ESP.getResetInfoPtr()->reason;
@@ -3387,7 +3405,7 @@ void setup() {
 #else
   Serial.begin(115200);
 #endif
-  LOGLN(F("\nHermit OS " FW_VERSION));
+  LOGLN(F("\nPagurus OS " FW_VERSION));
   LOGF("Flash: Header %u KB, Chip %u KB, OTA frei %u KB\n",
                 ESP.getFlashChipSize() / 1024, ESP.getFlashChipRealSize() / 1024, ESP.getFreeSketchSpace() / 1024);
   if (ESP.getFlashChipRealSize() < ESP.getFlashChipSize())
@@ -3424,7 +3442,7 @@ void setup() {
   snprintf(b, sizeof b, "%02X%02X%02X%02X%02X%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
   macStr = b;
   String lower = macStr; lower.toLowerCase();
-  devId = String(DEV_PREFIX) + "-" + lower;
+  devId = devPrefix() + "-" + lower;
 
   loadCal();
   bool firstBoot = !LittleFS.exists("/config.json") && !LittleFS.exists("/noimport");
@@ -3795,4 +3813,4 @@ void loop() {
   }
 }
 
-#endif  // HERMIT_LOADER
+#endif  // PAGURUS_LOADER
