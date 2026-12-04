@@ -120,6 +120,7 @@ class StmDimmer {
   void tick(bool mayReset, void (*resetFn)(), void (*pause)(uint32_t)) {
     uint32_t now = clock();
     receive();
+    if (online && now - lastRxMs > 6000) online = false;   // auch waehrend der Erkennung: Ausfall melden
     if (proto == NONE) {
       if (now - detMs < 250) return;
       detMs = now;
@@ -137,8 +138,9 @@ class StmDimmer {
       skipInit = false;
       if (haveTarget) setBrightness(target);
     }
-    if (online && now - lastRxMs > 6000) {             // keine Antwort mehr: neu erkennen
-      online = false; proto = NONE; detStep = 0; briValid = false;
+    if (!online) {                                     // keine Antwort mehr: neu erkennen
+      proto = NONE; detStep = 0; briValid = false;
+      return;
     }
     if (now - pollMs >= 1000) { pollMs = now; poll(); }
   }
@@ -168,7 +170,7 @@ class StmDimmer {
       // OPEN: Version v5x.y; STOCK: v2.x
       if (cmd == 0x11 && n >= 2 && p[1] >= 40) { proto = OPEN; verMin = p[0]; verMaj = p[1]; justDetected = true; return; }
       if (cmd == 0x01 && n >= 2) { proto = STOCK; verMin = p[0]; verMaj = p[1]; justDetected = true;
-                                   pwrFmt20 = verMaj == 2 && verMin >= 0x3F; return; }
+                                   pwrFmt20 = verMaj > 2 || (verMaj == 2 && verMin >= 0x3F); return; }
       return;
     }
     if (cmd == 0x10 && n >= 8) parseState(p, n);
