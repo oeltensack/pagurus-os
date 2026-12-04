@@ -61,6 +61,12 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
 - Oberfläche und Doku zeigen **RiffOS** als Dachmarke (technische Namen bleiben `pagurus-…`).
 - **Bleibt:** MQTT-Benutzer `hermit` (steht auf jedem Gerät), API-Felder `hermit`/`hermit_latest` (Oberfläche, TV-App).
 
+## Pagurus OS 1.24.0
+- **Dimmer 2: Nachtmodus** wie beim Original-Shelly: Wird das Licht im Zeitfenster (z. B. 22:00–06:00) eingeschaltet,
+  geht es mit fester Helligkeit an. Außerhalb gilt wieder die vorige Helligkeit. Dimmen per Taster oder eine beim
+  Einschalten angegebene Helligkeit haben Vorrang. Einstellbar unter *Schalter / Licht → Nachtmodus* bzw. per
+  `Light.SetConfig` `{"night_mode":{"enable":true,"brightness":10,"active_between":["22:00","06:00"]}}` (wie Shelly Gen2+).
+
 ## Pagurus OS 1.23.0
 - **Dimmer 2:** dimmt jetzt auch mit STM32-Firmware 3.x (z. B. 3.111). Pagurus schickte die Befehle an den STM32 zu dicht
   hintereinander; er hängte sich auf, bis sein Watchdog ihn neu startete – Licht ließ sich nicht dimmen, Leistung 0 W.

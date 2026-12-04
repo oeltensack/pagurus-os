@@ -105,6 +105,8 @@ struct Cfg {
   int dimMin = 0, dimMax = 100;           // range_map in %
   bool leadEdge = false;                  // Phasenanschnitt statt -abschnitt
   int stmFade = 3, btnFade = 3;           // STM-Glaettung 1..5, Dimmgeschwindigkeit Taster 1..5
+  bool nightEn = false; int nightBri = 10;           // Nachtmodus: beim Einschalten im Zeitfenster feste Helligkeit
+  String nightFrom = "22:00", nightTo = "06:00";
   bool ctInvert = false;           // Licht: Farbtemperatur-Kanal umkehren
   String authPass;
   String tz = "CET-1CEST,M3.5.0,M10.5.0/3";
@@ -311,6 +313,7 @@ void saveCfg() {
     v["it"] = cfg.cvIdleThr; v["ic"] = cfg.cvIdleConf; v["ob"] = cfg.cvObst; v["ot"] = cfg.cvObstThr; v["oh"] = cfg.cvObstHold; v["oa"] = cfg.cvObstAction; }
 #endif
   d["dmin"] = cfg.dimMin; d["dmax"] = cfg.dimMax; d["lead"] = cfg.leadEdge; d["sfade"] = cfg.stmFade; d["bfade"] = cfg.btnFade;
+  d["nen"] = cfg.nightEn; d["nbri"] = cfg.nightBri; d["nfrom"] = cfg.nightFrom; d["nto"] = cfg.nightTo;
   d["auth"] = cfg.authPass; d["tz"] = cfg.tz; d["sntp"] = cfg.sntp;
   d["uurl"] = cfg.updUrl; d["utok"] = cfg.updToken; d["umode"] = cfg.updMode; d["uhour"] = cfg.updHour;
   { JsonObject q = d["mq"].to<JsonObject>();
@@ -370,6 +373,8 @@ void loadCfg() {
 #endif
   cfg.dimMin = d["dmin"] | 0; cfg.dimMax = d["dmax"] | 100; cfg.leadEdge = d["lead"] | false;
   cfg.stmFade = d["sfade"] | 3; cfg.btnFade = d["bfade"] | 3;
+  cfg.nightEn = d["nen"] | false; cfg.nightBri = d["nbri"] | 10;
+  cfg.nightFrom = jstr(d["nfrom"], "22:00"); cfg.nightTo = jstr(d["nto"], "06:00");
   cfg.authPass = jstr(d["auth"], ""); cfg.tz = jstr(d["tz"], cfg.tz); cfg.sntp = jstr(d["sntp"], cfg.sntp);
   cfg.updUrl = jstr(d["uurl"], cfg.updUrl); cfg.updToken = jstr(d["utok"], "");
   cfg.updUrl.replace("/oeltensack/pagurus-os/", "/riffos-dev/pagurus/");   // Repo umgezogen (GitHub leitet nur weiter)
@@ -561,6 +566,7 @@ void powerCycleCheck() {
 // Ueberblenden und Dimmen per Taster rechnet der ESP und schickt die Zwischenwerte (max. alle 30 ms).
 StmDimmer<HardwareSerial> stmd;
 int lBri = 50;                               // Sollhelligkeit in %
+bool nightOn = false, briGiven = false; int dayBri = 50;   // Nachtmodus
 float curBri = 0, fromBri = 0, toBri = 0;
 uint32_t fadeStart = 0, fadeMs = 0, lightSaveAt = 0, lastHwMs = 0;
 uint16_t lastHw = 0xFFFF;
@@ -601,6 +607,7 @@ void dimWrite(bool force) {
 }
 
 void lightUpdate() {                          // neues Ziel aus relayOn/lBri, sanft ueberblenden
+  briGiven = false;
   rampDir = 0;
   fromBri = curBri;
   toBri = CH[0].on ? lBri : 0;
@@ -610,9 +617,25 @@ void lightUpdate() {                          // neues Ziel aus relayOn/lBri, sa
   if (!fadeMs) { curBri = toBri; dimWrite(true); }
 }
 
+// Nachtmodus (wie Shelly Dimmer: night_mode): beim Einschalten im Zeitfenster feste Helligkeit.
+// Die Tageshelligkeit bleibt gespeichert und gilt beim naechsten Einschalten ausserhalb des Fensters wieder.
+// Wer beim Einschalten selbst eine Helligkeit angibt oder spaeter dimmt, bekommt diese.
+static int hhmm(const String& s) { int c = s.indexOf(':'); return s.toInt() * 60 + (c > 0 ? s.substring(c + 1).toInt() : 0); }
+bool nightActive() {
+  if (!cfg.nightEn || !validTime()) return false;
+  time_t t = time(nullptr); struct tm lt; localtime_r(&t, &lt);
+  int n = lt.tm_hour * 60 + lt.tm_min, a = hhmm(cfg.nightFrom), b = hhmm(cfg.nightTo);
+  return a <= b ? (n >= a && n < b) : (n >= a || n < b);
+}
+void nightTurnOn() {                          // beim Einschalten (aus -> an), vor lightUpdate()
+  if (briGiven) { nightOn = false; return; }
+  if (nightActive()) { if (!nightOn) dayBri = lBri; lBri = cfg.nightBri; nightOn = true; }
+  else if (nightOn) { lBri = dayBri; nightOn = false; }
+}
+
 void saveLight() {
   File f = LittleFS.open("/dim", "w");
-  if (f) { f.print(lBri); f.close(); }
+  if (f) { f.print(nightOn ? dayBri : lBri); f.close(); }
 }
 void loadLight() {
   File f = LittleFS.open("/dim", "r");
@@ -623,6 +646,7 @@ void loadLight() {
 }
 
 void lightSet(int bri) {
+  if (bri >= 0) { briGiven = true; nightOn = false; }
   if (bri >= 0) lBri = bri < 1 ? 1 : (bri > 100 ? 100 : bri);
   lightSaveAt = millis() + 5000;
 }
@@ -636,6 +660,7 @@ void rampBegin(int8_t dir, float ratePct) {
 void rampStop() {
   if (!rampDir) return;
   rampDir = 0;
+  nightOn = false;
   lBri = (int)lroundf(rampBri);
   if (lBri < 1) lBri = 1;
   toBri = curBri = lBri;
@@ -700,6 +725,9 @@ bool setRelayC(int c, bool on, const String& src, float toggleAfter = -1) {
   k.src = src;
 #if HAS_RELAY
   digitalWrite(RELAY_PIN[c], (on != (bool)((RELAY_INV_MASK >> c) & 1)) ? HIGH : LOW);
+#endif
+#if HAS_DIM
+  if (on && !was) nightTurnOn();
 #endif
 #if HAS_LIGHT || HAS_DIM
   lightUpdate();
@@ -1966,6 +1994,9 @@ void lightConfig(JsonObject o) {
   JsonArray rm = o["range_map"].to<JsonArray>(); rm.add(cfg.dimMin); rm.add(cfg.dimMax);
   o["leading_edge"] = cfg.leadEdge;
   o["fade_rate"] = cfg.stmFade; o["button_fade_rate"] = cfg.btnFade;
+  JsonObject nm = o["night_mode"].to<JsonObject>();
+  nm["enable"] = cfg.nightEn; nm["brightness"] = cfg.nightBri;
+  JsonArray ab = nm["active_between"].to<JsonArray>(); ab.add(cfg.nightFrom); ab.add(cfg.nightTo);
   o["power_limit"] = cfg.ch[0].powerLimit; o["temp_limit"] = cfg.tempLimit;
   JsonObject pc = o["pm_calibration"].to<JsonObject>();
   pc["factor"] = cfg.pwrCal; pc["source"] = cfg.calSrc; pc["default"] = PWR_CAL_DEFAULT;
@@ -2727,6 +2758,19 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     if (c["leading_edge"].is<bool>()) { cfg.leadEdge = c["leading_edge"]; stmChg = true; }
     if (c["fade_rate"].is<int>()) { cfg.stmFade = constrain(c["fade_rate"].as<int>(), 1, 5); stmChg = true; }
     if (c["button_fade_rate"].is<int>()) cfg.btnFade = constrain(c["button_fade_rate"].as<int>(), 1, 5);
+    JsonVariantConst nm = c["night_mode"];
+    if (!nm.isNull()) {
+      JsonVariantConst ab = nm["active_between"];
+      if (ab.is<JsonArrayConst>()) {
+        String a = ab[0] | "", b = ab[1] | "";
+        auto ok = [](const String& t) { int c = t.indexOf(':'); return c > 0 && t.toInt() >= 0 && t.toInt() < 24 &&
+                                          t.substring(c + 1).toInt() >= 0 && t.substring(c + 1).toInt() < 60; };
+        if (!ok(a) || !ok(b)) ERR(-103, "night_mode.active_between: [\"HH:MM\", \"HH:MM\"]");
+        cfg.nightFrom = a; cfg.nightTo = b;
+      }
+      if (nm["brightness"].is<float>()) cfg.nightBri = constrain((int)lroundf(nm["brightness"].as<float>()), 1, 100);
+      if (nm["enable"].is<bool>()) cfg.nightEn = nm["enable"];
+    }
     if (c["power_limit"].is<float>()) cfg.ch[0].powerLimit = c["power_limit"];
     if (c["temp_limit"].is<float>()) cfg.tempLimit = c["temp_limit"];
     saveCfg();

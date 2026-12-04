@@ -173,6 +173,7 @@ STM32-Firmware auf – die Original-STM32-Firmware bleibt, der Weg zurück zur S
 War vorher Tasmota oder ESPHome drauf (quelloffene STM32-Firmware v51.x), wird das erkannt und ebenfalls bedient.
 
 - **Bedienung** wie Shelly Dimmer Gen3 über `Light.Set` (siehe [API.md](API.md#light-dimmer-2))
+- **Nachtmodus:** im Zeitfenster geht das Licht beim Einschalten mit fester Helligkeit an (`night_mode`, wie Shelly)
 - **Taster** (Standard „Ein Taster“): kurz = an/aus, halten = dimmen, die Richtung wechselt bei jedem Halten;
   aus und gehalten = ab Minimum heller. „Zwei Taster“: SW1 kurz an / halten heller, SW2 kurz aus / halten dunkler.
   Für Schalter: „Licht folgt SW1“ oder „jede Flanke schaltet um“
@@ -268,7 +269,7 @@ Schlägt es fehl, bleibt der Loader mit seiner Seite zum Hochladen (`pagurus-rfb
 | Reiter | Inhalt |
 |---|---|
 | Status | Schalten, Messwerte, WLAN, Laufzeit, Flash; bei Duo und Dimmer Helligkeitsregler (Duo auch Farbtemperatur) |
-| Schalter / Licht | Name, Eingangsmodus, Verhalten nach Stromausfall, Auto-An/Aus, Abschaltgrenzen, Eingang, Add-on, bei Duo und Dimmer Überblendzeit, beim Dimmer Bereich, Dimmart, SW2 |
+| Schalter / Licht | Name, Eingangsmodus, Verhalten nach Stromausfall, Auto-An/Aus, Abschaltgrenzen, Eingang, Add-on, bei Duo und Dimmer Überblendzeit, beim Dimmer Bereich, Dimmart, SW2, Nachtmodus |
 | Aktionen | Webhooks anlegen, aktivieren, löschen |
 | WLAN | Netzsuche, DHCP/statisch, Passwort des Zugangspunkts |
 | System | Name, Zeitzone, NTP, LED, Passwort, Kalibrierung, Auto-Update, Firmware, Neustart, Werkseinstellungen |
