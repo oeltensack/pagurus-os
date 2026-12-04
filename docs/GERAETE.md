@@ -181,10 +181,10 @@ War vorher Tasmota oder ESPHome drauf (quelloffene STM32-Firmware v51.x), wird d
 - **Überblendzeit** (Standard 1 s) und **Dimmgeschwindigkeit** der Taster einstellbar
 - **Update und Neustart:** Der STM32 läuft weiter, das Licht bleibt in Helligkeit und Zustand
 - **Schutz:** Abschaltung über 250 W bzw. 85 °C (einstellbar)
-- **Leistung:** kommt vom STM32. Ab STM32-Firmware 2.63 meldet er Watt, ältere Stände eine Periodendauer –
+- **Leistung:** kommt vom STM32. Ab STM32-Firmware 2.63 (auch 3.x) meldet er Watt, ältere Stände eine Periodendauer –
   beides wird ausgewertet. Mit `Light.Calibrate` (Referenzlast) lässt sich der Wert korrigieren.
   Ohne Neutralleiter misst der Dimmer ungenau.
-- **Diagnose:** `Pagurus.Stm` zeigt Protokoll, STM32-Version, Rohwerte und Rahmenzähler
+- **Diagnose:** `Pagurus.Stm` zeigt Protokoll, STM32-Version, Rohwerte, Rahmenzähler und die letzten Rahmen (`log`); `Pagurus.StmSend` `{cmd, data:"hex"}` sendet Rohbefehle, `{log_polls:true}` protokolliert auch die Abfragen
 
 ---
 
