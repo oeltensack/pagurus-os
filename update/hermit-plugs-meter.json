@@ -1,1 +1,1 @@
-{"version":"1.21.1","files":{"hermit-plugs-meter":{"url":"https://raw.githubusercontent.com/oeltensack/pagurus-os/main/bin/hermit-plugs-meter.bin","sha256":"c4964ea95f3658263ccb3d960c88bbd42a9ef8ade4fb5dc1187462e3bf218953","size":594016}}}
+{"version":"1.22.0","files":{"hermit-plugs-meter":{"url":"https://raw.githubusercontent.com/riffos-dev/pagurus/main/bin/pagurus-plugs-meter.bin","sha256":"8dbaa4f45702b015b8090c4b3bd0f107feb481205a21be44ee2aa6e01f990774","size":594496}}}

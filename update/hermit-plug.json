@@ -1,1 +1,1 @@
-{"version":"1.21.1","files":{"hermit-plug":{"url":"https://raw.githubusercontent.com/oeltensack/pagurus-os/main/bin/hermit-plug.bin","sha256":"27cb353d32212eedd44e7052834a01f374d559bcf4acab3a7180e663c96937b1","size":605424}}}
+{"version":"1.22.0","files":{"hermit-plug":{"url":"https://raw.githubusercontent.com/riffos-dev/pagurus/main/bin/pagurus-plug.bin","sha256":"879a68ad6d1a772093dd69de76d80aaa44d52133e1382dfaa2a992e1d44bfcaa","size":605920}}}

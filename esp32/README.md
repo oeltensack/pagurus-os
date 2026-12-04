@@ -6,9 +6,9 @@ erscheint dadurch in Pagurus Cloud, Portal und App.
 
 | Variante | Anlage | Chip | UART | Belegung |
 | :------- | :----- | :--- | :--- | :------- |
-| `hermit-tclac-esp32` | TCL / Kesser (statt Tuya-Modul) | ESP32 | 9600 8E1 | TX GPIO16, RX GPIO17, DHT22 GPIO18 |
-| `hermit-midea-esp32c3` | Midea-Protokoll: Midea, Dimstal, Comfee, Qlima, Electrolux, Artel, Inventor, Carrier … | ESP32-C3 | 9600 8N1 | TX GPIO21, RX GPIO20 |
-| `hermit-midea-esp32s3` | wie oben (Midea-Protokoll) | ESP32-S3 Mini (4 MB) | 9600 8N1 | TX GPIO43, RX GPIO44 (Pins „TX“/„RX“) |
+| `pagurus-tclac-esp32` | TCL / Kesser (statt Tuya-Modul) | ESP32 | 9600 8E1 | TX GPIO16, RX GPIO17, DHT22 GPIO18 |
+| `pagurus-midea-esp32c3` | Midea-Protokoll: Midea, Dimstal, Comfee, Qlima, Electrolux, Artel, Inventor, Carrier … | ESP32-C3 | 9600 8N1 | TX GPIO21, RX GPIO20 |
+| `pagurus-midea-esp32s3` | wie oben (Midea-Protokoll) | ESP32-S3 Mini (4 MB) | 9600 8N1 | TX GPIO43, RX GPIO44 (Pins „TX“/„RX“) |
 
 TCL und Midea-C3 entsprechen den bisherigen ESPHome-Konfigurationen.
 
@@ -57,9 +57,9 @@ meldet (ohne Angabe die TCL-Werte).
    ```
    (bei `web_server:` eine Zeile `ota: false` entfernen)
 2. `http://<IP>` → „OTA Update“ → die passende Datei hochladen:
-   **`bin/hermit-tclac-esp32.bin`** (TCL) bzw. **`bin/hermit-midea-esp32c3.bin`** (Midea)
-3. Das WLAN aus ESPHome wird nicht übernommen: nach dem Neustart mit **`hermit-tclac-xxxxxx`** bzw.
-   **`hermit-midea-xxxxxx`** verbinden → `http://192.168.33.1` → Reiter *WLAN* → Netz wählen, Passwort, speichern
+   **`bin/pagurus-tclac-esp32.bin`** (TCL) bzw. **`bin/pagurus-midea-esp32c3.bin`** (Midea)
+3. Das WLAN aus ESPHome wird nicht übernommen: nach dem Neustart mit **`pagurus-tclac-xxxxxx`** bzw.
+   **`pagurus-midea-xxxxxx`** verbinden → `http://192.168.33.1` → Reiter *WLAN* → Netz wählen, Passwort, speichern
 4. Unter der neuen IP Reiter *MQTT*: Server der Pagurus Cloud (`192.168.4.102:1883`), Benutzer/Passwort aus
    der `.env` der Cloud
 
@@ -68,9 +68,9 @@ Die Partitionstabelle von ESPHome bleibt dabei bestehen; beide Programme passen 
 ## Per Kabel
 
 ```
-esptool.py --chip esp32   --port COM5 write_flash 0x0 hermit-tclac-esp32-factory.bin
-esptool.py --chip esp32c3 --port COM5 write_flash 0x0 hermit-midea-esp32c3-factory.bin
-esptool.py --chip esp32s3 --port COM5 write_flash 0x0 hermit-midea-esp32s3-factory.bin
+esptool.py --chip esp32   --port COM5 write_flash 0x0 pagurus-tclac-esp32-factory.bin
+esptool.py --chip esp32c3 --port COM5 write_flash 0x0 pagurus-midea-esp32c3-factory.bin
+esptool.py --chip esp32s3 --port COM5 write_flash 0x0 pagurus-midea-esp32s3-factory.bin
 ```
 
 Beim ESP32-C3 liegt die Klimaanlage auf den UART0-Pins (GPIO20/21); Pagurus OS benutzt dafür UART1, `Serial`

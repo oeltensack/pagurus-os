@@ -5,7 +5,7 @@
 pagurus_flash.py – Pagurus OS ueber WLAN auf einen Shelly 1 / 1PM / Plug / Plug S / Duo / Dimmer 2 (Gen1) schreiben.
 
 Erkennt automatisch, was auf dem Geraet laeuft:
-  * Original-Shelly-Firmware (Mongoose OS)  -> mg2hermit: angepasstes mg2tasmota laedt Pagurus OS
+  * Original-Shelly-Firmware (Mongoose OS)  -> mg2pagurus: angepasstes mg2tasmota laedt Pagurus OS
   * Tasmota                                  -> Pagurus Loader -> Pagurus OS
   * Pagurus Loader                            -> Pagurus OS
   * Pagurus OS                                -> Firmware-Update
@@ -34,14 +34,14 @@ else:
 BIN_DIR = ROOT / "bin"
 MG2X_URL = "http://ota.tasmota.com/tasmota/shelly/mg2tasmota-{model}.zip"
 MG2X_OLD = b"https://ota.tasmota.com/tasmota/release/tasmota.bin"   # in mg2tasmota einkompiliert (51 Zeichen)
-GEN1_MODELS = {"SHSW-1": ("Shelly1", "hermit-1"), "SHSW-PM": ("Shelly1PM", "hermit-1pm"),
-               "SHPLG-S": ("ShellyPlugS", "hermit-plugs"),
-               "SHPLG-1": ("ShellyPlug2", "hermit-plug"), "SHPLG2-1": ("ShellyPlug2", "hermit-plug"),
-               "SHBDUO-1": ("ShellyBulbDuo", "hermit-duo"),
-               "SHDM-2": ("ShellyDimmer2", "hermit-dimmer2"),
-               "SHSW-25": ("Shelly25", "hermit-25")}
-ONE_MB = {"hermit-rfbridge": "hermit-loader-1m", "hermit-plug1m": "hermit-loader-1m-plug1m",
-          "hermit-sp112": "hermit-loader-1m-sp112"}   # 1 MB: .bin.gz, Umweg ueber den 1-MB-Loader
+GEN1_MODELS = {"SHSW-1": ("Shelly1", "pagurus-1"), "SHSW-PM": ("Shelly1PM", "pagurus-1pm"),
+               "SHPLG-S": ("ShellyPlugS", "pagurus-plugs"),
+               "SHPLG-1": ("ShellyPlug2", "pagurus-plug"), "SHPLG2-1": ("ShellyPlug2", "pagurus-plug"),
+               "SHBDUO-1": ("ShellyBulbDuo", "pagurus-duo"),
+               "SHDM-2": ("ShellyDimmer2", "pagurus-dimmer2"),
+               "SHSW-25": ("Shelly25", "pagurus-25")}
+ONE_MB = {"pagurus-rfbridge": "pagurus-loader-1m", "pagurus-plug1m": "pagurus-loader-1m-plug1m",
+          "pagurus-sp112": "pagurus-loader-1m-sp112"}   # 1 MB: .bin.gz, Umweg ueber den 1-MB-Loader
 TASMOTA_MINIMAL = "http://ota.tasmota.com/tasmota/release/tasmota-minimal.bin.gz"
 RAW = "https://raw.githubusercontent.com/riffos-dev/pagurus/main/"   # fehlende Firmware von hier nachladen
 _MANIFEST = {}
@@ -137,7 +137,7 @@ class Dev:
             return None, b""
 
     def upload(self, path, field, filename, data, timeout=180):
-        b = "----hermit" + uuid.uuid4().hex
+        b = "----pagurus" + uuid.uuid4().hex
         body = (f"--{b}\r\nContent-Disposition: form-data; name=\"{field}\"; filename=\"{filename}\"\r\n"
                 f"Content-Type: application/octet-stream\r\n\r\n").encode() + data + f"\r\n--{b}--\r\n".encode()
         return self.req(path, data=body, headers={"Content-Type": "multipart/form-data; boundary=" + b},
@@ -181,8 +181,8 @@ def local_ip_for(ip):
 def detect(dev):
     info = jget(dev, "/shelly")
     if info:
-        if str(info.get("fw_id", "")).startswith(("hermit-os", "pagurus-os")):
-            return "hermit", info
+        if str(info.get("fw_id", "")).startswith(("pagurus-os", "hermit-os")):
+            return "pagurus", info
         if info.get("type") in GEN1_MODELS and "gen" not in info:
             return "stock", info
     st, body = dev.get("/")
@@ -204,13 +204,13 @@ def variant_from(dev, kind, info, addon, meter=False, cover=None):
     v = None
     if kind == "stock":
         v = GEN1_MODELS[info["type"]][1]
-        if v == "hermit-25" and str((jget(dev, "/settings") or {}).get("mode", "")) == "roller":
-            v = "hermit-25-cover"                # Original-Firmware im Rollladenbetrieb
-    elif kind == "hermit":                       # Modell z. B. HERMIT-1PM-ADDON
+        if v == "pagurus-25" and str((jget(dev, "/settings") or {}).get("mode", "")) == "roller":
+            v = "pagurus-25-cover"                # Original-Firmware im Rollladenbetrieb
+    elif kind == "pagurus":                       # Modell z. B. PAGURUS-1PM-ADDON
         m = str(info.get("model", "")).lower()
-        if m.startswith("pagurus-"):             # ab 1.20 heissen die Modelle PAGURUS-…; Dateien noch hermit-*
-            m = "hermit-" + m[len("pagurus-"):]
-        v = m.replace("-addon", "").replace("-meter", "") if m.startswith("hermit-") else None
+        if m.startswith("hermit-"):              # bis 1.21 hiessen die Modelle HERMIT-…
+            m = "pagurus-" + m[len("hermit-"):]
+        v = m.replace("-addon", "").replace("-meter", "") if m.startswith("pagurus-") else None
         if v and "addon" in m:
             addon = True
         if v and "meter" in m:
@@ -219,37 +219,37 @@ def variant_from(dev, kind, info, addon, meter=False, cover=None):
         t = jget(dev, "/cm?cmnd=Template") or {}
         name = str(t.get("NAME", "")).lower()
         if "gosund" in name and "112" in name or "sp112" in name:
-            v = "hermit-sp112"                   # Gosund SP112 v3.4 (1 MB, Steckdose + USB)
+            v = "pagurus-sp112"                   # Gosund SP112 v3.4 (1 MB, Steckdose + USB)
         elif "plug s" in name:
-            v = "hermit-plugs"
+            v = "pagurus-plugs"
         elif "plug" in name and "us" not in name.split():
-            v = "hermit-plug"
+            v = "pagurus-plug"
         elif "2.5" in name:
-            v = "hermit-25-cover" if (jget(dev, "/cm?cmnd=SetOption80") or {}).get("SetOption80") == "ON" else "hermit-25"
+            v = "pagurus-25-cover" if (jget(dev, "/cm?cmnd=SetOption80") or {}).get("SetOption80") == "ON" else "pagurus-25"
         elif "dimmer 2" in name:
-            v = "hermit-dimmer2"
+            v = "pagurus-dimmer2"
         elif "duo" in name and "rgbw" not in name:
-            v = "hermit-duo"
+            v = "pagurus-duo"
         elif "bridge" in name or "rf bridge" in str((jget(dev, "/cm?cmnd=Module") or {}).get("Module", "")).lower():
-            v = "hermit-rfbridge"
+            v = "pagurus-rfbridge"
         elif "1pm" in name:
-            v = "hermit-1pm"
+            v = "pagurus-1pm"
         elif "shelly 1" in name:
-            v = "hermit-1"
+            v = "pagurus-1"
     elif kind == "esphome":                      # nur ueber den Namen des Geraets – sonst Variante waehlen
         n = str(info.get("title", "")).lower()
         if "sp112" in n or "gosund" in n:
-            v = "hermit-sp112"
+            v = "pagurus-sp112"
         elif "bridge" in n:
-            v = "hermit-rfbridge"
+            v = "pagurus-rfbridge"
     if v and addon:
-        if v in ("hermit-plugs", "hermit-plug", "hermit-duo", "hermit-dimmer2", "hermit-25", "hermit-25-cover", "hermit-rfbridge", "hermit-plug1m", "hermit-sp112"):
+        if v in ("pagurus-plugs", "pagurus-plug", "pagurus-duo", "pagurus-dimmer2", "pagurus-25", "pagurus-25-cover", "pagurus-rfbridge", "pagurus-plug1m", "pagurus-sp112"):
             die("Plug / Plug S / Duo / Dimmer 2 / Shelly 2.5 / RF Bridge / 1-MB-Steckdosen haben keinen Add-on-Anschluss")
         v += "-addon"
-    if v and cover is not None and v.startswith("hermit-25"):
-        v = "hermit-25-cover" if cover else "hermit-25"
+    if v and cover is not None and v.startswith("pagurus-25"):
+        v = "pagurus-25-cover" if cover else "pagurus-25"
     if v and meter:
-        if v not in ("hermit-1pm", "hermit-plugs", "hermit-plug"):
+        if v not in ("pagurus-1pm", "pagurus-plugs", "pagurus-plug"):
             die("Messfirmware gibt es nur für Shelly 1PM, Plug S und Plug")
         v += "-meter"
     return v
@@ -413,7 +413,7 @@ class Server:
         self.httpd.server_close()          # Port wirklich freigeben
 
 
-# ---------------------------------------------------------------- mg2hermit bauen
+# ---------------------------------------------------------------- mg2pagurus bauen
 def get_mg2x_zip(args, model):
     if args.mg2x_zip:
         return pathlib.Path(args.mg2x_zip).read_bytes()
@@ -430,7 +430,7 @@ def get_mg2x_zip(args, model):
     return f.read_bytes()
 
 
-def build_mg2hermit(src_zip, fw_url):
+def build_mg2pagurus(src_zip, fw_url):
     url = fw_url.encode()
     if len(url) > len(MG2X_OLD):
         die(f"URL zu lang für mg2x ({len(url)} > {len(MG2X_OLD)} Zeichen): {fw_url}")
@@ -468,7 +468,7 @@ def norm_mac(m):
 
 
 def device_mac(dev, kind, info):
-    if kind in ("stock", "hermit"):
+    if kind in ("stock", "pagurus"):
         return norm_mac(info.get("mac"))
     if kind == "tasmota":
         st = jget(dev, "/cm?cmnd=Status%205") or {}
@@ -487,7 +487,7 @@ def find_by_mac(mac, near_ip):
         try:
             with urllib.request.urlopen(f"http://{ip}/shelly", timeout=1.5) as r:
                 j = json.loads(r.read())
-            if str(j.get("fw_id", "")).startswith(("hermit-os", "pagurus-os")) and norm_mac(j.get("mac")) == mac:
+            if str(j.get("fw_id", "")).startswith(("pagurus-os", "hermit-os")) and norm_mac(j.get("mac")) == mac:
                 return str(ip), j
         except Exception:
             pass
@@ -499,7 +499,7 @@ def find_by_mac(mac, near_ip):
     return None
 
 
-def wait_hermit(dev, seconds=180, mac=""):
+def wait_pagurus(dev, seconds=180, mac=""):
     """Wartet auf Pagurus OS unter der alten IP; sucht zwischendurch per MAC, falls es eine neue IP bekommen hat."""
     log(f"Warte auf Pagurus OS (max. {seconds} s) …")
     near = dev.base.split("//")[1]
@@ -508,7 +508,7 @@ def wait_hermit(dev, seconds=180, mac=""):
     while time.time() - t0 < seconds:
         check_cancel()
         info = jget(dev, "/shelly", timeout=3) or {}
-        if str(info.get("fw_id", "")).startswith(("hermit-os", "pagurus-os")):
+        if str(info.get("fw_id", "")).startswith(("pagurus-os", "hermit-os")):
             log(f"FERTIG: {info.get('id')} läuft mit {info.get('fw_id')} unter {dev.base}")
             return info
         if mac and time.time() >= next_mac:
@@ -522,7 +522,7 @@ def wait_hermit(dev, seconds=180, mac=""):
             check_cancel()
             time.sleep(0.5)
     log("Pagurus OS meldet sich nicht im Netz – vermutlich keine Verbindung zum WLAN.")
-    log("Das Gerät öffnet dann den Zugangspunkt 'hermit-…' bzw. 'pagurus-…': damit verbinden, http://192.168.33.1 öffnen und das WLAN eintragen.")
+    log("Das Gerät öffnet dann den Zugangspunkt 'pagurus-…' (ältere Geräte: 'hermit-…'): damit verbinden, http://192.168.33.1 öffnen und das WLAN eintragen.")
     return None
 
 
@@ -533,7 +533,7 @@ def device_ssid(dev, kind, info):
             return ((jget(dev, "/settings", 4) or {}).get("wifi_sta") or {}).get("ssid") or ""
         if kind == "tasmota":
             return ((jget(dev, "/cm?cmnd=Status%2011", 4) or {}).get("StatusSTS", {}).get("Wifi") or {}).get("SSId") or ""
-        if kind == "hermit":
+        if kind == "pagurus":
             return (jget(dev, "/rpc/WiFi.GetStatus", 4) or {}).get("ssid") or ""
     except Exception:
         pass
@@ -542,7 +542,7 @@ def device_ssid(dev, kind, info):
 
 def apply_wifi(fw, kind, ssid, password):
     """WLAN-Daten in die Firmware schreiben (nur beim Umstieg auf Pagurus OS noetig)."""
-    if not ssid or kind == "hermit":
+    if not ssid or kind == "pagurus":
         return fw
     out = put_wifi(fw, ssid, password or "")
     if out is None:
@@ -557,10 +557,10 @@ def flash_stock(dev, args, info, variant, fw):
     pc = args.serve_ip or local_ip_for(args.ip)
     srv = Server(args.port, {"h.bin": fw})
     base = f"http://{pc}:{srv.port}"
-    srv.files["mg2hermit.zip"] = build_mg2hermit(get_mg2x_zip(args, model), f"{base}/h.bin")
+    srv.files["mg2pagurus.zip"] = build_mg2pagurus(get_mg2x_zip(args, model), f"{base}/h.bin")
     log(f"Webserver läuft auf {base}")
     try:
-        with urllib.request.urlopen(f"{base}/mg2hermit.zip", timeout=5) as r:
+        with urllib.request.urlopen(f"{base}/mg2pagurus.zip", timeout=5) as r:
             r.read(16)
         log("Selbsttest: Webserver über die LAN-IP erreichbar")
     except Exception as e:
@@ -571,34 +571,34 @@ def flash_stock(dev, args, info, variant, fw):
         if pre.get("status") not in (None, "idle"):
             log(f"Hinweis: Update-Status des Geräts ist '{pre.get('status')}' – evtl. hängt ein früherer Versuch."
                 " Dann Gerät kurz vom Strom trennen und erneut starten.")
-        st, body = dev.get(f"/ota?url={base}/mg2hermit.zip", timeout=15)
+        st, body = dev.get(f"/ota?url={base}/mg2pagurus.zip", timeout=15)
         log(f"Antwort des Geräts: HTTP {st} {body[:160].decode(errors='replace').strip()}")
         if st != 200:
             die(f"Gerät lehnt Update ab (HTTP {st})")
         last = [None]
 
         def zip_loaded():
-            if srv.served.get("mg2hermit.zip"):
+            if srv.served.get("mg2pagurus.zip"):
                 return True
             o = jget(dev, "/ota") or {}
             if o.get("status") != last[0]:
                 last[0] = o.get("status")
                 log(f"  Update-Status am Gerät: {last[0]}")
             return False
-        if not wait_for(zip_loaded, 120, "Download von mg2hermit"):
-            die("Gerät hat mg2hermit nicht geladen. Gerät kurz vom Strom trennen und erneut versuchen; "
+        if not wait_for(zip_loaded, 120, "Download von mg2pagurus"):
+            die("Gerät hat mg2pagurus nicht geladen. Gerät kurz vom Strom trennen und erneut versuchen; "
                 "sonst Firewall/Port prüfen (eingehend TCP " + str(srv.port) + " für Python).")
-        log("mg2hermit installiert, Gerät startet 1–2× neu und lädt dann Pagurus OS …")
+        log("mg2pagurus installiert, Gerät startet 1–2× neu und lädt dann Pagurus OS …")
         if not wait_for(lambda: srv.served.get("h.bin"), 360, "Download von Pagurus OS"):
-            die("Pagurus OS wurde nicht geladen. Gerät aus-/einschalten – mg2hermit versucht es erneut, solange dieses Tool läuft.")
+            die("Pagurus OS wurde nicht geladen. Gerät aus-/einschalten – mg2pagurus versucht es erneut, solange dieses Tool läuft.")
         time.sleep(10)
-        wait_hermit(dev, 180, getattr(args, "mac", ""))
+        wait_pagurus(dev, 180, getattr(args, "mac", ""))
     finally:
         srv.stop()
 
 
 def loader_file(variant):
-    name = ONE_MB[variant] + ".bin.gz" if variant in ONE_MB else "hermit-loader.bin.gz"
+    name = ONE_MB[variant] + ".bin.gz" if variant in ONE_MB else "pagurus-loader.bin.gz"
     f = bin_file(name)
     return name, f.read_bytes()
 
@@ -651,8 +651,8 @@ def flash_esphome(dev, args, variant, fw):
     esphome_upload(dev, name, data)
     time.sleep(10)
     if not wait_for(lambda: is_loader(dev.get("/")[1]), 180, "Pagurus Loader"):
-        die("Loader meldet sich nicht unter der alten IP – im WLAN nach hermit-loader-… suchen (Scanner) "
-            "oder Zugangspunkt hermit-loader-… → http://192.168.33.1")
+        die("Loader meldet sich nicht unter der alten IP – im WLAN nach pagurus-loader-… suchen (Scanner) "
+            "oder Zugangspunkt pagurus-loader-… → http://192.168.33.1")
     flash_loader(dev, args, variant, fw)
 
 
@@ -671,7 +671,7 @@ def flash_tasmota(dev, args, variant, fw):
             die("tasmota-minimal meldet sich nicht – Gerät prüfen und erneut starten")
         body = tasmota_upload(dev, name, data)
     if not wait_for(lambda: is_loader(dev.get("/")[1]), 180, "Pagurus Loader"):
-        die("Loader meldet sich nicht unter der alten IP – evtl. AP 'hermit-loader-…' bzw. 'pagurus-loader-…' (kein WLAN gefunden)")
+        die("Loader meldet sich nicht unter der alten IP – evtl. AP 'pagurus-loader-…' bzw. 'pagurus-loader-…' (kein WLAN gefunden)")
     flash_loader(dev, args, variant, fw)
 
 
@@ -685,10 +685,10 @@ def flash_loader(dev, args, variant, fw):
     except Exception as e:
         log(f"(Antwort nach Upload: {e})")
     time.sleep(5)
-    wait_hermit(dev, 180, getattr(args, "mac", ""))
+    wait_pagurus(dev, 180, getattr(args, "mac", ""))
 
 
-def flash_hermit(dev, args, variant, fw):
+def flash_pagurus(dev, args, variant, fw):
     if variant in ONE_MB:
         # 1 MB: Pagurus OS passt nicht zweimal hinein – erst den Loader, dann die Firmware
         name, data = loader_file(variant)
@@ -710,7 +710,7 @@ def flash_hermit(dev, args, variant, fw):
     except Exception as e:
         log(f"(Antwort nach Upload: {e})")
     time.sleep(8)
-    wait_hermit(dev, 120, getattr(args, "mac", ""))
+    wait_pagurus(dev, 120, getattr(args, "mac", ""))
 
 
 def main():
@@ -718,9 +718,9 @@ def main():
     ap.add_argument("ip", help="IP-Adresse des Shelly")
     ap.add_argument("--addon", action="store_true", help="Variante mit Add-on-Taster installieren")
     ap.add_argument("--meter", action="store_true", help="Messfirmware (1PM / Plug S / Plug): nur Energiemessung, Reset nur am Taster/SW")
-    ap.add_argument("--cover", action="store_true", default=None, help="Shelly 2.5: Rollladen-Firmware (hermit-25-cover)")
-    ap.add_argument("--switch", dest="cover", action="store_false", help="Shelly 2.5: Schalter-Firmware mit zwei Kanälen (hermit-25)")
-    ap.add_argument("--variant", help="z. B. hermit-1pm, hermit-1pm-addon, hermit-1pm-meter, hermit-plugs-meter, hermit-rfbridge, hermit-plug1m, hermit-sp112 (sonst automatisch)")
+    ap.add_argument("--cover", action="store_true", default=None, help="Shelly 2.5: Rollladen-Firmware (pagurus-25-cover)")
+    ap.add_argument("--switch", dest="cover", action="store_false", help="Shelly 2.5: Schalter-Firmware mit zwei Kanälen (pagurus-25)")
+    ap.add_argument("--variant", help="z. B. pagurus-1pm, pagurus-1pm-addon, pagurus-1pm-meter, pagurus-plugs-meter, pagurus-rfbridge, pagurus-plug1m, pagurus-sp112 (sonst automatisch)")
     ap.add_argument("--bin", help="eigene .bin statt bin/<variante>.bin")
     ap.add_argument("--user", default="admin")
     ap.add_argument("--password", default="")
@@ -736,16 +736,16 @@ def main():
     kind, info = detect(dev)
     if not kind:
         die(f"Unter {args.ip} kein unterstützter Shelly (Original, Tasmota, Loader oder Pagurus) gefunden")
-    names = {"stock": "Original-Shelly-Firmware", "tasmota": "Tasmota", "esphome": "ESPHome", "loader": "Pagurus Loader", "hermit": "Pagurus OS"}
+    names = {"stock": "Original-Shelly-Firmware", "tasmota": "Tasmota", "esphome": "ESPHome", "loader": "Pagurus Loader", "pagurus": "Pagurus OS"}
     variant = args.variant or variant_from(dev, kind, info, args.addon, args.meter, args.cover)
     if not variant:
         die("Modell nicht erkannt – bitte --variant angeben")
     log(f"Gefunden: {names[kind]}  →  installiere {variant}")
     if kind == "stock":
-        log("Hinweis: mg2hermit überschreibt den Bootloader per OTA. Bricht der Vorgang ab, hilft im Zweifel nur")
+        log("Hinweis: mg2pagurus überschreibt den Bootloader per OTA. Bricht der Vorgang ab, hilft im Zweifel nur")
         log("Flashen per Kabel." + (" Lampe während des Vorgangs nicht ausschalten." if "duo" in variant
                                     else " Das Licht kann während des Vorgangs kurz ausgehen." if "dimmer" in variant
-                                    else " Beide Relais bleiben während des Vorgangs aus." if "hermit-25" in variant
+                                    else " Beide Relais bleiben während des Vorgangs aus." if "pagurus-25" in variant
                                     else " Relais bleibt während des Vorgangs aus."))
     if not args.yes and input("Fortfahren? [j/N] ").strip().lower() not in ("j", "ja", "y", "yes"):
         sys.exit(0)
@@ -755,7 +755,7 @@ def main():
      "tasmota": lambda: flash_tasmota(dev, args, variant, fw),
      "esphome": lambda: flash_esphome(dev, args, variant, fw),
      "loader": lambda: flash_loader(dev, args, variant, fw),
-     "hermit": lambda: flash_hermit(dev, args, variant, fw)}[kind]()
+     "pagurus": lambda: flash_pagurus(dev, args, variant, fw)}[kind]()
 
 
 if __name__ == "__main__":
