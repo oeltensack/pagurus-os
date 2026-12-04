@@ -34,22 +34,51 @@ bool write(uint16_t reg, uint32_t val) {
   return r;
 }
 
-bool read(uint16_t reg, int32_t& out) {
+bool stopRead = false;          // Lesen mit STOP statt Repeated Start (Rueckfall, falls der Chip das braucht)
+int lastErr = 0;               // letzter Fehlercode von endTransmission (2 = Adresse NACK, 3 = Daten NACK, 4 = sonst)
+uint32_t inits = 0;
+int sdaPin = -1, sclPin = -1;
+
+bool readOnce(uint16_t reg, int32_t& out, bool stop) {
   int n = regSize(reg);
   Wire.beginTransmission(ADDR);
   Wire.write((reg >> 8) & 0xFF);
   Wire.write(reg & 0xFF);
-  if (Wire.endTransmission(false) != 0) return false;
-  if (Wire.requestFrom(ADDR, (uint8_t)n) != n) return false;
+  int e = Wire.endTransmission(stop);
+  if (e != 0) { lastErr = e; return false; }
+  if (Wire.requestFrom(ADDR, (uint8_t)n) != n) { lastErr = 5; return false; }
   uint32_t v = 0;
   for (int i = 0; i < n; i++) v = (v << 8) | Wire.read();
   out = (int32_t)v;
   return true;
 }
 
+bool read(uint16_t reg, int32_t& out) {
+  if (readOnce(reg, out, stopRead)) return true;
+  if (readOnce(reg, out, !stopRead)) { stopRead = !stopRead; return true; }   // andere Leseart probieren und merken
+  return false;
+}
+
+// I2C-Bus freiraeumen: haengt ein Slave mit SDA auf LOW, 9 Takte auf SCL und ein STOP
+void busClear(int sda, int scl) {
+  pinMode(sda, INPUT_PULLUP); pinMode(scl, INPUT_PULLUP);
+  delayMicroseconds(10);
+  if (digitalRead(sda) == HIGH) return;
+  pinMode(scl, OUTPUT);
+  for (int i = 0; i < 9 && digitalRead(sda) == LOW; i++) {
+    digitalWrite(scl, LOW); delayMicroseconds(10); digitalWrite(scl, HIGH); delayMicroseconds(10);
+  }
+  pinMode(sda, OUTPUT); digitalWrite(sda, LOW); delayMicroseconds(10);
+  digitalWrite(scl, HIGH); delayMicroseconds(10); digitalWrite(sda, HIGH); delayMicroseconds(10);
+  pinMode(sda, INPUT_PULLUP); pinMode(scl, INPUT_PULLUP);
+}
+
 bool init(int sda, int scl) {
+  sdaPin = sda; sclPin = scl; inits++;
+  busClear(sda, scl);
   Wire.begin(sda, scl);
   Wire.setClock(100000);
+  Wire.setClockStretchLimit(2000);           // ADE7953 darf den Takt kurz halten
   ok = write(0x102, 0x0004);                 // CONFIG: Schnittstelle sperren (I2C), Hochpass an
   write(0x0FE, 0x00AD);                      // Register 0x120 freischalten
   write(0x120, 0x0030);                      // empfohlene Einstellung laut Datenblatt
@@ -67,6 +96,20 @@ bool init(int sda, int scl) {
   return ok;
 }
 
+// Diagnose: Busscan und Lesetest (Pagurus.Ade)
+void diag(JsonObject o) {
+  o["ok"] = ok; o["errors"] = errors; o["inits"] = inits; o["last_err"] = lastErr;
+  o["read_mode"] = stopRead ? "stop" : "repeated_start";
+  o["sda"] = sdaPin; o["scl"] = sclPin;
+  o["sda_level"] = digitalRead(sdaPin); o["scl_level"] = digitalRead(sclPin);
+  JsonArray a = o["scan"].to<JsonArray>();
+  for (uint8_t ad = 1; ad < 127; ad++) { Wire.beginTransmission(ad); if (Wire.endTransmission() == 0) a.add(ad); }
+  int32_t v;
+  bool r1 = readOnce(0x102, v, false); o["cfg_rs"] = r1 ? v : -1;
+  bool r2 = readOnce(0x102, v, true);  o["cfg_stop"] = r2 ? v : -1;
+  bool r3 = readOnce(0x31C, v, stopRead); o["vrms"] = r3 ? v : -1;
+}
+
 struct Val { float w = 0, va = 0, v = NAN, a = NAN, hz = NAN; };
 
 // Werte fuer Relais-Kanal 0 und 1 lesen (seit letztem Aufruf gemittelt)
@@ -80,7 +123,11 @@ bool sample(Val out[2]) {
         && read(0x31F, aen[0]) && read(0x31E, aen[1])
         && read(0x323, apen[0]) && read(0x322, apen[1])
         && read(0x31C, vrms) && read(0x10E, per);
-  if (!r) { errors++; ok = false; return false; }
+  if (!r) {
+    errors++; ok = false;
+    if (errors % 30 == 0 && sdaPin >= 0) init(sdaPin, sclPin);   // alle ~30 Fehlversuche neu aufsetzen
+    return false;
+  }
   ok = true;
   const float PDIV = 1540.0f / 10.0f / 23.41494f;
   for (int c = 0; c < 2; c++) {

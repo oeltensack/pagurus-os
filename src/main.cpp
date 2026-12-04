@@ -2809,6 +2809,14 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
 #endif
 #if HAS_DIM
   if (m == "pagurus.stm") { stmInfo(out.to<JsonObject>()); return 0; }
+#endif
+#if PM_ADE
+  if (m == "pagurus.ade") {
+    if (p["reinit"] | false) ade::init(PIN_SDA, PIN_SCL);
+    ade::diag(out.to<JsonObject>()); return 0;
+  }
+#endif
+#if HAS_DIM
   if (m == "pagurus.stmsend") {            // Diagnose: {cmd, data:"hex"} roh an den STM32, {tables}, {log_polls}
     if (p["tables"].is<bool>()) stmd.tables = p["tables"];
     if (p["log_polls"].is<bool>()) stmd.logPolls = p["log_polls"];
