@@ -81,6 +81,28 @@
   #define HAS_LED      0
   #define DEF_INITIAL  "on"   // Lampe am Wandschalter: nach Strom an
   #define PWR_CAL_DEFAULT 1.0f
+#elif defined(DEVICE_RGBW2)
+  // Shelly RGBW2 (SHRGBW2), Farbmodus: ein RGBW-Licht wie Shelly Plus RGBW PM (Komponente rgbw:0).
+  // Tasmota/ESPHome: R GPIO12, G GPIO15, B GPIO14, W GPIO4, Eingang SW GPIO5, Taster GPIO13, LED GPIO2
+  #define DEV_PREFIX   "pagurus-rgbw2"
+  #define DEV_MODEL    "PAGURUS-RGBW2"
+  #define DEV_APP      "RGBW2"
+  #define GEN1_TYPE    "SHRGBW2"
+  #define PIN_PWM_R    12
+  #define PIN_PWM_G    15
+  #define PIN_PWM_B    14
+  #define PIN_PWM_W    4
+  #define PIN_INPUT    5      // SW-Eingang (Wandschalter/Taster)
+  #define PIN_BTN      13     // Taster auf der Platine (gedrueckt = LOW): 10 s = WLAN-Reset
+  #define HAS_LIGHT    1
+  #define IS_RGBW      1
+  #define HAS_RELAY    0
+  #define HAS_PM       0
+  #define HAS_TEMP     0
+  #define HAS_LED      0
+  #define DEF_IN_TYPE   "switch"
+  #define DEF_IN_MODE   "follow"
+  #define PWR_CAL_DEFAULT 1.0f
 #elif defined(DEVICE_RFBRIDGE)
   // Sonoff RF Bridge 433 (R2): ESP8285 mit 1 MB Flash + EFM8BB1 (Portisch- oder Original-Firmware)
   // UART0 (GPIO1/3, 19200 Baud) gehoert dem EFM8 – keine Debug-Ausgaben ueber Serial!
@@ -224,8 +246,8 @@
 // Variante mit Shelly-Temperatur-Add-on (Gen1), genutzt als externer Tastereingang input:100.
 // Das Add-on fuehrt die Datenleitung ueber Optokoppler: GPIO0 = Ausgang (Leitung freigeben),
 // GPIO3 = Eingang. Taster zwischen DATA und GND des Add-ons.
-#if defined(WITH_ADDON) && (defined(DEVICE_PLUGS) || defined(DEVICE_PLUG) || defined(DEVICE_DUO) || defined(DEVICE_DIMMER2) || defined(DEVICE_SHELLY25))
-  #error "Plug / Plug S / Duo / Dimmer 2 / Shelly 2.5 haben keinen Add-on-Anschluss"
+#if defined(WITH_ADDON) && (defined(DEVICE_PLUGS) || defined(DEVICE_PLUG) || defined(DEVICE_DUO) || defined(DEVICE_RGBW2) || defined(DEVICE_DIMMER2) || defined(DEVICE_SHELLY25))
+  #error "Plug / Plug S / Duo / RGBW2 / Dimmer 2 / Shelly 2.5 haben keinen Add-on-Anschluss"
 #endif
 // Messfirmware: nur Energiemessung, Relais bleibt an. Abschaltung bei Ueberlast/Uebertemperatur,
 // Wiedereinschalten nur von Hand am Taster bzw. SW-Eingang. Kein Schalten per RPC/HTTP.
@@ -337,6 +359,9 @@
 #ifndef HAS_LIGHT
   #define HAS_LIGHT 0
 #endif
+#ifndef IS_RGBW
+  #define IS_RGBW 0
+#endif
 #ifndef HAS_RELAY
   #define HAS_RELAY 1
 #endif
@@ -363,6 +388,10 @@
   #define COMP     "cover"      // Gen2-Komponente wie Shelly Plus 2PM im Rollladenbetrieb
   #define EV_ON    "cover.open"
   #define EV_OFF   "cover.closed"
+#elif IS_RGBW
+  #define COMP     "rgbw"       // Gen2-Komponente wie Shelly Plus RGBW PM (Farbmodus)
+  #define EV_ON    "rgbw.on"
+  #define EV_OFF   "rgbw.off"
 #elif HAS_LIGHT
   #define COMP     "cct"        // Gen2-Komponente wie Shelly Duo Bulb Gen3
   #define EV_ON    "cct.on"

@@ -1,5 +1,15 @@
 # Änderungen
 
+## Pagurus OS 1.25.0
+- **Neu: Shelly RGBW2** (`pagurus-rgbw2`, Farbmodus): RGB + Weiß als ein Licht `rgbw:0` wie die Shelly Plus RGBW PM
+  (`RGBW.Set` mit `brightness`, `rgb`, `white`), Gen1-kompatibel über `/color/0`. Eingang SW mit Folgen/Umschalten/Taster,
+  Überblenden, Nachtmodus, Alexa (Helligkeit). Weboberfläche mit Farbwähler und Weiß-Regler. Umstieg von der
+  Original-Firmware mit dem Flasher.
+- **Duo: Nachtmodus** wie beim Dimmer 2 (`CCT.SetConfig` `night_mode`, Weboberfläche *Licht → Nachtmodus*).
+
+## Pagurus Cloud 1.41.0
+- Shelly RGBW2 mit Pagurus OS (`rgbw:0`): Schalten, Helligkeit, Regeln/Szenen, Taster-Modus und Matter wie andere Lichter.
+
 ## Pagurus Cloud 1.40.1
 - FRITZ!DECT: Nach dem Schalten meldet die FRITZ!Box per DECT einige Sekunden lang noch den alten Zustand. Die Cloud
   übernahm diesen und zeigte (auch in Matter/Alexa) wieder „an“, obwohl gerade ausgeschaltet wurde. Der geschaltete

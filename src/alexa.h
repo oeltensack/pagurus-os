@@ -35,7 +35,13 @@ static String axName(int i) {
   return NCH > 1 ? n + " " + String(i + 1) : n;
 }
 static bool axOn(int i) { return CH[i].on; }
-#if HAS_LIGHT
+#if HAS_LIGHT && IS_RGBW
+static int axDim() { return 1; }              // Helligkeit (Farbe bleibt)
+static void axSet(int, int on, int bri, int) {
+  if (bri > 0) lightSet(bri, -1);
+  if (on >= 0) setRelay(on, "alexa"); else if (bri > 0) lightUpdate();
+}
+#elif HAS_LIGHT
 static int axDim() { return 2; }              // Helligkeit + Farbtemperatur
 static void axSet(int, int on, int bri, int ct) {
   if (bri >= 0 || ct >= 0) lightSet(bri, ct);
@@ -140,7 +146,7 @@ static void hueLight(JsonObject o, int i) {
 #if HAS_LIGHT || HAS_DIM
   int b = (int)lroundf(lBri * 254 / 100.0f); st["bri"] = b < 1 ? 1 : b;
 #endif
-#if HAS_LIGHT
+#if HAS_LIGHT && !IS_RGBW
   st["ct"] = (int)lroundf(1000000.0f / lCt); st["colormode"] = "ct";
 #endif
   st["alert"] = "none"; st["mode"] = "homeautomation"; st["reachable"] = true;
@@ -190,7 +196,7 @@ static void hueState(ESP8266WebServer& s, int key, int i) {
     res.add<JsonObject>()["success"][pre + "bri"] = v;
   }
 #endif
-#if HAS_LIGHT
+#if HAS_LIGHT && !IS_RGBW
   if (req["ct"].is<int>()) {
     int v = req["ct"]; v = v < 153 ? 153 : (v > 500 ? 500 : v);
     ct = (int)lroundf(1000000.0f / v);

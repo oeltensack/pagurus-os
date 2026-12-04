@@ -487,18 +487,95 @@ void processQueue() {
   }
 }
 
-// ======================= Licht (Duo) =======================
+// ======================= Nachtmodus (Duo, RGBW2, Dimmer 2) =======================
+#if HAS_LIGHT || HAS_DIM
+// Wie Shelly night_mode: beim Einschalten im Zeitfenster feste Helligkeit. Die Tageshelligkeit bleibt
+// gespeichert und gilt beim naechsten Einschalten ausserhalb des Fensters wieder.
+// Wer beim Einschalten selbst eine Helligkeit angibt oder spaeter dimmt, bekommt diese.
+static int hhmm(const String& s) { int c = s.indexOf(':'); return s.toInt() * 60 + (c > 0 ? s.substring(c + 1).toInt() : 0); }
+bool nightActive() {
+  if (!cfg.nightEn || !validTime()) return false;
+  time_t t = time(nullptr); struct tm lt; localtime_r(&t, &lt);
+  int n = lt.tm_hour * 60 + lt.tm_min, a = hhmm(cfg.nightFrom), b = hhmm(cfg.nightTo);
+  return a <= b ? (n >= a && n < b) : (n >= a || n < b);
+}
+#endif
+
+// ======================= Licht (Duo, RGBW2) =======================
 #if HAS_LIGHT
 int lBri = 100, lCt = 4000;                  // Sollwerte (Helligkeit %, Farbtemperatur K)
+#if IS_RGBW
+int lRgb[3] = {255, 255, 255}, lWhite = 0;   // Farbe 0..255, Weisskanal 0..255
+float curCh[4] = {0, 0, 0, 0}, fromCh[4] = {0, 0, 0, 0}, toCh[4] = {0, 0, 0, 0};   // PWM-Anteile 0..1
+#endif
 float curBri = 0, curCt = 4000, fromBri = 0, fromCt = 4000, toBri = 0, toCt = 4000;
 uint32_t fadeStart = 0, fadeMs = 0, lightSaveAt = 0;
-float nextTransition = -1;                   // einmalige Ueberblendzeit (CCT.Set transition_duration)
+float nextTransition = -1;                   // einmalige Ueberblendzeit (CCT.Set/RGBW.Set transition_duration)
+bool nightOn = false, briGiven = false; int dayBri = 100;   // Nachtmodus
 
+static float gammaPwm(float v) {             // 0..1 -> 0..1023 mit Gamma 2.2, kleinster Wert sichtbar
+  if (v <= 0) return 0;
+  float d = 1023.0f * powf(v > 1 ? 1 : v, 2.2f);
+  return d < 3 ? 3 : d;
+}
+
+#if IS_RGBW
+static const uint8_t PWM_PINS[4] = {PIN_PWM_R, PIN_PWM_G, PIN_PWM_B, PIN_PWM_W};
+void lightWrite() {
+  for (int i = 0; i < 4; i++) analogWrite(PWM_PINS[i], (int)(gammaPwm(curCh[i]) + 0.5f));
+}
+static void rgbwTargets(float* t) {          // Zielanteile je Kanal aus Ein/Aus, Helligkeit, Farbe, Weiss
+  float b = CH[0].on ? lBri / 100.0f : 0;
+  for (int i = 0; i < 3; i++) t[i] = b * lRgb[i] / 255.0f;
+  t[3] = b * lWhite / 255.0f;
+}
+void lightUpdate() {
+  briGiven = false;
+  fromBri = curBri; toBri = CH[0].on ? lBri : 0;
+  for (int i = 0; i < 4; i++) fromCh[i] = curCh[i];
+  rgbwTargets(toCh);
+  float t = nextTransition >= 0 ? nextTransition : cfg.transition;
+  nextTransition = -1;
+  fadeMs = (uint32_t)(t * 1000); fadeStart = millis();
+  if (!fadeMs) { curBri = toBri; for (int i = 0; i < 4; i++) curCh[i] = toCh[i]; lightWrite(); }
+}
+void saveLight() {
+  File f = LittleFS.open("/light", "w");
+  if (f) { f.printf("%d %d %d %d %d", nightOn ? dayBri : lBri, lRgb[0], lRgb[1], lRgb[2], lWhite); f.close(); }
+}
+void loadLight() {
+  File f = LittleFS.open("/light", "r");
+  if (!f) return;
+  int b = f.parseInt(), r = f.parseInt(), g = f.parseInt(), bl = f.parseInt(), w = f.parseInt();
+  f.close();
+  if (b >= 1 && b <= 100) lBri = b;
+  if (r >= 0 && r <= 255 && g >= 0 && g <= 255 && bl >= 0 && bl <= 255) { lRgb[0] = r; lRgb[1] = g; lRgb[2] = bl; }
+  if (w >= 0 && w <= 255) lWhite = w;
+}
+void handleLight() {
+  if (fadeMs) {
+    float k = (millis() - fadeStart) / (float)fadeMs;
+    if (k >= 1) { k = 1; fadeMs = 0; }
+    curBri = fromBri + (toBri - fromBri) * k;
+    for (int i = 0; i < 4; i++) curCh[i] = fromCh[i] + (toCh[i] - fromCh[i]) * k;
+    lightWrite();
+  }
+  if (lightSaveAt && (int32_t)(millis() - lightSaveAt) >= 0) { lightSaveAt = 0; saveLight(); }
+}
+// Werte setzen (ohne Ein/Aus): Helligkeit %, Farbe (r/g/b < 0 = unveraendert), Weiss 0..255
+void lightSetRgbw(int bri, int r, int g, int b, int w) {
+  if (bri >= 0) { briGiven = true; nightOn = false; lBri = bri < 1 ? 1 : (bri > 100 ? 100 : bri); }
+  if (r >= 0) lRgb[0] = r > 255 ? 255 : r;
+  if (g >= 0) lRgb[1] = g > 255 ? 255 : g;
+  if (b >= 0) lRgb[2] = b > 255 ? 255 : b;
+  if (w >= 0) lWhite = w > 255 ? 255 : w;
+  lightSaveAt = millis() + 5000;
+}
+void lightSet(int bri, int) { lightSetRgbw(bri, -1, -1, -1, -1); }   // fuer Alexa (nur Helligkeit)
+#else
 void lightWrite() {
   // Helligkeit (Gamma) auf Kalt- und Warmkanal verteilen; Summe = Gesamthelligkeit
-  float b = curBri / 100.0f;
-  float d = b <= 0 ? 0 : 1023.0f * powf(b, 2.2f);
-  if (curBri > 0 && d < 3) d = 3;
+  float d = gammaPwm(curBri / 100.0f);
   float warm = (6500.0f - curCt) / 3800.0f;
   if (warm < 0) warm = 0;
   if (warm > 1) warm = 1;
@@ -508,6 +585,7 @@ void lightWrite() {
 }
 
 void lightUpdate() {                          // neues Ziel aus relayOn/lBri/lCt, sanft ueberblenden
+  briGiven = false;
   fromBri = curBri; fromCt = curCt;
   toBri = CH[0].on ? lBri : 0; toCt = lCt;
   float t = nextTransition >= 0 ? nextTransition : cfg.transition;
@@ -518,7 +596,7 @@ void lightUpdate() {                          // neues Ziel aus relayOn/lBri/lCt
 
 void saveLight() {
   File f = LittleFS.open("/light", "w");
-  if (f) { f.printf("%d %d", lBri, lCt); f.close(); }
+  if (f) { f.printf("%d %d", nightOn ? dayBri : lBri, lCt); f.close(); }
 }
 void loadLight() {
   File f = LittleFS.open("/light", "r");
@@ -543,13 +621,23 @@ void handleLight() {
 
 // Werte setzen (ohne Ein/Aus); speichert verzoegert, um den Flash zu schonen
 void lightSet(int bri, int ct) {
-  if (bri >= 0) lBri = bri < 1 ? 1 : (bri > 100 ? 100 : bri);
+  if (bri >= 0) { briGiven = true; nightOn = false; lBri = bri < 1 ? 1 : (bri > 100 ? 100 : bri); }
   if (ct >= 0) lCt = ct < 2700 ? 2700 : (ct > 6500 ? 6500 : ct);
   lightSaveAt = millis() + 5000;
+}
+#endif
+
+void nightTurnOn() {                          // beim Einschalten (aus -> an), vor lightUpdate()
+  if (briGiven) { nightOn = false; return; }
+  if (nightActive()) { if (!nightOn) dayBri = lBri; lBri = cfg.nightBri; nightOn = true; }
+  else if (nightOn) { lBri = dayBri; nightOn = false; }
 }
 
 // Bei Lampen ohne Taster: WLAN-Reset durch 5x schnelles Aus/Ein am Wandschalter
 void powerCycleCheck() {
+#if HAS_INPUT
+  return;                                     // Geraete mit Eingang: Reset ueber den Eingang
+#endif
   // Nur echte Stromunterbrechungen zaehlen (nicht Neustart nach Update, Absturz, Watchdog)
   if (ESP.getResetInfoPtr()->reason != REASON_DEFAULT_RST) { LittleFS.remove("/pcycle"); return; }
   int n = 0;
@@ -617,16 +705,6 @@ void lightUpdate() {                          // neues Ziel aus relayOn/lBri, sa
   if (!fadeMs) { curBri = toBri; dimWrite(true); }
 }
 
-// Nachtmodus (wie Shelly Dimmer: night_mode): beim Einschalten im Zeitfenster feste Helligkeit.
-// Die Tageshelligkeit bleibt gespeichert und gilt beim naechsten Einschalten ausserhalb des Fensters wieder.
-// Wer beim Einschalten selbst eine Helligkeit angibt oder spaeter dimmt, bekommt diese.
-static int hhmm(const String& s) { int c = s.indexOf(':'); return s.toInt() * 60 + (c > 0 ? s.substring(c + 1).toInt() : 0); }
-bool nightActive() {
-  if (!cfg.nightEn || !validTime()) return false;
-  time_t t = time(nullptr); struct tm lt; localtime_r(&t, &lt);
-  int n = lt.tm_hour * 60 + lt.tm_min, a = hhmm(cfg.nightFrom), b = hhmm(cfg.nightTo);
-  return a <= b ? (n >= a && n < b) : (n >= a || n < b);
-}
 void nightTurnOn() {                          // beim Einschalten (aus -> an), vor lightUpdate()
   if (briGiven) { nightOn = false; return; }
   if (nightActive()) { if (!nightOn) dayBri = lBri; lBri = cfg.nightBri; nightOn = true; }
@@ -726,7 +804,7 @@ bool setRelayC(int c, bool on, const String& src, float toggleAfter = -1) {
 #if HAS_RELAY
   digitalWrite(RELAY_PIN[c], (on != (bool)((RELAY_INV_MASK >> c) & 1)) ? HIGH : LOW);
 #endif
-#if HAS_DIM
+#if HAS_DIM || HAS_LIGHT
   if (on && !was) nightTurnOn();
 #endif
 #if HAS_LIGHT || HAS_DIM
@@ -1948,18 +2026,33 @@ void switchConfig(JsonObject o, int c = 0) {
 #if HAS_LIGHT
 void cctStatus(JsonObject o) {
   o["id"] = 0; o["source"] = CH[0].src; o["output"] = CH[0].on;
-  o["brightness"] = lBri; o["ct"] = lCt;
+  o["brightness"] = lBri;
+#if IS_RGBW
+  JsonArray c = o["rgb"].to<JsonArray>(); c.add(lRgb[0]); c.add(lRgb[1]); c.add(lRgb[2]);
+  o["white"] = lWhite;
+#else
+  o["ct"] = lCt;
+#endif
+  if (nightOn) o["night_mode"] = true;
   if (CH[0].tAct) { o["timer_started_at"] = (long)CH[0].tStartedAt; o["timer_duration"] = CH[0].tDurMs / 1000.0; }
 }
 void cctConfig(JsonObject o) {
   o["id"] = 0;
   if (cfg.ch[0].name.length()) o["name"] = cfg.ch[0].name; else o["name"] = nullptr;
+#if HAS_INPUT
+  o["in_mode"] = cfg.ch[0].inMode;
+#endif
   o["initial_state"] = cfg.ch[0].initial;
   o["auto_on"] = cfg.ch[0].autoOn; o["auto_on_delay"] = cfg.ch[0].autoOnDelay;
   o["auto_off"] = cfg.ch[0].autoOff; o["auto_off_delay"] = cfg.ch[0].autoOffDelay;
   o["transition_duration"] = cfg.transition;
+#if !IS_RGBW
   JsonObject r = o["ct_range"].to<JsonObject>(); r["min"] = 2700; r["max"] = 6500;
   o["ct_invert"] = cfg.ctInvert;
+#endif
+  JsonObject nm = o["night_mode"].to<JsonObject>();
+  nm["enable"] = cfg.nightEn; nm["brightness"] = cfg.nightBri;
+  JsonArray ab = nm["active_between"].to<JsonArray>(); ab.add(cfg.nightFrom); ab.add(cfg.nightTo);
 }
 #endif
 #if HAS_DIM
@@ -2258,7 +2351,7 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     JsonObject o = out.to<JsonObject>();
     sysStatus(o["sys"].to<JsonObject>()); wifiStatus(o["wifi"].to<JsonObject>());
 #if HAS_LIGHT
-    cctStatus(o["cct:0"].to<JsonObject>());
+    cctStatus(o[COMP ":0"].to<JsonObject>());
 #elif HAS_DIM
     lightStatus(o["light:0"].to<JsonObject>());
 #elif IS_COVER
@@ -2323,7 +2416,7 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     JsonObject o = out.to<JsonObject>();
     sysConfig(o["sys"].to<JsonObject>()); wifiConfig(o["wifi"].to<JsonObject>());
 #if HAS_LIGHT
-    cctConfig(o["cct:0"].to<JsonObject>());
+    cctConfig(o[COMP ":0"].to<JsonObject>());
 #elif HAS_DIM
     lightConfig(o["light:0"].to<JsonObject>());
 #elif IS_COVER
@@ -2480,6 +2573,25 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
   if (m.startsWith("input.") && pid != 0 && !(HAS_ADDON && pid == 100) && !(HAS_IN2 && pid == 1))
     ERR(-103, HAS_ADDON ? "Ungültige id – Eingänge: 0 (SW), 100 (Add-on)" : HAS_IN2 ? "Ungültige id – Eingänge: 0 (SW1), 1 (SW2)" : "Ungültige id – Eingang hat nur id 0");
 #if HAS_LIGHT
+#if IS_RGBW
+#define LPFX "rgbw."
+  if (m.startsWith("switch.")) ERR(404, "Licht: RGBW.* verwenden (wie Shelly Plus RGBW PM)");
+  if (m.startsWith("rgbw.") && pid != 0) ERR(-103, "Ungültige id – Licht hat nur rgbw:0");
+  if (m == "rgbw.set") {
+    // {id, on?, brightness?, rgb?:[r,g,b], white?, transition_duration?, toggle_after?}
+    if (p["on"].isNull() && p["brightness"].isNull() && p["rgb"].isNull() && p["white"].isNull()) ERR(-103, "on, brightness, rgb oder white angeben");
+    int b = p["brightness"].is<float>() ? (int)lroundf(p["brightness"].as<float>()) : -1;
+    int r = -1, g = -1, bl = -1, w = p["white"].is<float>() ? (int)lroundf(p["white"].as<float>()) : -1;
+    if (p["rgb"].is<JsonArrayConst>()) {
+      JsonArrayConst c = p["rgb"];
+      if (c.size() != 3) ERR(-103, "rgb: [r, g, b] mit 0–255");
+      r = constrain((int)lroundf(c[0].as<float>()), 0, 255); g = constrain((int)lroundf(c[1].as<float>()), 0, 255); bl = constrain((int)lroundf(c[2].as<float>()), 0, 255);
+    }
+    if (w >= 0) w = constrain(w, 0, 255);
+    if (p["transition_duration"].is<float>()) nextTransition = p["transition_duration"].as<float>();
+    lightSetRgbw(b, r, g, bl, w);
+#else
+#define LPFX "cct."
   if (m.startsWith("switch.")) ERR(404, "Lampe: CCT.* verwenden (wie Shelly Duo Bulb Gen3)");
   if (m.startsWith("cct.") && pid != 0) ERR(-103, "Ungültige id – Lampe hat nur cct:0");
   if (m == "cct.set") {
@@ -2489,19 +2601,27 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     int c = p["ct"].is<float>() ? (int)lroundf(p["ct"].as<float>()) : -1;
     if (p["transition_duration"].is<float>()) nextTransition = p["transition_duration"].as<float>();
     lightSet(b, c);
+#endif
     float ta = p["toggle_after"].is<float>() ? p["toggle_after"].as<float>() : -1;
     if (p["on"].is<bool>()) setRelay(p["on"].as<bool>(), src, ta);
     else lightUpdate();
     out.set(nullptr);
     return 0;
   }
-  if (m == "cct.toggle") { setRelay(!CH[0].on, src); out.set(nullptr); return 0; }
-  if (m == "cct.getstatus") { cctStatus(out.to<JsonObject>()); return 0; }
-  if (m == "cct.getconfig") { cctConfig(out.to<JsonObject>()); return 0; }
-  if (m == "cct.setconfig") {
+  if (m == LPFX "toggle") { setRelay(!CH[0].on, src); out.set(nullptr); return 0; }
+  if (m == LPFX "getstatus") { cctStatus(out.to<JsonObject>()); return 0; }
+  if (m == LPFX "getconfig") { cctConfig(out.to<JsonObject>()); return 0; }
+  if (m == LPFX "setconfig") {
     JsonVariantConst c = p["config"];
     if (!c.is<JsonObjectConst>()) ERR(-103, "config fehlt");
     if (c["name"].is<const char*>()) cfg.ch[0].name = c["name"].as<const char*>();
+#if HAS_INPUT
+    if (c["in_mode"].is<const char*>()) {
+      String v = c["in_mode"].as<const char*>();
+      if (v != "follow" && v != "flip" && v != "momentary" && v != "detached") ERR(-103, "in_mode: follow|flip|momentary|detached");
+      cfg.ch[0].inMode = v;
+    }
+#endif
     if (c["initial_state"].is<const char*>()) {
       String v = c["initial_state"].as<const char*>();
       if (v != "off" && v != "on" && v != "restore_last") ERR(-103, "initial_state: off|on|restore_last");
@@ -2512,11 +2632,27 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
     if (c["auto_off"].is<bool>()) cfg.ch[0].autoOff = c["auto_off"];
     if (c["auto_off_delay"].is<float>()) cfg.ch[0].autoOffDelay = c["auto_off_delay"];
     if (c["transition_duration"].is<float>()) cfg.transition = c["transition_duration"];
+#if !IS_RGBW
     if (c["ct_invert"].is<bool>()) { cfg.ctInvert = c["ct_invert"]; lightWrite(); }
+#endif
+    JsonVariantConst nm = c["night_mode"];
+    if (!nm.isNull()) {
+      JsonVariantConst ab = nm["active_between"];
+      if (ab.is<JsonArrayConst>()) {
+        String a = ab[0] | "", b = ab[1] | "";
+        auto ok = [](const String& t) { int c = t.indexOf(':'); return c > 0 && t.toInt() >= 0 && t.toInt() < 24 &&
+                                          t.substring(c + 1).toInt() >= 0 && t.substring(c + 1).toInt() < 60; };
+        if (!ok(a) || !ok(b)) ERR(-103, "night_mode.active_between: [\"HH:MM\", \"HH:MM\"]");
+        cfg.nightFrom = a; cfg.nightTo = b;
+      }
+      if (nm["brightness"].is<float>()) cfg.nightBri = constrain((int)lroundf(nm["brightness"].as<float>()), 1, 100);
+      if (nm["enable"].is<bool>()) cfg.nightEn = nm["enable"];
+    }
     saveCfg();
     out["restart_required"] = false;
     return 0;
   }
+#undef LPFX
 #endif
 #if HAS_RF
   if (m == "rf.getstatus") { rfStatus(out.to<JsonObject>()); return 0; }
@@ -3298,7 +3434,30 @@ void handleNotFound() {
   if (uri == "/relay/1") { gen1Relay(1); return; }
 #endif
 #endif
-#if HAS_LIGHT
+#if IS_RGBW
+  // Gen1-API der RGBW2 im Farbmodus: /color/0?turn=on&red=&green=&blue=&white=&gain=&transition=&timer=
+  if (uri == "/color/0" || uri == "/color" || uri == "/light/0" || uri == "/light") {
+    if (!checkAuth()) return;
+    auto arg = [](const char* k) { return server.hasArg(k) ? (int)server.arg(k).toInt() : -1; };
+    int r = arg("red"), g = arg("green"), b = arg("blue"), w = arg("white"), gain = arg("gain");
+    if (gain < 0) gain = arg("brightness");
+    if (server.hasArg("transition")) nextTransition = server.arg("transition").toFloat() / 1000.0f;   // Gen1: ms
+    bool chg = r >= 0 || g >= 0 || b >= 0 || w >= 0 || gain >= 0;
+    if (chg) lightSetRgbw(gain, r < 0 ? -1 : constrain(r, 0, 255), g < 0 ? -1 : constrain(g, 0, 255), b < 0 ? -1 : constrain(b, 0, 255), w < 0 ? -1 : constrain(w, 0, 255));
+    float timer = server.hasArg("timer") ? server.arg("timer").toFloat() : -1;
+    if (server.hasArg("turn")) {
+      String t = server.arg("turn");
+      setRelay(t == "on" ? true : t == "off" ? false : !CH[0].on, "http", timer);
+    } else if (chg) lightUpdate();
+    JsonDocument d;
+    d["ison"] = CH[0].on; d["source"] = CH[0].src; d["has_timer"] = CH[0].tAct;
+    d["mode"] = "color"; d["red"] = lRgb[0]; d["green"] = lRgb[1]; d["blue"] = lRgb[2];
+    d["white"] = lWhite; d["gain"] = lBri; d["effect"] = 0;
+    d["transition"] = (int)(cfg.transition * 1000);
+    sendJson(200, d);
+    return;
+  }
+#elif HAS_LIGHT
   if (uri == "/light/0" || uri == "/light") {
     if (!checkAuth()) return;
     int b = server.hasArg("brightness") ? server.arg("brightness").toInt() : -1;
@@ -3467,7 +3626,10 @@ void setup() {
     pinMode(pin, OUTPUT);
   }
 #endif
-#if HAS_LIGHT
+#if IS_RGBW
+  analogWriteRange(1023); analogWriteFreq(1000);
+  for (int i = 0; i < 4; i++) { pinMode(PWM_PINS[i], OUTPUT); analogWrite(PWM_PINS[i], 0); }
+#elif HAS_LIGHT
   analogWriteRange(1023); analogWriteFreq(1000);
   pinMode(PIN_PWM_COLD, OUTPUT); pinMode(PIN_PWM_WARM, OUTPUT);
   analogWrite(PIN_PWM_COLD, 0); analogWrite(PIN_PWM_WARM, 0);
@@ -3705,7 +3867,7 @@ void mqStatusComp(const String& comp) {
   if (comp == "sys") sysStatus(o);
   else if (comp == "wifi") wifiStatus(o);
 #if HAS_LIGHT
-  else if (comp == "cct:0") cctStatus(o);
+  else if (comp == COMP ":0") cctStatus(o);
 #elif HAS_DIM
   else if (comp == "light:0") lightStatus(o);
 #elif IS_COVER
@@ -3732,7 +3894,7 @@ void mqStatusComp(const String& comp) {
 void mqStatusAll() {
   static const char* comps[] = {
 #if HAS_LIGHT
-    "cct:0",
+    COMP ":0",
 #elif HAS_DIM
     "light:0",
 #elif IS_COVER
@@ -3765,7 +3927,7 @@ void mqStatusAll() {
     JsonObject p = d["params"].to<JsonObject>();
     p["ts"] = validTime() ? (double)time(nullptr) : (double)(millis() / 1000);
 #if HAS_LIGHT
-    cctStatus(p["cct:0"].to<JsonObject>());
+    cctStatus(p[COMP ":0"].to<JsonObject>());
 #elif HAS_DIM
     lightStatus(p["light:0"].to<JsonObject>());
 #elif IS_COVER

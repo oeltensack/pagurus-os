@@ -77,10 +77,24 @@ Wie die Shelly Duo Bulb Gen3.
 | `CCT.Set` | `id:0`, `on`, `brightness` (1–100), `ct` (2700–6500), `transition_duration` (s), `toggle_after` (s) |
 | `CCT.Toggle` | `id:0` |
 | `CCT.GetStatus` | `id:0` → `{id, source, output, brightness, ct, timer_*}` |
-| `CCT.GetConfig` / `CCT.SetConfig` | `name`, `initial_state` (`off`/`on`/`restore_last`), `auto_on(_delay)`, `auto_off(_delay)`, `transition_duration`, `ct_invert` |
+| `CCT.GetConfig` / `CCT.SetConfig` | `name`, `initial_state` (`off`/`on`/`restore_last`), `auto_on(_delay)`, `auto_off(_delay)`, `transition_duration`, `ct_invert`, `night_mode` ({`enable`, `brightness`, `active_between`}) |
 
 Ohne `on` ändert `CCT.Set` nur Helligkeit/Farbtemperatur – eine ausgeschaltete Lampe bleibt aus.
 `Switch.*` gibt es bei der Duo nicht.
+
+## RGBW (Shelly RGBW2, Farbmodus)
+
+Wie die Shelly Plus RGBW PM im RGBW-Modus.
+
+| Methode | Parameter |
+|---|---|
+| `RGBW.Set` | `id:0`, `on`, `brightness` (1–100), `rgb` ([r, g, b], je 0–255), `white` (0–255), `transition_duration` (s), `toggle_after` (s) |
+| `RGBW.Toggle` | `id:0` |
+| `RGBW.GetStatus` | `id:0` → `{id, source, output, brightness, rgb, white, timer_*}` |
+| `RGBW.GetConfig` / `RGBW.SetConfig` | `name`, `in_mode` (`follow`/`flip`/`momentary`/`detached`), `initial_state`, `auto_on(_delay)`, `auto_off(_delay)`, `transition_duration`, `night_mode` |
+
+`brightness` regelt alle vier Kanäle gemeinsam; `rgb` und `white` sind die Anteile. Gen1-kompatibel:
+`/color/0?turn=on&red=255&green=0&blue=0&white=0&gain=50`.
 
 ## Mehrere Kanäle (Shelly 2.5)
 

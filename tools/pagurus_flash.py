@@ -38,6 +38,7 @@ GEN1_MODELS = {"SHSW-1": ("Shelly1", "pagurus-1"), "SHSW-PM": ("Shelly1PM", "pag
                "SHPLG-S": ("ShellyPlugS", "pagurus-plugs"),
                "SHPLG-1": ("ShellyPlug2", "pagurus-plug"), "SHPLG2-1": ("ShellyPlug2", "pagurus-plug"),
                "SHBDUO-1": ("ShellyBulbDuo", "pagurus-duo"),
+               "SHRGBW2": ("ShellyRGBW2", "pagurus-rgbw2"),
                "SHDM-2": ("ShellyDimmer2", "pagurus-dimmer2"),
                "SHSW-25": ("Shelly25", "pagurus-25")}
 ONE_MB = {"pagurus-rfbridge": "pagurus-loader-1m", "pagurus-plug1m": "pagurus-loader-1m-plug1m",
@@ -230,6 +231,8 @@ def variant_from(dev, kind, info, addon, meter=False, cover=None):
             v = "pagurus-dimmer2"
         elif "duo" in name and "rgbw" not in name:
             v = "pagurus-duo"
+        elif "rgbw2" in name:
+            v = "pagurus-rgbw2"
         elif "bridge" in name or "rf bridge" in str((jget(dev, "/cm?cmnd=Module") or {}).get("Module", "")).lower():
             v = "pagurus-rfbridge"
         elif "1pm" in name:
@@ -243,7 +246,7 @@ def variant_from(dev, kind, info, addon, meter=False, cover=None):
         elif "bridge" in n:
             v = "pagurus-rfbridge"
     if v and addon:
-        if v in ("pagurus-plugs", "pagurus-plug", "pagurus-duo", "pagurus-dimmer2", "pagurus-25", "pagurus-25-cover", "pagurus-rfbridge", "pagurus-plug1m", "pagurus-sp112"):
+        if v in ("pagurus-plugs", "pagurus-plug", "pagurus-duo", "pagurus-rgbw2", "pagurus-dimmer2", "pagurus-25", "pagurus-25-cover", "pagurus-rfbridge", "pagurus-plug1m", "pagurus-sp112"):
             die("Plug / Plug S / Duo / Dimmer 2 / Shelly 2.5 / RF Bridge / 1-MB-Steckdosen haben keinen Add-on-Anschluss")
         v += "-addon"
     if v and cover is not None and v.startswith("pagurus-25"):
