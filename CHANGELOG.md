@@ -1,5 +1,10 @@
 # Änderungen
 
+## Pagurus OS 1.25.1
+- **Shelly 2.5: Leistungsmessung (ADE7953)** robuster: I2C-Bus wird vor dem Start freigeräumt, Clock-Stretching
+  erlaubt, Lesen fällt bei Fehlern auf STOP statt Repeated Start zurück, nach Fehlern wird der Chip neu aufgesetzt.
+  Neue Diagnose `Pagurus.Ade` (Busscan, Fehlercode, Lesetest; `{"reinit":true}` setzt neu auf).
+
 ## Pagurus OS 1.25.0
 - **Neu: Shelly RGBW2** (`pagurus-rgbw2`, Farbmodus): RGB + Weiß als ein Licht `rgbw:0` wie die Shelly Plus RGBW PM
   (`RGBW.Set` mit `brightness`, `rgb`, `white`), Gen1-kompatibel über `/color/0`. Eingang SW mit Folgen/Umschalten/Taster,
