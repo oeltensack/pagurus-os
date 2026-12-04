@@ -227,6 +227,16 @@ def do_switch(target, mode):
     for dev in resolve(target):
         try:
             r = q("SELECT comp FROM devices WHERE id=?", (dev,), one=True)
+            if r and (r["comp"] or "").startswith("lock:"):     # Nuki: oeffnen/auf-/abschliessen
+                import nuki
+                act = {"on": "unlock", "off": "lock"}.get(mode, mode)
+                if act in nuki.CMD:
+                    nuki.command(dev, act)
+                continue
+            if mode in ("unlatch", "unlock", "lock", "lockngo"):
+                if mode == "unlatch":                          # "Öffnen" bei Schalter (Tuerfalle): einschalten
+                    BUS.switch(dev, True)
+                continue
             cover = bool(r and (r["comp"] or "").startswith("cover:"))
             if cover and mode != "toggle" and shade.frost_block():
                 errs.append(f"{dev_name(dev)}: Frostschutz – nicht bewegt")

@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus Cloud 1.39.2
+- Regeln, Szenen und Zeitpläne können jetzt auch **Schlösser** (Nuki) schalten: *Tür öffnen*, *aufschließen*,
+  *abschließen*. Die Haustür steht in der Ziel-Auswahl als „(Schloss)“. *Tür öffnen* bei einem Schalter
+  (Türfalle) schaltet ihn ein.
+- „+ Aktion festlegen“ unter *Kameras → Erkennung* schlägt jetzt *Tür öffnen* vor.
+
 ## Pagurus Cloud 1.39.1
 - Erkennung: **„+ Aktion festlegen“** direkt bei jeder Person, jedem QR-Code und Kennzeichen sowie für unbekannte
   Gesichter/Codes/Kennzeichen (*Kameras → Erkennung*). Öffnet eine fertig ausgefüllte Regel (Kamera + Ereignis),
