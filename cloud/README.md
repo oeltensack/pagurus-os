@@ -36,7 +36,10 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
   mit Sicherung der vorigen Fassung und Bibliothek zum Verteilen auf mehrere Geräte
 - **Kameras und Klingel:** Reolink-Kameras mit Standbild, Livebild und Bewegungserkennung (Person, Fahrzeug,
   Tier) als Ereignis für Regeln und Push mit Bild; Klingel über einen Shelly-Eingang oder URL-Aufruf mit Bild der
-  Haustür-Kamera, Einblendung auf dem Fernseher (Pagurus-TV-App)
+  Haustür-Kamera, Einblendung auf dem Fernseher (Pagurus-TV-App). Außerdem **beliebige Kameras** per Standbild-URL,
+  MJPEG oder RTSP (z. B. ESP32-CAM)
+- **Erkennung in Kamerabildern** (lokal, nur CPU): **Gesichter** (Personen einlernen), **QR-Codes** und
+  **Kennzeichen** – als Ereignis für Regeln (z. B. Türfalle öffnen), per MQTT und als Push mit Bild
 - **Meldungen** mit **Push** über ntfy oder Telegram
 - **Firmware-Übersicht** mit Update einzeln oder für alle Geräte
 - **Sicherung** der Geräte-Einstellungen (nachts automatisch) und Zurückspielen, auch auf ein Ersatzgerät
@@ -216,6 +219,33 @@ Hue-Emulation (die bleibt auf den Geräten trotzdem an, wo sie eingeschaltet ist
 
 Erstes Einrichten (einmal, danach über den Updater): `cd cloud && docker compose up -d --build`.
 
+## Erkennung: Gesichter, QR-Codes, Kennzeichen
+
+Läuft in der Cloud selbst (`app/vision.py`), nur CPU, ohne Internet – außer einmal zum Laden der Modelle
+(Gesichter: OpenCV YuNet + SFace, ca. 39 MB; Kennzeichen: fast-alpr, ca. 13 MB) nach `data/vision/models`.
+Bilder und Gesichtsmerkmale bleiben in `data/cloud.db`.
+
+1. Kamera hinzufügen: Reolink oder *Andere Kamera* mit Adresse, z. B. ESP32-CAM `http://IP/capture`,
+   MJPEG `http://IP:81/stream`, RTSP `rtsp://benutzer:passwort@IP:554/stream1`.
+2. *Kameras → Erkennung → Einstellungen*: einschalten; je Kamera Gesichter, QR-Codes, Kennzeichen anhaken
+   (Reolink: auf Wunsch nur bei Bewegung – spart CPU).
+3. *Personen*: Person anlegen, 3–5 Fotos hochladen oder das Bild einer Kamera nehmen. Unbekannte Gesichter
+   aus dem Verlauf lassen sich einer Person zuordnen. Bekannte QR-Codes und Kennzeichen mit Namen eintragen.
+4. *Testbild* zeigt das aktuelle Kamerabild mit allen Treffern und der Rechenzeit.
+
+**Regeln** (*Automatik → Ereignis*, Gerät = Kamera): `face.<person>`, `face.known`, `face.unknown`,
+`qr.<code>`, `qr.known`, `qr.unknown`, `plate.<kennzeichen>`, `plate.known`, `plate.unknown`
+(Kurznamen stehen in der Oberfläche). Beispiel: `face.daniel` → Türfalle 3 s an.
+
+**MQTT** (Broker der Cloud): `pagurus-cloud/vision/<kamera>/face|qr|plate`, JSON
+`{"kind","cam","cam_name","known","name","id","value","score","ts"}`; dazu `…/last` (retain).
+Gemeldet wird einmal, solange etwas sichtbar bleibt (Sperrzeit, Standard 30 s). Ein unbekanntes Kennzeichen erst,
+wenn es zweimal gleich gelesen wurde.
+
+Ohne Erkennung bauen (kleineres Image, ~250 MB weniger): `VISION=0` in der `.env`, dann
+`docker compose up -d --build`. Die Linux-Installation ohne Docker installiert sie mit, wenn es für das System
+passende Pakete gibt; das Windows-Paket enthält sie nicht.
+
 ## Update
 
 Die Cloud aktualisiert sich selbst. Unter **Info → Cloud-Update**:
@@ -260,6 +290,7 @@ Sicherung: den Ordner `data/` kopieren.
 | `TZ` | Zeitzone für die Tageswerte |
 | `MATTER_INTERFACE` | Netzwerkkarte für Matter (nur bei mehreren, z. B. `eth1`) |
 | `MATTER_PORT`, `MATTER_NAME` | Matter-Port (Standard 5540) und Name der Bridge |
+| `VISION` | `1` (Standard) = Erkennung (OpenCV, ONNX) ins Image bauen, `0` = ohne |
 
 Weitere Werte im Container: `KEEP_POWER_DAYS` (Leistungsverlauf, Standard 31 Tage),
 `OFFLINE_AFTER` (s ohne Lebenszeichen bis „offline“, Standard 180), `OFFLINE_ALERT_AFTER` (s offline bis zur

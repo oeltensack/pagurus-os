@@ -275,6 +275,14 @@ native_python() {
   "$DIR/venv/bin/pip" install -q --disable-pip-version-check --upgrade pip >/dev/null
   "$DIR/venv/bin/pip" install -q --disable-pip-version-check -r "$DIR/cloud/app/requirements.txt"
   ok "Python-Pakete installiert"
+  # Erkennung (Gesichter/QR/Kennzeichen) – optional, Abschalten mit VISION=0 in der .env
+  if [ "$(env_get VISION)" != 0 ] && [ -f "$DIR/cloud/app/requirements-vision.txt" ]; then
+    if "$DIR/venv/bin/pip" install -q --disable-pip-version-check -r "$DIR/cloud/app/requirements-vision.txt"; then
+      ok "Erkennung (OpenCV, ONNX) installiert"
+    else
+      warn "Erkennung nicht installiert (keine passenden Pakete für dieses System) – Cloud läuft ohne"
+    fi
+  fi
 }
 
 native_matter() {

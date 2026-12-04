@@ -1,5 +1,24 @@
 # Änderungen
 
+## Pagurus Cloud 1.39.0
+- Neu: **Erkennung in Kamerabildern**, lokal in der Cloud, nur CPU (`app/vision.py`, *Kameras → Erkennung*):
+  - **Gesichter** (OpenCV YuNet + SFace): Personen mit Fotos einlernen (Hochladen, Kamerabild oder unbekanntes
+    Gesicht aus dem Verlauf zuordnen), Ähnlichkeit und Mindestgröße einstellbar.
+  - **QR-Codes** (OpenCV): bekannte Codes mit Namen.
+  - **Kennzeichen** (fast-alpr, YOLOv9 + OCR `cct-s-v2-global`): bekannte Kennzeichen mit Namen, O/0 und I/1
+    gelten als gleich, auf Wunsch ein Zeichen Abweichung; unbekannte erst nach zweimal gleichem Lesen.
+  - Je Kamera einzeln an/aus, Reolink auf Wunsch nur bei Bewegung. *Testbild* mit Rahmen und Rechenzeit,
+    Verlauf mit Bildausschnitten (Standard 14 Tage).
+  - Ereignisse für Regeln: `face.<person>`/`face.known`/`face.unknown`, `qr.<code>`/`qr.known`/`qr.unknown`,
+    `plate.<name>`/`plate.known`/`plate.unknown` (Gerät = Kamera). MQTT `pagurus-cloud/vision/<kamera>/<art>`
+    (+ `…/last` retain). Push mit Bild je Art einstellbar.
+  - Modelle laden beim ersten Einschalten nach `data/vision/models`. Abschaltbar beim Bauen mit `VISION=0`
+    (eigene `requirements-vision.txt`) – die Cloud läuft ohne die Pakete normal weiter.
+- Neu: **beliebige Kameras** neben Reolink: Standbild-URL (z. B. ESP32-CAM `http://IP/capture`), MJPEG-Stream,
+  RTSP (über OpenCV/FFmpeg), Anmeldung per Basic/Digest oder in der URL. Standbild, Livebild, Klingel-Bild und
+  Erkennung funktionieren damit genauso.
+- Einmalig: Das Update baut das Cloud-Image neu (OpenCV/ONNX, dauert einige Minuten länger).
+
 ## Pagurus Cloud 1.38.0
 Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENENNUNG.md) – ohne Handarbeit.
 - Container und Images heißen `pagurus-cloud`, `pagurus-mosquitto`, `pagurus-matter`, `pagurus-ntfy`,
