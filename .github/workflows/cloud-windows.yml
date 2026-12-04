@@ -1,0 +1,147 @@
+# Baut die Pagurus Cloud fuer Windows (ohne Docker): portables ZIP + Installer (Inno Setup).
+# Test auf echtem Windows: ZIP auspacken, mit --auto (Demo an) starten, warten bis alle 8 Demo-Geraete online sind;
+# danach den Installer still installieren und pruefen.
+# Neue Cloud-Version (cloud/app/version.json) auf main -> GitHub-Release "cloud-<Version>" mit ZIP, Setup und
+# Quellcode, Sicherung nach Google Drive ("Pagurus Sicherung/Releases/Cloud-<Version>").
+name: Cloud Windows
+
+on:
+  push:
+    branches: [main]
+    paths: ["cloud/app/**", "cloud/windows/**", "cloud/install.sh", ".github/workflows/cloud-windows.yml"]
+  pull_request:
+    paths: ["cloud/app/**", "cloud/windows/**", "cloud/install.sh", ".github/workflows/cloud-windows.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cloud-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Paket bauen
+        id: build
+        run: |
+          python -m pip install --quiet pillow
+          python cloud/windows/build.py
+
+      - name: Test – ZIP starten (Demo)
+        shell: pwsh
+        run: |
+          $v = "${{ steps.build.outputs.version }}"
+          $t = Join-Path $env:RUNNER_TEMP "zip-test"
+          Expand-Archive "cloud/windows/dist/pagurus-cloud-windows-$v.zip" $t
+          $d = Join-Path $t "Pagurus-Cloud-$v"
+          $p = Start-Process -FilePath "$d\python\python.exe" -ArgumentList "start.py","--auto" -WorkingDirectory $d `
+               -PassThru -NoNewWindow -RedirectStandardOutput "$t\out.txt" -RedirectStandardError "$t\err.txt"
+          $ok = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep 3
+            try {
+              $devs = Invoke-RestMethod "http://127.0.0.1:8080/api/devices" -TimeoutSec 5
+              $on = @($devs | Where-Object { $_.online }).Count
+              Write-Host "Geraete online: $on"
+              if ($on -ge 8) { $ok = $true; break }
+            } catch { Write-Host "warte … $($_.Exception.Message)" }
+          }
+          if ($ok) {
+            $sw = Invoke-RestMethod "http://127.0.0.1:8080/api/devices/shellyplus1pm-demo0001/switch" -Method Post `
+                  -ContentType "application/json" -Body '{"on":true}'
+            Write-Host "Schalten: $($sw | ConvertTo-Json -Compress)"
+            $info = Invoke-RestMethod "http://127.0.0.1:8080/api/info"
+            Write-Host "Info: $($info | ConvertTo-Json -Compress)"
+            if (-not $info.mqtt) { $ok = $false; Write-Host "MQTT nicht verbunden" }
+          }
+          Get-Content "$t\out.txt","$t\err.txt" -ErrorAction SilentlyContinue | Select-Object -Last 40
+          Get-Content "$d\daten\mosquitto\broker.log" -ErrorAction SilentlyContinue | Select-Object -Last 20
+          Get-Process python,mosquitto -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$d*" } | Stop-Process -Force
+          if (-not $ok) { throw "Pagurus Cloud fuer Windows startet nicht richtig" }
+
+      - name: Installer bauen
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            $iss = "${env:ProgramFiles(x86)}\Inno Setup 6"
+            if (-not (Test-Path "$iss\ISCC.exe")) { choco install innosetup --no-progress -y | Out-Null }
+            $env:PATH = "$iss;$env:PATH"
+          }
+          cd cloud/windows
+          iscc /Q "/DVersion=${{ steps.build.outputs.version }}" pagurus-cloud.iss
+          Get-ChildItem dist
+
+      - name: Test – Installer
+        shell: pwsh
+        run: |
+          $v = "${{ steps.build.outputs.version }}"
+          $dir = Join-Path $env:RUNNER_TEMP "inst-test"
+          $p = Start-Process "cloud/windows/dist/pagurus-cloud-setup-$v.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Setup Exitcode $($p.ExitCode)" }
+          foreach ($f in "python\python.exe","mosquitto\mosquitto.exe","app\hermit_cloud.py","start.py","Pagurus Cloud starten.cmd") {
+            if (-not (Test-Path (Join-Path $dir $f))) { throw "fehlt nach Installation: $f" }
+          }
+          & "$dir\python\python.exe" -c "import sys; sys.path.insert(0, r'$dir\app'); import fastapi, uvicorn, paho.mqtt, PIL, segno, zoneinfo; zoneinfo.ZoneInfo('Europe/Berlin'); print('Pakete ok')"
+          if ($LASTEXITCODE -ne 0) { throw "Pakete fehlen" }
+          $u = Join-Path $dir "unins000.exe"
+          Start-Process $u -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES" -Wait
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pagurus-cloud-windows
+          path: |
+            cloud/windows/dist/*.zip
+            cloud/windows/dist/*.exe
+            cloud/windows/dist/*.sha256
+
+  release:
+    needs: windows
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: pagurus-cloud-windows
+          path: dist
+
+      - name: Release + Drive-Backup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.windows.outputs.version }}
+          RCLONE_CONFIG_GDRIVE_TYPE: drive
+          RCLONE_CONFIG_GDRIVE_SCOPE: drive
+          RCLONE_CONFIG_GDRIVE_TOKEN: ${{ secrets.RCLONE_DRIVE_TOKEN }}
+          RCLONE_CONFIG_GDRIVE_ROOT_FOLDER_ID: ${{ vars.DRIVE_RELEASES_FOLDER_ID || '12n-EPauga2K_tUo_VfY2fNgTySiXREld' }}
+        run: |
+          git archive --format=zip -9 --prefix="pagurus-cloud/" -o "dist/pagurus-cloud-$V.zip" HEAD cloud
+          if gh release view "cloud-$V" >/dev/null 2>&1; then
+            gh release upload "cloud-$V" dist/* --clobber
+            exit 0
+          fi
+          gh release create "cloud-$V" dist/* --target "$GITHUB_SHA" --latest=false --title "Pagurus Cloud $V" \
+            --notes "Pagurus Cloud $V.
+
+          - **Linux** (Debian, Ubuntu, Mint, Raspberry Pi OS): \`curl -fsSL https://raw.githubusercontent.com/riffos-dev/pagurus/main/cloud/install.sh | sudo bash\`
+          - **Windows** (ohne Docker, zum Ausprobieren/Vorführen, mit Demo-Geräten): \`pagurus-cloud-setup-$V.exe\` oder das portable \`pagurus-cloud-windows-$V.zip\`
+          - Quellcode der Cloud: \`pagurus-cloud-$V.zip\`
+
+          Änderungen: siehe CHANGELOG.md"
+          if [ -n "$RCLONE_CONFIG_GDRIVE_TOKEN" ]; then
+            command -v rclone >/dev/null || curl -fsSL https://rclone.org/install.sh | sudo bash
+            rclone copy dist "gdrive:Cloud-$V" -v || echo "Drive-Backup fehlgeschlagen"
+          else
+            echo "Secret RCLONE_DRIVE_TOKEN fehlt – kein Drive-Backup"
+          fi
