@@ -2075,7 +2075,12 @@ void sysStatus(JsonObject o) {
   } else { o["time"] = nullptr; o["unixtime"] = nullptr; }
   o["uptime"] = millis() / 1000;
   o["reset_reason"] = ESP.getResetReason();
-  o["ram_size"] = 81920; o["ram_free"] = ESP.getFreeHeap();
+  o["ram_size"] = 81920; o["ram_free"] = ESP.getFreeHeap(); o["ram_max_block"] = ESP.getMaxFreeBlockSize();
+  { rst_info* ri = ESP.getResetInfoPtr();
+    if (ri && ri->reason == REASON_EXCEPTION_RST) {
+      char b[48]; snprintf(b, sizeof b, "cause %u epc1 0x%08x addr 0x%08x", ri->exccause, ri->epc1, ri->excvaddr);
+      o["reset_info"] = b;
+    } }
   FSInfo fi; LittleFS.info(fi);
   o["fs_size"] = fi.totalBytes; o["fs_free"] = fi.totalBytes - fi.usedBytes;
   o["flash_size"] = ESP.getFlashChipSize();          // laut Firmware-Header
