@@ -1,0 +1,45 @@
+Pagurus Cloud @VERSION@ für Windows
+====================================
+
+Heim-Cloud für Pagurus-OS-Geräte und Shelly Gen2+ – hier als Windows-Paket ohne Docker
+zum Ausprobieren und Vorführen. Alles läuft aus diesem Ordner (Python und MQTT-Broker sind dabei),
+es wird nichts im System installiert.
+
+Start
+-----
+1. "Pagurus Cloud starten.cmd" doppelklicken.
+2. Beim ersten Start fragt das Fenster:
+   - Passwort für die Weboberfläche (leer = ohne Anmeldung, Benutzer heißt "admin")
+   - ob Demo-Geräte angezeigt werden sollen (8 simulierte Geräte mit einer Woche Verlauf)
+3. Windows fragt einmal nach der Firewall-Freigabe für python.exe und mosquitto.exe:
+   "Private Netzwerke" zulassen, sonst erreichen Handy und Geräte die Cloud nicht.
+4. Der Browser öffnet http://localhost:8080 . Im Netz: http://<IP dieses PCs>:8080
+   (die Adresse steht im Fenster).
+
+Beenden: Fenster schließen oder Strg+C.
+Einstellungen ändern: "Einstellungen.cmd" oder daten\einstellungen.txt mit dem Editor.
+
+Echte Geräte verbinden
+----------------------
+Im Fenster stehen Broker-Adresse, MQTT-Benutzer und -Passwort.
+- Pagurus OS: Geräteoberfläche -> System -> Cloud / MQTT: Server <IP>:1883, Benutzer/Passwort wie angezeigt.
+- Shelly Gen2/Gen3/Gen4: in der Cloud unter Einstellungen -> Shelly Gen2+ anbinden suchen und "Verbinden".
+Demo-Geräte und echte Geräte können gleichzeitig laufen. Demo aus: DEMO=0 in daten\einstellungen.txt,
+die Demo-Geräte danach in der Cloud löschen.
+
+Was fehlt gegenüber der Linux-/Docker-Fassung
+---------------------------------------------
+- Matter-Bridge (Alexa/Google/Apple über Matter) – nur unter Linux.
+- Selbst-Update über die Oberfläche: neue Fassung herunterladen, entpacken und den Ordner "daten"
+  aus der alten Fassung hinüberkopieren.
+- Läuft nur, solange das Fenster offen ist (für Dauerbetrieb die Linux-Fassung nehmen).
+
+Daten
+-----
+daten\cloud.db           Geräte, Verlauf, Einstellungen der Cloud
+daten\einstellungen.txt  Ports, Passwörter, Demo an/aus
+daten\mosquitto\         MQTT-Broker (Protokoll broker.log)
+
+Lizenzen: Pagurus Cloud GPL-3.0-or-later (LICENSE.txt). Python: PSF-Lizenz (python\LICENSE.txt).
+Mosquitto: EPL-2.0/EDL-1.0 (mosquitto\epl-v20, mosquitto\edl-v10).
+Quelle: https://github.com/riffos-dev/pagurus

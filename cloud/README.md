@@ -49,25 +49,53 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
 Pagurus-Geräte ──MQTT (Gen2-Format)──►  Mosquitto :1883  ◄──►  Pagurus Cloud :8080  ──► Browser
 ```
 
-## Installation auf Proxmox
+## Installation unter Linux (Debian, Ubuntu, Linux Mint, Raspberry Pi OS)
 
-Am einfachsten ein Debian-12-LXC-Container (1 CPU, 512 MB RAM, 4 GB Disk). Für Docker im LXC unter
-*Optionen → Features* **Nesting** einschalten.
+Ein Befehl – lädt die Cloud nach `/opt/pagurus`, fragt Passwörter ab und richtet alles ein:
 
 ```bash
-# im Container
-apt update && apt install -y curl git
-curl -fsSL https://get.docker.com | sh        # Docker inkl. „docker compose“
-git clone https://github.com/oeltensack/pagurus-os.git
-cd pagurus-os/cloud
-cp .env.example .env
-nano .env          # MQTT_USER, MQTT_PASS, CLOUD_PASSWORD, PUBLIC_BROKER (IP des Containers)
-docker compose up -d
+curl -fsSL https://raw.githubusercontent.com/riffos-dev/pagurus/main/cloud/install.sh | sudo bash
 ```
 
-Weboberfläche: `http://<IP-des-Containers>:8080`
+Zur Wahl stehen zwei Arten:
+- **mit Docker** (Standard): Mosquitto, Cloud, Matter-Bridge und Updater als Container – Docker wird bei Bedarf
+  aus der offiziellen Paketquelle installiert (auch auf Mint/LMDE)
+- **ohne Docker** (`--native`): Python-venv + systemd-Dienste `pagurus-cloud`, `pagurus-matter`,
+  `pagurus-cloud-updater`, Mosquitto aus der Distribution. Für die Matter-Bridge kommt Node.js 22 von NodeSource
+  dazu (`--no-matter` lässt sie weg). Braucht Python ≥ 3.10 (Debian 12, Ubuntu 22.04, Mint 21 oder neuer)
 
-Alternativ geht jeder Rechner mit Docker (VM, Raspberry Pi, NAS).
+Weitere Optionen: `--demo` (simulierte Demo-Geräte), `--yes` (ohne Rückfragen; Werte aus
+`CLOUD_PASSWORD`, `MQTT_USER`, `MQTT_PASS`, `PUBLIC_BROKER`, `WEB_PORT`), `--dir PFAD`. Beispiel:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/riffos-dev/pagurus/main/cloud/install.sh | sudo bash -s -- --native --demo
+```
+
+Danach gibt es den Befehl `pagurus-cloud`: `status`, `logs`, `update`, `restart`, `uninstall`
+(`uninstall --purge` löscht auch Daten und `.env`). Einstellungen stehen in `/opt/pagurus/cloud/.env`, die Daten
+in `/opt/pagurus/cloud/data`. Der Update-Knopf in der Oberfläche funktioniert in beiden Arten. Ist `ufw` aktiv,
+gibt das Skript die Ports 8080/tcp, 1883/tcp, 5540/udp und 5353/udp frei.
+
+**Proxmox:** Debian-12-LXC (1 CPU, 1 GB RAM, 8 GB Disk). Für Docker im LXC unter *Optionen → Features*
+**Nesting** einschalten – oder `--native` nehmen, dann geht es ohne Nesting.
+
+Von Hand mit Docker geht es weiterhin: `git clone …`, `cd cloud`, `cp .env.example .env`, `.env` anpassen,
+`docker compose up -d --build`.
+
+Weboberfläche: `http://<IP>:8080`
+
+## Windows (zum Ausprobieren und Vorführen)
+
+Ohne Docker, ohne Installation von Python: unter [Releases](https://github.com/riffos-dev/pagurus/releases)
+(`cloud-<Version>`) gibt es `pagurus-cloud-setup-<Version>.exe` (Installer ohne Adminrechte) und das portable
+`pagurus-cloud-windows-<Version>.zip`. Mit dabei: eingebettetes Python, Mosquitto als MQTT-Broker und ein
+**Demo-Modus** mit 8 simulierten Geräten (Lampen, Dimmer, Rollladen, Kühlschrank, Waschmaschine mit Waschgängen,
+Steckdose, Temperaturfühler) samt einer Woche Verlauf. Beim ersten Start fragt das Fenster nach Passwort und
+Demo; echte Geräte lassen sich zusätzlich verbinden (Broker-Zugang steht im Fenster). Nicht dabei: Matter-Bridge und
+Selbst-Update. Gebaut wird das Paket von GitHub Actions (`cloud/windows/build.py`, Workflow *Cloud Windows*),
+inklusive Starttest auf Windows.
+
+Den Demo-Modus gibt es auch unter Linux: `DEMO=1` in der `.env` (bzw. `install.sh --demo`).
 
 ## Geräte verbinden
 

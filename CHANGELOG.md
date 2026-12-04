@@ -1,5 +1,19 @@
 # Änderungen
 
+## Pagurus Cloud 1.37.0
+- Neu: **Installer für Linux** (`cloud/install.sh`, Debian/Ubuntu/Mint/Raspberry Pi OS):
+  `curl -fsSL https://raw.githubusercontent.com/riffos-dev/pagurus/main/cloud/install.sh | sudo bash`.
+  Mit Docker (richtet Docker bei Bedarf ein) oder ohne Docker (`--native`: venv + systemd, Mosquitto aus dem System,
+  Node.js 22 für die Matter-Bridge). Fragt Passwörter/IP ab, schreibt die `.env`, gibt Ports in ufw frei. Befehl
+  `pagurus-cloud status|logs|update|restart|uninstall`. Update-Knopf der Oberfläche auch ohne Docker
+  (Dienst `pagurus-cloud-updater`).
+- Neu: **Windows-Paket ohne Docker** zum Ausprobieren und Vorführen: Installer `pagurus-cloud-setup-<Version>.exe`
+  (ohne Adminrechte) und portables ZIP, mit eingebettetem Python und Mosquitto. Gebaut und auf Windows getestet
+  von GitHub Actions (Workflow *Cloud Windows*), Release `cloud-<Version>` mit Sicherung nach Google Drive.
+- Neu: **Demo-Modus** (`DEMO=1`): 8 simulierte Shelly-Geräte über MQTT – Lampe, Dimmer, Rollladen, Kühlschrank mit
+  Kompressor-Zyklen, Waschmaschine mit Waschgängen, Steckdose, Außenlicht, Temperatur-/Feuchtefühler – mit Räumen,
+  Wäsche- und Kühlgeräte-Erkennung und einer Woche Verlauf. Schalten, Dimmen und Rollladen fahren funktionieren.
+
 ## Pagurus Cloud 1.36.0
 - Neu: **Matter-Bridge** (Container `hermit-matter`, matter.js, Host-Netz): Die Cloud meldet Schalter, Dimmer,
   Rollläden sowie Temperatur- und Feuchtefühler als eine Matter-Bridge an – auch Gen1-Shellys mit Pagurus OS.

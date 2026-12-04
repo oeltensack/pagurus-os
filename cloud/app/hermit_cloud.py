@@ -28,6 +28,7 @@ import blu
 import cameras
 import climate
 import core
+import demo
 import energy_view
 import engine
 import fridge
@@ -282,6 +283,7 @@ def startup():
     adopt.start()
     matter.start(BUS)
     scripts.start(BUS)
+    demo.start()                                # nur mit DEMO=1: simulierte Geraete
     threading.Thread(target=watchdog, daemon=True).start()
     threading.Thread(target=updater_loop, daemon=True).start()
     portal.start(devices)
