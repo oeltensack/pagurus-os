@@ -1,5 +1,7 @@
 # Pagurus Cloud
 
+**Teil von RiffOS.**
+
 Kleine Heim-Cloud für Pagurus-OS-Geräte (und Shelly Plus/Pro Gen2/Gen3). Läuft zu Hause als
 Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die Cloud liest nur mit.
 

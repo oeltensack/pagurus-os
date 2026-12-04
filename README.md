@@ -1,5 +1,7 @@
 # Pagurus OS 🐚
 
+**Teil von RiffOS** – der Dachmarke für Pagurus OS (Firmware), Pagurus Cloud, RiffOS Flasher und Pagurus Werkzeug.
+
 *Wie ein Einsiedlerkrebs, der in ein altes Schneckenhaus zieht: neues Leben für alte Shelly-Gehäuse.*
 
 Pagurus OS ist eine freie Firmware für **Shelly-Geräte der ersten Generation** (ESP8266, 2 MB Flash). Sie gibt

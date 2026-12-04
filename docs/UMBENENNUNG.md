@@ -3,6 +3,10 @@
 Stand 27.11.2026. Ziel: Überall „pagurus“, ohne dass ein Gerät im Feld seine Updates, seine
 MQTT-Verbindung oder seine Einstellungen in der Cloud verliert.
 
+## Marke
+**RiffOS** ist die Dachmarke (Oberflächen, Installer, Doku). Technische Namen bleiben `pagurus-…`
+(Geräte-IDs, Varianten, Container) – Entscheidung Daniel 04.12.2026, kein weiterer Umbau auf `riffos-…`.
+
 ## Grundregel
 
 Erst lernen alle **Empfänger** beide Namen (Cloud, Portal, App, Flash-Tool), danach ändern die

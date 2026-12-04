@@ -14,6 +14,7 @@ Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENEN
   gespeicherten Nachrichten.
 - Adopt kennt auch Geräte-IDs `pagurus-…` (frisch geflashte Geräte ab Pagurus OS 1.22.0).
 - Pagurus-OS-Versionsprüfung und Cloud-Updates über `riffos-dev/pagurus`.
+- Oberfläche und Doku zeigen **RiffOS** als Dachmarke (technische Namen bleiben `pagurus-…`).
 - **Bleibt:** MQTT-Benutzer `hermit` (steht auf jedem Gerät), API-Felder `hermit`/`hermit_latest` (Oberfläche, TV-App).
 
 ## Pagurus Cloud 1.37.0
