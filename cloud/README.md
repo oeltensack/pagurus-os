@@ -20,6 +20,8 @@ Docker-Paket. Sie ist **optional**: Die Geräte arbeiten ohne sie genauso, die C
   öffnet danach nur, wenn der Rollladen noch dort steht, und lässt von Hand bewegte Rollläden in Ruhe
 - **Nuki Smart Lock über MQTT:** Zustand, Tür, Batterie, letzte Aktion (wer, womit), Abschließen/Aufschließen/
   Öffnen/Lock 'n' Go, Meldungen (Motor blockiert, Batterie, Türsensor manipuliert), Regel-Ereignisse
+- **FRITZ!DECT über die FRITZ!Box:** Steckdosen, Heizkörperregler, Lampen und Fühler als eigene Geräte –
+  schalten, Leistung/Energie, Solltemperatur, in Regeln, Szenen, Zeitplänen und über Matter
 - **Klima-Raumregelung:** Solltemperatur am Innengerät nach externem Raumfühler (BLU, H&T, Wall Display,
   DHT22 am Gerät, Mittelwert mehrerer) nachführen – das Gerät misst unter der Decke zu warm; PI-Regler lernt die
   Abweichung, schaltet bei Erreichen ab, übernimmt Werte von der Fernbedienung; mehrere Anlagen auf einer Ebene
@@ -364,3 +366,25 @@ verbindet sich selbst mit dem Broker der Cloud. Eine Nuki Bridge ist nicht nöti
 
 Ereignisse für Regeln (Auslöser „Ereignis“): `locked`, `unlocked`, `unlatched`, `lockngo`, `motor_blocked`,
 `door_open`, `door_closed`, `door_tampered`, `battery_low`, `ring` (Opener).
+
+## FRITZ!DECT (FRITZ!Box)
+
+Die Cloud fragt die FRITZ!Box über die AHA-HTTP-Schnittstelle ab (`/webservices/homeautoswitch.lua`, Anmeldung per
+Session-ID). Keine zusätzliche Software, kein Port nach außen.
+
+1. FRITZ!Box → **System → FRITZ!Box-Benutzer**: Benutzer anlegen (z. B. `pagurus`) mit dem Recht **Smart Home**.
+2. Cloud → **Einstellungen → Geräte → FRITZ!DECT über die FRITZ!Box**: Adresse der Box (IP oder `fritz.box`),
+   Benutzer, Kennwort, „Speichern & verbinden“. Die Tabelle darunter zeigt alle DECT-Geräte der Box.
+3. Die Geräte erscheinen unter **Geräte** als `fritz-<AIN>` (Abfrage alle 15 s, einstellbar):
+
+| FRITZ!-Gerät | In der Cloud |
+|---|---|
+| DECT 200/210, Smart Energy 200/250 | Schalter mit Leistung, Energie (Verbrauchsstatistik), Spannung |
+| DECT 301/302, Comet DECT, Smart Thermo | Heizkörperregler: Ist/Soll, −/+, Komfort/Absenk, Boost, Aus = Frostschutz; Ist-Temperatur als Fühler |
+| DECT 500 und HAN-FUN-Lampen | Licht mit Helligkeit |
+| DECT 440, Repeater, Tür-/Fensterkontakte | Fühler (Temperatur, Feuchte, Kontakt) |
+
+Schalten geht wie bei Shellys – also auch in Regeln, Szenen, Zeitplänen, Wandtafel und Matter. Ein Heizkörperregler
+„an“ heißt Komforttemperatur, „aus“ heißt Frostschutz. Ereignisse für Regeln: `open`/`close` (Kontakte),
+`window_open` (Regler). Wird ein FRITZ!-Gerät in der Cloud entfernt, bleibt es draußen, bis es in der Tabelle wieder
+eingebunden wird. Rollläden (Rollotron) und Gruppen der Box werden nicht übernommen.

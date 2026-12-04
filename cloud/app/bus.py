@@ -11,6 +11,7 @@ import paho.mqtt.client as mqtt
 
 import blu
 import cameras
+import fritz
 import matter
 import nuki
 import presence
@@ -265,6 +266,8 @@ class Bus:
         """Gespeicherte (retained) Nachrichten eines geloeschten Geraets beim Broker entfernen."""
         if dev.startswith("nuki-"):
             return nuki.forget(dev)
+        if fritz.is_fritz(dev):
+            return fritz.forget(dev)
         topics = set(self.topics.pop(dev, set()))
         topics |= {f"{dev}/online", f"{dev}/info", f"{dev}/status/sys", f"{dev}/status/wifi",
                    f"{dev}/status/mqtt", f"{dev}/status/switch:0", f"{dev}/status/switch:1",
@@ -342,6 +345,8 @@ class Bus:
             pass
 
     def rpc(self, dev, method, params=None, timeout=6):
+        if fritz.is_fritz(dev):
+            raise RuntimeError(f"{dev_name(dev)}: FRITZ!DECT-Gerät – wird über die FRITZ!Box gesteuert")
         if not self.connected:
             raise RuntimeError("Keine Verbindung zum MQTT-Broker")
         if is_gen1_sensor(real_id(dev)):
@@ -397,6 +402,8 @@ class Bus:
 
     # ---- Schalten (fuer Oberflaeche, Zeitplaene, Regeln) ----
     def switch(self, dev, on=None, brightness=None, cover=None, pos=None):
+        if fritz.is_fritz(dev):                   # FRITZ!DECT ueber die FRITZ!Box (AHA-HTTP)
+            return fritz.switch(dev, on, brightness)
         r = q("SELECT comp, status FROM devices WHERE id=?", (dev,), one=True)
         if not r:
             raise RuntimeError(f"Unbekanntes Gerät {dev}")

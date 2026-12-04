@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus Cloud 1.40.0
+- **FRITZ!DECT über die FRITZ!Box:** Unter *Einstellungen → Geräte* Adresse, Benutzer (Recht „Smart Home“) und
+  Kennwort eintragen. Steckdosen (DECT 200/210) schalten mit Leistung und Energie, Heizkörperregler
+  (DECT 301/302, Comet) mit Ist/Soll, Komfort/Absenk und Boost, Lampen (DECT 500) mit Helligkeit, Fühler (DECT 440,
+  Kontakte) mit Temperatur/Feuchte. Alle als normale Geräte in Regeln, Szenen, Zeitplänen und über Matter.
+
 ## Pagurus Cloud 1.39.2
 - Regeln, Szenen und Zeitpläne können jetzt auch **Schlösser** (Nuki) schalten: *Tür öffnen*, *aufschließen*,
   *abschließen*. Die Haustür steht in der Ziel-Auswahl als „(Schloss)“. *Tür öffnen* bei einem Schalter
