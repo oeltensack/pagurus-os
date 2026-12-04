@@ -5,7 +5,7 @@ labels: fehler
 ---
 
 **Gerät und Variante**
-z. B. Shelly 1PM, `hermit-1pm-meter`
+z. B. Shelly 1PM, `pagurus-1pm-meter`
 
 **Pagurus-OS-Version**
 (steht oben in der Geräteoberfläche)

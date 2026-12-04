@@ -58,7 +58,7 @@ inline void updAbort() { Update.abort(); }
 #ifndef FW_VERSION
 #define FW_VERSION "0.0.0"
 #endif
-#define DEF_UPD_URL "https://raw.githubusercontent.com/oeltensack/pagurus-os/main/update.json"
+#define DEF_UPD_URL "https://raw.githubusercontent.com/riffos-dev/pagurus/main/update.json"
 
 #if defined(DEV_DISPLAY)
 // Heizungsanzeige AZ-Touch MOD 2,4" (ESP32)
@@ -91,27 +91,30 @@ inline void updAbort() { Update.abort(); }
 #elif defined(AC_MIDEA) && defined(CONFIG_IDF_TARGET_ESP32S3)
 // Midea/Dimstal am ESP32-S3 Mini (4 MB Flash) – Anlage an den mit TX/RX beschrifteten Pins (UART0-Pins GPIO43/44),
 // Pagurus OS benutzt dafuer UART1, Serial ist der USB-Anschluss
-#define DEV_PREFIX  "hermit-midea"
-#define DEV_MODEL   "HERMIT-MIDEA-ESP32S3"
-#define DEV_VARIANT "hermit-midea-esp32s3"
+#define DEV_PREFIX  "pagurus-midea"
+#define DEV_LEGACY  "hermit-midea"   // bis 1.21
+#define DEV_MODEL   "PAGURUS-MIDEA-ESP32S3"
+#define DEV_VARIANT "pagurus-midea-esp32s3"
 #define DEV_APP     "MideaAc"
 #define PIN_AC_TX   43
 #define PIN_AC_RX   44
 #define DEF_BEEP    false
 #elif defined(AC_MIDEA)
 // Midea/Dimstal am ESP32-C3 – Belegung wie in der bisherigen ESPHome-Konfiguration
-#define DEV_PREFIX  "hermit-midea"
-#define DEV_MODEL   "HERMIT-MIDEA-ESP32C3"
-#define DEV_VARIANT "hermit-midea-esp32c3"
+#define DEV_PREFIX  "pagurus-midea"
+#define DEV_LEGACY  "hermit-midea"   // bis 1.21
+#define DEV_MODEL   "PAGURUS-MIDEA-ESP32C3"
+#define DEV_VARIANT "pagurus-midea-esp32c3"
 #define DEV_APP     "MideaAc"
 #define PIN_AC_TX   21
 #define PIN_AC_RX   20
 #define DEF_BEEP    false
 #else
 // TCL/Kesser am ESP32 – Belegung wie in der bisherigen ESPHome-Konfiguration
-#define DEV_PREFIX  "hermit-tclac"
-#define DEV_MODEL   "HERMIT-TCLAC-ESP32"
-#define DEV_VARIANT "hermit-tclac-esp32"
+#define DEV_PREFIX  "pagurus-tclac"
+#define DEV_LEGACY  "hermit-tclac"   // bis 1.21
+#define DEV_MODEL   "PAGURUS-TCLAC-ESP32"
+#define DEV_VARIANT "pagurus-tclac-esp32"
 #define DEV_APP     "TclAc"
 #define PIN_AC_TX   16
 #define PIN_AC_RX   17
@@ -169,6 +172,7 @@ void loadCfg() {
   cfg.mqPass = prefs.getString("mqPass", "");
   cfg.mqPrefix = prefs.getString("mqPre", "");
   cfg.updUrl = prefs.getString("updUrl", DEF_UPD_URL);
+  cfg.updUrl.replace("/oeltensack/pagurus-os/", "/riffos-dev/pagurus/");   // Repo umgezogen (GitHub leitet nur weiter)
   cfg.updMode = prefs.getString("updMode", "check");
   cfg.beep = prefs.getBool("beep", DEF_BEEP);
   cfg.tOffset = prefs.getFloat("tOff", 0);
@@ -661,6 +665,22 @@ void handleWifi() {
 }
 
 // ======================= Start =======================
+// Geraete-ID-Praefix: Klima-Geraete hiessen bis 1.21 hermit-…. Die ID ist zugleich MQTT-Praefix, Hostname
+// und Schluessel in der Cloud – vorhandene Geraete behalten sie (gemerkt als "idPre"), nur frisch geflashte heissen pagurus-…
+String devPrefix() {
+  prefs.begin("pagurus", false);
+  String pre = prefs.getString("idPre", "");
+  if (!pre.length()) {
+    pre = DEV_PREFIX;
+#ifdef DEV_LEGACY
+    if (cfg.ssid.length()) pre = DEV_LEGACY;    // schon eingerichtet: Update von hermit-Firmware
+#endif
+    prefs.putString("idPre", pre);
+  }
+  prefs.end();
+  return pre;
+}
+
 void setup() {
 #ifndef AC_MIDEA
   Serial.begin(115200);                     // nicht beim ESP32-C3: dort liegt die Klimaanlage auf den UART0-Pins
@@ -668,8 +688,8 @@ void setup() {
   uint8_t m[6]; WiFi.macAddress(m);
   char b[13]; sprintf(b, "%02x%02x%02x%02x%02x%02x", m[0], m[1], m[2], m[3], m[4], m[5]);
   mac = String(b); mac.toUpperCase();
-  devId = String(DEV_PREFIX) + "-" + String(b);
   loadCfg();
+  devId = devPrefix() + "-" + String(b);
 #ifdef DEV_DISPLAY
   dispBegin();
 #elif defined(DEV_IR)

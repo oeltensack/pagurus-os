@@ -4,11 +4,11 @@
 
 | | Shelly 1 | Shelly 1PM | Plug S | Plug (16 A) | Duo (E27/GU10) | Dimmer 2 |
 |---|---|---|---|---|---|---|
-| Firmware | `hermit-1` | `hermit-1pm` | `hermit-plugs` | `hermit-plug` | `hermit-duo` | `hermit-dimmer2` |
-| Add-on-Variante | `hermit-1-addon` | `hermit-1pm-addon` | – | – | – | – |
-| Messfirmware | – | `hermit-1pm-meter` | `hermit-plugs-meter` | `hermit-plug-meter` | – | – |
+| Firmware | `pagurus-1` | `pagurus-1pm` | `pagurus-plugs` | `pagurus-plug` | `pagurus-duo` | `pagurus-dimmer2` |
+| Add-on-Variante | `pagurus-1-addon` | `pagurus-1pm-addon` | – | – | – | – |
+| Messfirmware | – | `pagurus-1pm-meter` | `pagurus-plugs-meter` | `pagurus-plug-meter` | – | – |
 | Gen1-Typ | `SHSW-1` | `SHSW-PM` | `SHPLG-S` | `SHPLG-1` / `SHPLG2-1` | `SHBDUO-1` | `SHDM-2` |
-| Pagurus-Modell | `HERMIT-1` | `HERMIT-1PM` | `HERMIT-PLUGS` | `HERMIT-PLUG` | `HERMIT-DUO` | `HERMIT-DIMMER2` |
+| Pagurus-Modell | `PAGURUS-1` | `PAGURUS-1PM` | `PAGURUS-PLUGS` | `PAGURUS-PLUG` | `PAGURUS-DUO` | `PAGURUS-DIMMER2` |
 | Gen2-Komponente | `switch:0`, `input:0` | `switch:0`, `input:0` | `switch:0`, `input:0` | `switch:0`, `input:0` | `cct:0` | `light:0`, `input:0`, `input:1` |
 | Relais | GPIO4 | GPIO15 | GPIO15 | GPIO4 | – | – (STM32, Reset GPIO5, BOOT0 GPIO4) |
 | Eingang | SW, GPIO5 | SW, GPIO4 | Taster, GPIO13 (Pull-up) | Taster, GPIO12 (gedrückt = HIGH) | – | SW1 GPIO14, SW2 GPIO12 |
@@ -60,7 +60,7 @@ welchem AP (BSSID) und Kanal das Gerät verbunden ist.
 | Shelly 2.5 | zusätzlich: Taster auf der Platine 10 s gedrückt halten |
 | alle | Weboberfläche → System → Werkseinstellungen |
 
-Danach öffnet das Gerät den Zugangspunkt `hermit-<modell>-<mac>` auf 192.168.33.1. Nach einem Reset
+Danach öffnet das Gerät den Zugangspunkt `pagurus-<modell>-<mac>` auf 192.168.33.1. Nach einem Reset
 werden die alten WLAN-Daten aus Original-Firmware oder Tasmota **nicht** erneut übernommen.
 
 ---
@@ -115,7 +115,7 @@ Die Faktoren liegen in einer eigenen Datei und bleiben bei Updates **und** Werks
 
 ## Messfirmware (Shelly 1PM / Plug S / Plug)
 
-`hermit-1pm-meter`, `hermit-plugs-meter` und `hermit-plug-meter` sind reine Messgeräte mit Schutzabschaltung:
+`pagurus-1pm-meter`, `pagurus-plugs-meter` und `pagurus-plug-meter` sind reine Messgeräte mit Schutzabschaltung:
 
 - Das Relais ist nach dem Einschalten **an** und lässt sich **nicht fernschalten**:
   `Switch.Set`/`Switch.Toggle` antworten mit Fehler −114, `/relay/0?turn=…` wird ignoriert.
@@ -131,7 +131,7 @@ Die Faktoren liegen in einer eigenen Datei und bleiben bei Updates **und** Werks
 - **Update:** trotz angezogenem Relais; das Relais bleibt beim Neustart angezogen.
 
 Installieren: Flasher → Haken „Messfirmware“ oder Variante wählen, CLI `--meter`. Zurück zur normalen
-Firmware jederzeit über System → Firmware-Datei (`hermit-1pm.bin`, `hermit-plugs.bin` bzw. `hermit-plug.bin`).
+Firmware jederzeit über System → Firmware-Datei (`pagurus-1pm.bin`, `pagurus-plugs.bin` bzw. `pagurus-plug.bin`).
 
 ## Add-on-Variante (Shelly 1 / 1PM)
 
@@ -190,9 +190,9 @@ War vorher Tasmota oder ESPHome drauf (quelloffene STM32-Firmware v51.x), wird d
 
 ## Shelly 2.5
 
-| | Schalter (`hermit-25`) | Rollladen (`hermit-25-cover`) |
+| | Schalter (`pagurus-25`) | Rollladen (`pagurus-25-cover`) |
 |---|---|---|
-| Gen1-Typ / Modell | `SHSW-25` / `HERMIT-25` | `SHSW-25` / `HERMIT-25-COVER` |
+| Gen1-Typ / Modell | `SHSW-25` / `PAGURUS-25` | `SHSW-25` / `PAGURUS-25-COVER` |
 | Gen2-Komponenten | `switch:0`, `switch:1`, `input:0`, `input:1` | `cover:0`, `input:0`, `input:1` |
 | Relais | GPIO4 (Kanal 1), GPIO15 (Kanal 2) | GPIO4 auf, GPIO15 zu (tauschbar) |
 | Eingänge | SW1 GPIO13 → Kanal 1, SW2 GPIO5 → Kanal 2 | SW1 auf, SW2 zu |
@@ -202,8 +202,8 @@ War vorher Tasmota oder ESPHome drauf (quelloffene STM32-Firmware v51.x), wird d
 Die Messwerte rechnet Pagurus OS wie Tasmota um; mit „Leistung kalibrieren“ (je Kanal, Referenzlast,
 Spannung oder Strom) lassen sie sich korrigieren. Abschaltung über 2300 W je Kanal bzw. 95 °C.
 
-Die Original-Firmware im Rollladenbetrieb erkennt der Flasher und spielt dann `hermit-25-cover` auf,
-sonst `hermit-25` (umstellbar mit `--cover` bzw. `--switch` oder in der Auswahl der Oberfläche).
+Die Original-Firmware im Rollladenbetrieb erkennt der Flasher und spielt dann `pagurus-25-cover` auf,
+sonst `pagurus-25` (umstellbar mit `--cover` bzw. `--switch` oder in der Auswahl der Oberfläche).
 
 ### Rollladen
 
@@ -226,7 +226,7 @@ sonst `hermit-25` (umstellbar mit `--cover` bzw. `--switch` oder in der Auswahl 
 
 | | |
 |---|---|
-| Firmware / Modell | `hermit-rfbridge` / `HERMIT-RFBRIDGE` (Gen1-Typ `RFBRIDGE`) |
+| Firmware / Modell | `pagurus-rfbridge` / `PAGURUS-RFBRIDGE` (Gen1-Typ `RFBRIDGE`) |
 | Chip | ESP8285, **1 MB Flash** |
 | Funkchip | EFM8BB1 an UART0 (GPIO1/3, 19200 Baud) – Original-Firmware oder [Portisch](https://github.com/Portisch/RF-Bridge-EFM8BB1) |
 | LED | GPIO13 (invertiert, blinkt im Zugangspunkt-Modus) |
@@ -257,9 +257,9 @@ Bis zu 40 Einträge, Nummer `id` 0–63. Wiederholungen derselben Taste innerhal
 Unbekannte Codes lösen `rf.unknown` aus. Gesendet wird mit 8 Wiederholungen (einstellbar 1–40).
 
 **Flash:** In 1 MB passt Pagurus OS nicht zweimal. Updates laufen deshalb in zwei Schritten über den
-**Pagurus Loader 1 MB** (`hermit-loader-1m.bin.gz`): Pagurus OS installiert den Loader, startet neu, der Loader lädt
+**Pagurus Loader 1 MB** (`pagurus-loader-1m.bin.gz`): Pagurus OS installiert den Loader, startet neu, der Loader lädt
 die neue Firmware (SHA-256-geprüft) und startet sie. Einstellungen und gespeicherte Codes bleiben erhalten.
-Schlägt es fehl, bleibt der Loader mit seiner Seite zum Hochladen (`hermit-rfbridge.bin.gz`) erreichbar.
+Schlägt es fehl, bleibt der Loader mit seiner Seite zum Hochladen (`pagurus-rfbridge.bin.gz`) erreichbar.
 
 ---
 
@@ -281,8 +281,8 @@ nur die Ausführung mit ESP8266/ESP8285 (1 MB) passt.
 
 | | |
 |---|---|
-| Firmware | `hermit-sp112` (1 MB, Update über `hermit-loader-1m-sp112`, siehe RF Bridge) |
-| Pagurus-Modell | `HERMIT-SP112` |
+| Firmware | `pagurus-sp112` (1 MB, Update über `pagurus-loader-1m-sp112`, siehe RF Bridge) |
+| Pagurus-Modell | `PAGURUS-SP112` |
 | Gen2-Komponenten | `switch:0` = Steckdose, `switch:1` = USB-Anschlüsse, `input:0` = Taste |
 | Relais | Steckdose GPIO14, USB GPIO13 (invertiert) |
 | Taste | am ADC (A0) – gedrückt = deutliche Abweichung vom Ruhewert |
@@ -291,4 +291,4 @@ nur die Ausführung mit ESP8266/ESP8285 (1 MB) passt.
 | Abschaltleistung ab Werk | 2500 W (10 A) |
 
 **Aufspielen:** Mit Tasmota: Flasher erkennt das Gerät am Vorlagennamen („Gosund 112v3.4“ / „SP112new“),
-sonst `--variant hermit-sp112`. Mit Tuya-Original-Firmware nur per Kabel (RX/TX/GND/3,3 V, GPIO0 beim Start an GND).
+sonst `--variant pagurus-sp112`. Mit Tuya-Original-Firmware nur per Kabel (RX/TX/GND/3,3 V, GPIO0 beim Start an GND).

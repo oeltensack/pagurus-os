@@ -9,8 +9,8 @@
 #include <Arduino.h>
 
 // Feste IP-Einstellungen (leer = DHCP), gemeinsam fuer Tasmota- und Original-Import
-#ifndef HERMIT_IPINFO
-#define HERMIT_IPINFO
+#ifndef PAGURUS_IPINFO
+#define PAGURUS_IPINFO
 struct ImportIp { String ip, gw, mask, dns; };
 #endif
 

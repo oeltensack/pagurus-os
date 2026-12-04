@@ -224,7 +224,7 @@ Format wie Shelly Gen2/Gen3. Eingeschaltet über die Oberfläche (*System → Cl
 | `<präfix>/status/<komponente>` | Gerät → | Status je Komponente (retained): `switch:0`/`cct:0`, `input:0`, `input:100`, `sys`, `wifi` |
 | `<präfix>/info` | Gerät → | `Shelly.GetDeviceInfo` + `ip` (retained, Pagurus-Erweiterung) |
 
-Präfix und Client-ID sind standardmäßig die Geräte-ID (`hermit-1pm-a1b2c3`). Status wird bei jeder Änderung
+Präfix und Client-ID sind standardmäßig die Geräte-ID (`pagurus-1pm-a1b2c3`). Status wird bei jeder Änderung
 und sonst alle 15 s (Geräte mit Messung) bzw. 60 s gesendet. Ohne TLS – für das eigene Netz oder über WireGuard.
 
 ## Alexa (lokal, optional)

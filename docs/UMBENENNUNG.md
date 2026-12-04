@@ -1,6 +1,6 @@
 # Umbenennung hermit → pagurus
 
-Stand 27.11.2026. Ziel: Überall „pagurus“, ohne dass ein Gerät im Feld seine Updates, seine
+Stand 04.12.2026. Ziel: Überall „pagurus“, ohne dass ein Gerät im Feld seine Updates, seine
 MQTT-Verbindung oder seine Einstellungen in der Cloud verliert.
 
 ## Grundregel
@@ -34,18 +34,20 @@ Erst lernen alle **Empfänger** beide Namen (Cloud, Portal, App, Flash-Tool), da
 - Portal und App: prüfen nichts am Namen – keine Änderung nötig.
 - Interne Texte der Firmware (Logtexte, User-Agent, `#define`s) wandern mit Schritt 2.
 
-### 2 – Firmware 1.20.0 sendet „pagurus“
+### 2 – Firmware sendet „pagurus“ – erledigt (Pagurus OS 1.22.0)
 - `fw_id` = `pagurus-os/<ver>`, Modell `PAGURUS-…`, Zugangspunkt `pagurus-…`, Loader `pagurus-loader-…`.
 - RPC: `pagurus.gpio` usw. neu, `hermit.*` bleibt als Alias.
 - **Geräte-ID / MQTT-Präfix:** Beim ersten Start nach dem Update wird die bisherige ID fest
-  gespeichert und weiter benutzt. Nur neu geflashte Geräte bekommen `pagurus-…`.
+  gespeichert und weiter benutzt (`/idpre`, ESP32: `idPre`). Nur neu geflashte Geräte bekommen `pagurus-…`.
   Damit ändert sich bei vorhandenen Geräten weder das MQTT-Thema noch der Cloud-Eintrag.
 - Neue Varianten `pagurus-plug` … mit eigener `update/pagurus-*.json`.
 
-### 3 – Release-Dateien
+### 3 – Release-Dateien – erledigt (Pagurus OS 1.22.0)
 - `bin/pagurus-*.bin` ist die neue Firmware.
 - `update/hermit-*.json` bleibt bestehen und zeigt auf die neuen Dateien – alte Geräte finden so ihr Update.
-- `update.json` (für sehr alte Firmware) führt beide Schlüssel.
+- `update.json` führt beide Schlüssel, `bin/hermit-*.bin` als gleiche Kopie für alte Flash-Tools
+  (gleicher Inhalt – kostet in Git keinen Platz).
+- Flash-Tool/Werkzeug rechnen intern mit `pagurus-…`, erkennen `HERMIT-…`-Modelle weiter.
 - Flash-Pakete heißen schon `Pagurus-OS-…`.
 
 ### 4 – Server (beim Umzug auf den Miniserver)

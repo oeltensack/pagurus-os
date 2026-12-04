@@ -10,26 +10,26 @@ import gzip, hashlib, json, re, shutil, subprocess, pathlib, sys, zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 VARIANTS = {               # PlatformIO-Env -> Name in bin/ und Schluessel in update.json
-    "shelly1": "hermit-1",
-    "shelly1pm": "hermit-1pm",
-    "shelly1_addon": "hermit-1-addon",
-    "shelly1pm_addon": "hermit-1pm-addon",
-    "plugs": "hermit-plugs",
-    "plug": "hermit-plug",
-    "duo": "hermit-duo",
-    "dimmer2": "hermit-dimmer2",
-    "shelly25": "hermit-25",
-    "shelly25_cover": "hermit-25-cover",
-    "shelly1pm_meter": "hermit-1pm-meter",
-    "plugs_meter": "hermit-plugs-meter",
-    "plug_meter": "hermit-plug-meter",
-    "rfbridge": "hermit-rfbridge",
-    "plug1m": "hermit-plug1m",
-    "sp112": "hermit-sp112",
+    "shelly1": "pagurus-1",
+    "shelly1pm": "pagurus-1pm",
+    "shelly1_addon": "pagurus-1-addon",
+    "shelly1pm_addon": "pagurus-1pm-addon",
+    "plugs": "pagurus-plugs",
+    "plug": "pagurus-plug",
+    "duo": "pagurus-duo",
+    "dimmer2": "pagurus-dimmer2",
+    "shelly25": "pagurus-25",
+    "shelly25_cover": "pagurus-25-cover",
+    "shelly1pm_meter": "pagurus-1pm-meter",
+    "plugs_meter": "pagurus-plugs-meter",
+    "plug_meter": "pagurus-plug-meter",
+    "rfbridge": "pagurus-rfbridge",
+    "plug1m": "pagurus-plug1m",
+    "sp112": "pagurus-sp112",
 }
 # 1 MB Flash: Update ueber den passenden 1-MB-Loader, Datei gepackt
-ONE_MB = {"hermit-rfbridge": "hermit-loader-1m", "hermit-plug1m": "hermit-loader-1m-plug1m",
-          "hermit-sp112": "hermit-loader-1m-sp112"}
+ONE_MB = {"pagurus-rfbridge": "pagurus-loader-1m", "pagurus-plug1m": "pagurus-loader-1m-plug1m",
+          "pagurus-sp112": "pagurus-loader-1m-sp112"}
 
 ini = (ROOT / "platformio.ini").read_text()
 version = re.search(r'FW_VERSION=\\"([0-9.]+)\\"', ini).group(1)
@@ -60,9 +60,9 @@ for env, name in VARIANTS.items():
 
 # ESP32: Programm fuer OTA (update.json) und Komplettabbild fuer das erste Flashen per Kabel (ab 0x0).
 # Env -> (Name, Chip, Adresse des Bootloaders: ESP32 0x1000, ESP32-C3/-S3 0x0)
-ESP32 = {"tclac": ("hermit-tclac-esp32", "esp32", "0x1000"),
-         "midea_c3": ("hermit-midea-esp32c3", "esp32c3", "0x0"),
-         "midea_s3": ("hermit-midea-esp32s3", "esp32s3", "0x0"),
+ESP32 = {"tclac": ("pagurus-tclac-esp32", "esp32", "0x1000"),
+         "midea_c3": ("pagurus-midea-esp32c3", "esp32c3", "0x0"),
+         "midea_s3": ("pagurus-midea-esp32s3", "esp32s3", "0x0"),
          "aztouch": ("pagurus-aztouch-esp32", "esp32", "0x1000"),
          "irsend": ("pagurus-ir-esp32", "esp32", "0x1000"),
          "tuyable": ("pagurus-tuyable-esp32", "esp32", "0x1000"),
@@ -82,8 +82,8 @@ for env, (name, chip, boot) in ESP32.items():
                     "0xe000", str(boot_app0), "0x10000", str(b32 / "firmware.bin")], check=True, stdout=subprocess.DEVNULL)
 
 # Pagurus Loader – fuer den Wechsel von Tasmota; der 1-MB-Loader zusaetzlich als Zwischenstufe beim Update
-for env, name in (("loader", "hermit-loader"), ("loader_1m", "hermit-loader-1m"), ("loader_1m_plug1m", "hermit-loader-1m-plug1m"),
-                  ("loader_1m_sp112", "hermit-loader-1m-sp112")):
+for env, name in (("loader", "pagurus-loader"), ("loader_1m", "pagurus-loader-1m"), ("loader_1m_plug1m", "pagurus-loader-1m-plug1m"),
+                  ("loader_1m_sp112", "pagurus-loader-1m-sp112")):
     shutil.copy(ROOT / ".pio" / "build" / env / "firmware.bin", bindir / f"{name}.bin")
     with gzip.open(bindir / f"{name}.bin.gz", "wb", compresslevel=9) as g:
         g.write((bindir / f"{name}.bin").read_bytes())
@@ -103,16 +103,22 @@ for name, lname in ONE_MB.items():
     files[name] = {"url": f"bin/{name}.bin.gz", "sha256": hashlib.sha256(gz).hexdigest(), "size": len(gz),
                    "loader": f"bin/{lname}.bin.gz", "loader_sha256": hashlib.sha256(ldr).hexdigest()}
 
-# Uebergang: AZ-Touch hiess bis 1.19.4 hermit-aztouch-esp32 - alte Kennung zeigt auf die neue Datei
-if "pagurus-aztouch-esp32" in files:
-    files["hermit-aztouch-esp32"] = dict(files["pagurus-aztouch-esp32"])
+# Uebergang: bis 1.21 hiessen die Varianten hermit-… (AZ-Touch bis 1.19.4). Alte Firmware fragt in update.json
+# und update/<variante>.json nach ihrem alten Namen – der zeigt auf die neue Datei. Dazu bin/hermit-*.bin als
+# Kopie fuer aeltere Flash-Tools (gleicher Inhalt, kostet im Repo keinen Platz). Siehe docs/UMBENENNUNG.md.
+NEU_SEIT_PAGURUS = ("pagurus-ir-", "pagurus-tuyable-")       # gab es nie als hermit-…
+for name in [n for n in files if n.startswith("pagurus-") and not n.startswith(NEU_SEIT_PAGURUS)]:
+    files["hermit-" + name[len("pagurus-"):]] = dict(files[name])
+for f in sorted(bindir.glob("pagurus-*.bin*")):
+    if not f.name.startswith(NEU_SEIT_PAGURUS):
+        shutil.copy(f, bindir / ("hermit-" + f.name[len("pagurus-"):]))
 
 (ROOT / "update.json").write_text(json.dumps({"version": version, "files": files}, separators=(",", ":")) + "\n")
 print(f"update.json fuer Version {version} geschrieben")
 
 # Kleine update.json pro Variante: alte Firmware (bis 1.17) liest die ganze Datei in den RAM und
 # scheitert an der grossen Gesamtdatei. Adressen absolut, weil die Datei in einem Unterordner liegt.
-RAW = "https://raw.githubusercontent.com/oeltensack/pagurus-os/main/"
+RAW = "https://raw.githubusercontent.com/riffos-dev/pagurus/main/"
 udir = ROOT / "update"; udir.mkdir(exist_ok=True)
 for old in udir.glob("*.json"):
     old.unlink()
@@ -122,20 +128,20 @@ for name, f in files.items():
 
 # Pro Modell eine Zip: Firmware (+Add-on-Variante), Loader, Flash-Tool, Anleitung
 MODELS = {
-    "Shelly-1":      ["hermit-1", "hermit-1-addon"],
-    "Shelly-1PM":    ["hermit-1pm", "hermit-1pm-addon", "hermit-1pm-meter"],
-    "Shelly-Plug-S": ["hermit-plugs", "hermit-plugs-meter"],
-    "Shelly-Plug":   ["hermit-plug", "hermit-plug-meter"],
-    "Shelly-Duo":    ["hermit-duo"],
-    "Shelly-Dimmer-2": ["hermit-dimmer2"],
-    "Shelly-2.5":    ["hermit-25", "hermit-25-cover"],
-    "Sonoff-RF-Bridge": ["hermit-rfbridge"],
-    "Steckdose-1MB-ESP8285": ["hermit-plug1m"],
-    "Gosund-SP112": ["hermit-sp112"],
+    "Shelly-1":      ["pagurus-1", "pagurus-1-addon"],
+    "Shelly-1PM":    ["pagurus-1pm", "pagurus-1pm-addon", "pagurus-1pm-meter"],
+    "Shelly-Plug-S": ["pagurus-plugs", "pagurus-plugs-meter"],
+    "Shelly-Plug":   ["pagurus-plug", "pagurus-plug-meter"],
+    "Shelly-Duo":    ["pagurus-duo"],
+    "Shelly-Dimmer-2": ["pagurus-dimmer2"],
+    "Shelly-2.5":    ["pagurus-25", "pagurus-25-cover"],
+    "Sonoff-RF-Bridge": ["pagurus-rfbridge"],
+    "Steckdose-1MB-ESP8285": ["pagurus-plug1m"],
+    "Gosund-SP112": ["pagurus-sp112"],
 }
-EXTRA = {"Klima-TCL-ESP32": ["hermit-tclac-esp32.bin", "hermit-tclac-esp32-factory.bin"],
-         "Klima-Midea-ESP32-C3": ["hermit-midea-esp32c3.bin", "hermit-midea-esp32c3-factory.bin"],
-         "Klima-Midea-ESP32-S3": ["hermit-midea-esp32s3.bin", "hermit-midea-esp32s3-factory.bin"],
+EXTRA = {"Klima-TCL-ESP32": ["pagurus-tclac-esp32.bin", "pagurus-tclac-esp32-factory.bin"],
+         "Klima-Midea-ESP32-C3": ["pagurus-midea-esp32c3.bin", "pagurus-midea-esp32c3-factory.bin"],
+         "Klima-Midea-ESP32-S3": ["pagurus-midea-esp32s3.bin", "pagurus-midea-esp32s3-factory.bin"],
          "Heizungsanzeige-AZ-Touch": ["pagurus-aztouch-esp32.bin", "pagurus-aztouch-esp32-factory.bin"],
          "IR-Sender-ESP32": ["pagurus-ir-esp32.bin", "pagurus-ir-esp32-factory.bin"],
          "Tuya-BLE-Gateway-ESP32": ["pagurus-tuyable-esp32.bin", "pagurus-tuyable-esp32-factory.bin"],
@@ -151,7 +157,7 @@ for model, names in MODELS.items():
         for n in names:
             z.write(bindir / f"{n}.bin", f"{top}/bin/{n}.bin")
             z.write(bindir / f"{n}.bin.gz", f"{top}/bin/{n}.bin.gz")
-        ld = next((ONE_MB[n] for n in names if n in ONE_MB), "hermit-loader")
+        ld = next((ONE_MB[n] for n in names if n in ONE_MB), "pagurus-loader")
         z.write(bindir / f"{ld}.bin.gz", f"{top}/bin/{ld}.bin.gz")
         z.write(ROOT / "tools" / "pagurus_flash.py", f"{top}/tools/pagurus_flash.py")
         z.write(ROOT / "tools" / "pagurus_flash_gui.py", f"{top}/tools/pagurus_flash_gui.py")

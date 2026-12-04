@@ -3,7 +3,7 @@
 // Pagurus Loader – kleine Zwischen-Firmware fuer den Wechsel Tasmota -> Pagurus OS.
 // Tasmota akzeptiert sie wegen ihrer Groesse direkt (aehnlich tasmota-minimal). Danach:
 //   - WLAN: im ESP gespeicherte Daten, dann die aus den Tasmota-Einstellungen, sonst Access-Point
-//     hermit-loader-xxxxxx (192.168.33.1)
+//     pagurus-loader-xxxxxx (192.168.33.1)
 //   - Pagurus-OS-.bin im Browser hochladen
 //   - WLAN-Daten bleiben im WLAN-Speicher des ESP; Pagurus OS uebernimmt sie beim ersten Start
 // Die Relais-Pins werden nicht angesteuert (bleiben aus).
@@ -12,7 +12,7 @@
 //   - Kommt der Loader von Pagurus OS (Update), steht im RTC-Speicher, welche Datei er laden soll.
 //   - Kommt er von Tasmota, holt er LOADER_VARIANT aus der update.json im Netz.
 //   Beides automatisch, sobald WLAN steht; schlaegt es fehl, bleibt die Seite zum Hochladen.
-#ifdef HERMIT_LOADER
+#ifdef PAGURUS_LOADER
 
 #include <Arduino.h>
 #include <ESP8266WiFi.h>
@@ -25,9 +25,9 @@
 #include <WiFiClientSecureBearSSL.h>
 #include "upd_handoff.h"
 #ifndef LOADER_VARIANT
-#define LOADER_VARIANT "hermit-rfbridge"
+#define LOADER_VARIANT "pagurus-rfbridge"
 #endif
-#define LOADER_UPD_URL "https://raw.githubusercontent.com/oeltensack/pagurus-os/main/update.json"
+#define LOADER_UPD_URL "https://raw.githubusercontent.com/riffos-dev/pagurus/main/update.json"
 uint32_t autoAt = 0;
 bool autoFromRtc = false, busy = false;
 UpdHandoff ho;
@@ -101,7 +101,7 @@ void page() {
     "<input type=file name=f accept=.bin,.gz><button>Hochladen &amp; flashen</button></form>");
   if (sta) h += F("<form class=c method=post action=/auto><b>Aus dem Internet</b><br><small>Neueste Version laut update.json</small><br><button>Jetzt installieren</button></form>");
 #else
-    "<b>Pagurus OS hochladen</b><br><small>hermit-1.bin, hermit-1pm.bin oder die -addon-Variante (nicht .gz)</small>"
+    "<b>Pagurus OS hochladen</b><br><small>pagurus-1.bin, pagurus-1pm.bin oder die -addon-Variante (nicht .gz)</small>"
     "<input type=file name=f accept=.bin><button>Hochladen &amp; flashen</button></form>");
 #endif
   h += F("<form class=c method=post action=/wifi><b>WLAN einrichten</b><br><small>Pagurus OS &uuml;bernimmt diese Daten beim ersten Start.</small><br>SSID<input name=s value='");
@@ -121,7 +121,7 @@ bool openUrl(HTTPClient& http, std::unique_ptr<WiFiClient>& cl, const String& ur
   } else cl.reset(new WiFiClient());
   http.setTimeout(15000);
   http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
-  http.setUserAgent("HermitLoader");
+  http.setUserAgent("PagurusLoader");
   return http.begin(*cl, url);
 }
 
@@ -202,7 +202,7 @@ void setup() {
   pinMode(LOADER_LED, OUTPUT); ledSet(true);
 #endif
   char b[7]; snprintf(b, sizeof b, "%06x", ESP.getChipId());
-  devId = String("hermit-loader-") + b;
+  devId = String("pagurus-loader-") + b;
   WiFi.persistent(true);              // Zugangsdaten im WLAN-Speicher des ESP ablegen
   WiFi.mode(WIFI_STA);
   WiFi.hostname(devId);

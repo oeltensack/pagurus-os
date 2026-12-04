@@ -4,8 +4,8 @@
 // Pinbelegung der Shelly-Gen1-Geraete (entspricht den Tasmota-Templates)
 
 #if defined(DEVICE_SHELLY1PM)
-  #define DEV_PREFIX   "hermit-1pm"
-  #define DEV_MODEL    "HERMIT-1PM"
+  #define DEV_PREFIX   "pagurus-1pm"
+  #define DEV_MODEL    "PAGURUS-1PM"
   #define DEV_APP      "Gen1PM"
   #define GEN1_TYPE    "SHSW-PM"
   #define PIN_RELAY    15
@@ -19,8 +19,8 @@
   #define HAS_LED      1
 #elif defined(DEVICE_PLUGS)
   // Shelly Plug S (Gen1), Tasmota-Template {"NAME":"Shelly Plug S","GPIO":[320,1,576,1,1,2720,0,0,2624,32,2656,224,1,4736]}
-  #define DEV_PREFIX   "hermit-plugs"
-  #define DEV_MODEL    "HERMIT-PLUGS"
+  #define DEV_PREFIX   "pagurus-plugs"
+  #define DEV_MODEL    "PAGURUS-PLUGS"
   #define DEV_APP      "PlugS"
   #define GEN1_TYPE    "SHPLG-S"
   #define PIN_RELAY    15
@@ -44,8 +44,8 @@
 #elif defined(DEVICE_PLUG)
   // Shelly Plug (Gen1, EU, 16 A, SHPLG-1 / SHPLG2-1), Tasmota-Template
   // {"NAME":"Shelly Plug EU","GPIO":[0,0,0,0,224,2688,0,0,96,288,289,0,290,0],"FLAG":0,"BASE":18}
-  #define DEV_PREFIX   "hermit-plug"
-  #define DEV_MODEL    "HERMIT-PLUG"
+  #define DEV_PREFIX   "pagurus-plug"
+  #define DEV_MODEL    "PAGURUS-PLUG"
   #define DEV_APP      "Plug"
   #define GEN1_TYPE    "SHPLG-1"
   #define PIN_RELAY    4
@@ -67,8 +67,8 @@
 #elif defined(DEVICE_DUO)
   // Shelly Duo (E27 / GU10), Gen1 SHBDUO-1: weisses Licht, Helligkeit + Farbtemperatur 2700-6500 K
   // Zwei Weisskanaele (wie ESPHome "cwww"): GPIO5 kalt, GPIO4 warm
-  #define DEV_PREFIX   "hermit-duo"
-  #define DEV_MODEL    "HERMIT-DUO"
+  #define DEV_PREFIX   "pagurus-duo"
+  #define DEV_MODEL    "PAGURUS-DUO"
   #define DEV_APP      "Duo"
   #define GEN1_TYPE    "SHBDUO-1"
   #define PIN_PWM_COLD 5      // Kaltweiss-Kanal (am Geraet gemessen)
@@ -84,8 +84,8 @@
 #elif defined(DEVICE_RFBRIDGE)
   // Sonoff RF Bridge 433 (R2): ESP8285 mit 1 MB Flash + EFM8BB1 (Portisch- oder Original-Firmware)
   // UART0 (GPIO1/3, 19200 Baud) gehoert dem EFM8 – keine Debug-Ausgaben ueber Serial!
-  #define DEV_PREFIX   "hermit-rfbridge"
-  #define DEV_MODEL    "HERMIT-RFBRIDGE"
+  #define DEV_PREFIX   "pagurus-rfbridge"
+  #define DEV_MODEL    "PAGURUS-RFBRIDGE"
   #define DEV_APP      "RFBridge"
   #define GEN1_TYPE    "RFBRIDGE"
   #define HAS_RF       1
@@ -103,8 +103,8 @@
   // Shelly Dimmer 2 (SHDM-2): ESP8266 + STM32-Koprozessor (Phasenan-/abschnitt, Leistungsmessung).
   // Tasmota-Template {"NAME":"Shelly Dimmer 2","GPIO":[0,3200,0,3232,5568,5600,0,0,193,0,192,0,320,4736]}
   // UART0 (GPIO1/3, 115200) gehoert dem STM32 – keine Debug-Ausgaben ueber Serial!
-  #define DEV_PREFIX   "hermit-dimmer2"
-  #define DEV_MODEL    "HERMIT-DIMMER2"
+  #define DEV_PREFIX   "pagurus-dimmer2"
+  #define DEV_MODEL    "PAGURUS-DIMMER2"
   #define DEV_APP      "Dimmer2"
   #define GEN1_TYPE    "SHDM-2"
   #define HAS_DIM      1
@@ -127,8 +127,8 @@
 #elif defined(DEVICE_SHELLY25)
   // Shelly 2.5 (SHSW-25): zwei Relais, zwei Eingaenge, ADE7953 an I2C, NTC
   // Tasmota-Template {"NAME":"Shelly 2.5","GPIO":[320,0,32,0,224,193,0,0,640,192,608,225,3456,4736]}
-  #define DEV_PREFIX   "hermit-25"
-  #define DEV_MODEL    "HERMIT-25"
+  #define DEV_PREFIX   "pagurus-25"
+  #define DEV_MODEL    "PAGURUS-25"
   #define DEV_APP      "Shelly25"
   #define GEN1_TYPE    "SHSW-25"
   #define NCH          2
@@ -152,8 +152,8 @@
     #define IS_COVER   1
   #endif
 #elif defined(DEVICE_SHELLY1)
-  #define DEV_PREFIX   "hermit-1"
-  #define DEV_MODEL    "HERMIT-1"
+  #define DEV_PREFIX   "pagurus-1"
+  #define DEV_MODEL    "PAGURUS-1"
   #define DEV_APP      "Gen1Relay"
   #define GEN1_TYPE    "SHSW-1"
   #define PIN_RELAY    4
@@ -166,8 +166,8 @@
   // Einfache WLAN-Steckdose mit ESP8285 (1 MB), Touch-Taste, ohne Leistungsmessung (z. B. „RowiSteckdose“)
   // Belegung aus der ESPHome-Konfiguration: Relais GPIO12, Taste GPIO13 (Pull-up, gedrueckt = LOW),
   // gruene LED GPIO4 (Relais), rote LED GPIO5 (WLAN), beide invertiert
-  #define DEV_PREFIX   "hermit-plug1m"
-  #define DEV_MODEL    "HERMIT-PLUG1M"
+  #define DEV_PREFIX   "pagurus-plug1m"
+  #define DEV_MODEL    "PAGURUS-PLUG1M"
   #define DEV_APP      "Plug1M"
   #define GEN1_TYPE    "PLUG1M"
   #define FLASH_1M     1
@@ -189,8 +189,8 @@
   // Tasmota-Template {"NAME":"Gosund 112v3.4","GPIO":[56,0,57,0,132,134,0,0,131,30,21,0,0],"FLAG":4,"BASE":18}
   // GPIO14 = Relais Steckdose (switch:0), GPIO13 = Relais USB (switch:1, invertiert),
   // GPIO0 rote LED (Relais), GPIO2 blaue LED (WLAN), beide invertiert; Taste am ADC (A0)
-  #define DEV_PREFIX   "hermit-sp112"
-  #define DEV_MODEL    "HERMIT-SP112"
+  #define DEV_PREFIX   "pagurus-sp112"
+  #define DEV_MODEL    "PAGURUS-SP112"
   #define DEV_APP      "SP112"
   #define LITE         1      // abgespeckt: keine Aktionen (Webhooks), kein Alexa – alles kommt aus der Cloud
   #define GEN1_TYPE    "SP112"
@@ -271,7 +271,7 @@
   #define DEV_MODEL_STR  DEV_MODEL
   #define DEV_VARIANT    DEV_PREFIX
 #endif
-// DEV_VARIANT = Schluessel in update.json und Name der .bin (z. B. hermit-1pm-addon)
+// DEV_VARIANT = Schluessel in update.json und Name der .bin (z. B. pagurus-1pm-addon)
 
 // Standardwerte fuer Geraete ohne eigene Vorgabe
 #ifndef LED_ON_LEVEL
