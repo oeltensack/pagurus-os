@@ -3,7 +3,7 @@
 """Frisch geflashte Pagurus-Geraete finden und mit einem Klick einbinden („Adopt“).
 
 Suche: /shelly auf allen Adressen der eingestellten Netze (Standard 192.168.3.0/24), im Hintergrund alle
-10 Minuten und auf Knopfdruck. Pagurus erkennt man an der ID hermit-<variante>-<mac> bzw. an fw_id.
+10 Minuten und auf Knopfdruck. Pagurus erkennt man an der ID pagurus-/hermit-<variante>-<mac> bzw. an fw_id.
 Einbinden: MQTT auf den Broker der Cloud (Benutzer/Passwort aus der .env, Prefix = Geraete-ID), Name,
 Raum, Alexa (bei Tuer/Schloss aus), optional Taster-Modus, Grundeinstellungen von einer Vorlage
 (Zeitzone, Zeitserver, LED, Auto-Update). Danach meldet sich das Geraet von selbst per MQTT.
@@ -100,7 +100,7 @@ def rpc(ip, method, params=None, password="", timeout=6):
 def is_pagurus(sh):
     did = str(sh.get("id") or "")
     fw = str(sh.get("fw_id") or "")
-    return did.startswith("hermit-") or fw.startswith(("hermit-os", "pagurus-os")) or fw.endswith("-pagurus")
+    return did.startswith(("pagurus-", "hermit-")) or fw.startswith(("hermit-os", "pagurus-os")) or fw.endswith("-pagurus")
 
 
 def family(sh):
@@ -212,7 +212,7 @@ def loop():
 
 
 def start():
-    for r in q("SELECT id FROM devices WHERE id LIKE 'hermit-%'"):
+    for r in q("SELECT id FROM devices WHERE id LIKE 'hermit-%' OR id LIKE 'pagurus-%'"):
         STATE["notified"].add(r["id"])           # bekannte Geraete nie als neu melden
     threading.Thread(target=loop, daemon=True).start()
 

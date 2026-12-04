@@ -4,10 +4,10 @@
 // Pagurus Matter-Bridge: meldet die Geraete der Pagurus Cloud als eine Matter-Bridge an (Alexa, Google Home,
 // Apple Home, Home Assistant). Laeuft neben der Cloud mit Host-Netz (mDNS, IPv6) und spricht mit ihr nur ueber MQTT:
 //
-//   hermit-cloud/matter/devices  (Cloud -> Bridge, retained)  {enabled, devices:[{key, type, name, room, online, ...}]}
-//   hermit-cloud/matter/cmd      (Bridge -> Cloud)            {key, on | level | pos | cover}
-//   hermit-cloud/matter/bridge   (Bridge -> Cloud, retained)  Zustand, QR-/Kopplungscode, verbundene Systeme
-//   hermit-cloud/matter/ctl      (Cloud -> Bridge)            {action: "pair" | "reset"}
+//   pagurus-cloud/matter/devices  (Cloud -> Bridge, retained)  {enabled, devices:[{key, type, name, room, online, ...}]}
+//   pagurus-cloud/matter/cmd      (Bridge -> Cloud)            {key, on | level | pos | cover}
+//   pagurus-cloud/matter/bridge   (Bridge -> Cloud, retained)  Zustand, QR-/Kopplungscode, verbundene Systeme
+//   pagurus-cloud/matter/ctl      (Cloud -> Bridge)            {action: "pair" | "reset"}
 //
 // Typen: plug (Steckdose), light (Licht an/aus), dimmer (dimmbares Licht), cover (Rollladen), temp, hum (Fuehler).
 import { Endpoint, Environment, ServerNode, VendorId } from "@matter/main";
@@ -29,7 +29,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 const VERSION = JSON.parse(readFileSync(new URL("./package.json", import.meta.url))).version;
 const DATA = process.env.DATA_DIR || "/data";
 const PORT = Number(process.env.MATTER_PORT || 5540);
-const T = "hermit-cloud/matter";
+const T = "pagurus-cloud/matter";   // bis Cloud 1.37: hermit-cloud/matter
 const log = (...a) => console.log(new Date().toISOString().slice(0, 19), ...a);
 
 // ---------- feste Kennung, Kopplungscode ----------

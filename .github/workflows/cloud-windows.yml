@@ -89,7 +89,7 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP "inst-test"
           $p = Start-Process "cloud/windows/dist/pagurus-cloud-setup-$v.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$dir" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Setup Exitcode $($p.ExitCode)" }
-          foreach ($f in "python\python.exe","mosquitto\mosquitto.exe","app\hermit_cloud.py","start.py","Pagurus Cloud starten.cmd") {
+          foreach ($f in "python\python.exe","mosquitto\mosquitto.exe","app\pagurus_cloud.py","start.py","Pagurus Cloud starten.cmd") {
             if (-not (Test-Path (Join-Path $dir $f))) { throw "fehlt nach Installation: $f" }
           }
           & "$dir\python\python.exe" -c "import sys; sys.path.insert(0, r'$dir\app'); import fastapi, uvicorn, paho.mqtt, PIL, segno, zoneinfo; zoneinfo.ZoneInfo('Europe/Berlin'); print('Pakete ok')"

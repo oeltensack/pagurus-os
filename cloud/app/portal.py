@@ -129,7 +129,7 @@ def _run(c):
 def _relay_one(url, tok, r):
     """Vom Portal durchgereichte Anfrage (App unterwegs) an die eigene Schnittstelle stellen."""
     import base64
-    import hermit_cloud
+    import pagurus_cloud
     path = str(r.get("path") or "/")
     out = {"id": r["id"], "status": 502, "ctype": "text/plain", "body": ""}
     if not path.startswith("/") or path.startswith("//"):
@@ -139,7 +139,7 @@ def _relay_one(url, tok, r):
         req = urllib.request.Request(f"http://127.0.0.1:{PORT}{path}", method=r.get("method") or "GET",
                                      data=body.encode() if body else None,
                                      headers={"Content-Type": r.get("ctype") or "application/json",
-                                              "X-Pagurus-Internal": hermit_cloud.INTERNAL_KEY,
+                                              "X-Pagurus-Internal": pagurus_cloud.INTERNAL_KEY,
                                               "X-Pagurus-Role": r.get("role") or "viewer"})
         try:
             with urllib.request.urlopen(req, timeout=60) as resp:
