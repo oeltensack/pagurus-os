@@ -33,6 +33,8 @@ NOSID = "0" * 16
 _sid = {"sid": None}
 _lock = threading.Lock()
 _wake = threading.Event()
+_pending = {}               # dev -> (Feld, Wert, Zeit): gerade geschaltet, Box meldet noch den alten Stand
+HOLD_S = 20
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}),          # Box im LAN, nie ueber Proxy
                                       urllib.request.HTTPSHandler(context=ssl._create_unverified_context()))
 
@@ -240,6 +242,13 @@ def _device(el, c):
     r = q("SELECT status FROM devices WHERE id=?", (dev,), one=True)
     old = json.loads(r["status"] or "{}")
     st = _status(el, comp)
+    p = _pending.get(dev)
+    if p:                                       # DECT braucht ein paar Sekunden (txbusy): alten Stand nicht zurueckschreiben
+        k, v, ts = p
+        if st.get(k) == v or time.time() - ts > HOLD_S:
+            _pending.pop(dev, None)
+        elif k in st:
+            st[k] = v
     bus.set_status(dev, comp, st, merge=True)
     if comp in ("thermostat:0", "fsensor:0"):
         if "temperature" in st:
@@ -316,22 +325,27 @@ def switch(dev, on=None, brightness=None):
     if comp == "switch:0":
         if st.get("fritz_lock"):
             raise RuntimeError(f"{dev_name(dev)}: in der FRITZ!Box gegen Schalten gesperrt")
-        res = cmd("setswitchtoggle" if on is None else "setswitchon" if on else "setswitchoff", ain)
-        if res in ("0", "1"):
-            bus.set_status(dev, comp, {"output": res == "1"}, merge=True)
+        if on is None:
+            on = not st.get("output")
+        cmd("setswitchon" if on else "setswitchoff", ain)
+        _hold(dev, "output", on)
+        bus.set_status(dev, comp, {"output": on}, merge=True)
     elif comp == "light:0":
         if brightness is not None:
             b = max(0, min(100, int(round(float(brightness)))))
             if b == 0:
                 cmd("setsimpleonoff", ain, onoff=0)
+                _hold(dev, "output", False)
                 bus.set_status(dev, comp, {"output": False}, merge=True)
             else:
                 cmd("setlevelpercentage", ain, level=b)
                 cmd("setsimpleonoff", ain, onoff=1)
+                _hold(dev, "output", True)
                 bus.set_status(dev, comp, {"output": True, "brightness": b}, merge=True)
         else:
             on = (not st.get("output")) if on is None else bool(on)
             cmd("setsimpleonoff", ain, onoff=1 if on else 0)
+            _hold(dev, "output", on)
             bus.set_status(dev, comp, {"output": on}, merge=True)
     elif comp == "thermostat:0":
         on = (not st.get("output")) if on is None else bool(on)
@@ -340,11 +354,16 @@ def switch(dev, on=None, brightness=None):
             set_target(dev, k if k else None)
         else:
             cmd("sethkrtsoll", ain, param=253)
+            _hold(dev, "output", False)
             bus.set_status(dev, comp, {"output": False, "target_C": None}, merge=True)
     else:
         raise RuntimeError(f"{dev_name(dev)}: Fühler – nicht schaltbar")
     _wake.set()
     return {"ok": True}
+
+
+def _hold(dev, key, val):
+    _pending[dev] = (key, val, time.time())
 
 
 def set_target(dev, target_C=None):
@@ -355,10 +374,12 @@ def set_target(dev, target_C=None):
         raise RuntimeError(f"{dev_name(dev)} ist kein Heizkörperregler")
     if target_C is None:
         cmd("sethkrtsoll", ain, param=254)
+        _hold(dev, "output", True)
         bus.set_status(dev, comp, {"output": True, "target_C": None}, merge=True)
     else:
         v = max(16, min(56, int(round(float(target_C) * 2))))
         cmd("sethkrtsoll", ain, param=v)
+        _hold(dev, "target_C", v / 2)
         bus.set_status(dev, comp, {"output": True, "target_C": v / 2}, merge=True)
     _wake.set()
     return {"ok": True}

@@ -1,5 +1,11 @@
 # Änderungen
 
+## Pagurus Cloud 1.40.1
+- FRITZ!DECT: Nach dem Schalten meldet die FRITZ!Box per DECT einige Sekunden lang noch den alten Zustand. Die Cloud
+  übernahm diesen und zeigte (auch in Matter/Alexa) wieder „an“, obwohl gerade ausgeschaltet wurde. Der geschaltete
+  Zustand gilt jetzt, bis die Box ihn bestätigt (höchstens 20 s). Umschalten nutzt den bekannten Zustand statt
+  `setswitchtoggle`.
+
 ## Pagurus Cloud 1.40.0
 - **FRITZ!DECT über die FRITZ!Box:** Unter *Einstellungen → Geräte* Adresse, Benutzer (Recht „Smart Home“) und
   Kennwort eintragen. Steckdosen (DECT 200/210) schalten mit Leistung und Energie, Heizkörperregler
