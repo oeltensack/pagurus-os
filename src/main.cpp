@@ -1667,8 +1667,14 @@ String resolveUrl(const String& base, const String& rel) {
 }
 
 // Oeffnet HTTP(S)-Verbindung; Client muss bis http.end() leben
+void tlsFreeRam();
 bool updOpen(HTTPClient& http, std::unique_ptr<WiFiClient>& cl, const String& url) {
   if (url.startsWith("https://")) {
+    // TLS braucht ca. 27 KB Heap (16 KB Empfangspuffer, Kontext, 6 KB BearSSL-Stack). Beim Dimmer 2 reichte das
+    // nicht – eine fehlgeschlagene Reservierung endete in einem Absturz (StoreProhibited). Darum vorher MQTT
+    // trennen (Puffer + TCP) und abbrechen statt abstuerzen, wenn es trotzdem nicht reicht.
+    tlsFreeRam();
+    if (ESP.getFreeHeap() < 27000 || ESP.getMaxFreeBlockSize() < 17500) return false;
     auto* sc = new BearSSL::WiFiClientSecure();
     sc->setInsecure();            // Zertifikat wird nicht geprueft – Integritaet ueber SHA-256
     sc->setBufferSizes(16384, 512);
@@ -1695,7 +1701,7 @@ bool updCheck() {
   JsonDocument d;
   for (int attempt = 1; ; attempt++) {
     HTTPClient http; std::unique_ptr<WiFiClient> cl;
-    if (!updOpen(http, cl, cfg.updUrl)) { updLastErr = "URL ungültig"; return false; }
+    if (!updOpen(http, cl, cfg.updUrl)) { updLastErr = "URL ungültig oder zu wenig RAM für HTTPS"; return false; }
     http.useHTTP10(true);                       // kein Chunked-Encoding im Datenstrom
     int code = http.GET();
     if (code == 200) {
@@ -1770,7 +1776,7 @@ String updInstall(const String& url, const String& sha) {
 String updFlash(const String& url, const String& sha) {
   updState = "downloading";
   HTTPClient http; std::unique_ptr<WiFiClient> cl;
-  if (!updOpen(http, cl, url)) { updState = "idle"; return "URL ungültig"; }
+  if (!updOpen(http, cl, url)) { updState = "idle"; return "URL ungültig oder zu wenig RAM für HTTPS"; }
   int code = http.GET();
   if (code != 200) { http.end(); updState = "idle"; return "Download: HTTP " + String(code); }
   int len = http.getSize();
@@ -2181,6 +2187,12 @@ String applyHook(Hook& h, JsonVariantConst p) {
 WiFiClient mqNet;
 PubSubClient mq(mqNet);
 uint32_t mqNextTry = 0, mqLastStatus = 0, mqBackoff = 5000;
+void tlsFreeRam() {
+  if (mq.connected()) mq.disconnect();
+  mqNet.stop();
+  mq.setBufferSize(16);                     // wird beim Wiederverbinden wieder auf 2048 gesetzt
+  mqNextTry = millis() + 15000;
+}
 bool mqDirty = false;
 
 String mqPre() { return cfg.mqPrefix.length() ? cfg.mqPrefix : devId; }
