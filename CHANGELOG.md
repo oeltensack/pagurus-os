@@ -1,5 +1,12 @@
 # Änderungen
 
+## Pagurus Cloud 1.39.1
+- Erkennung: **„+ Aktion festlegen“** direkt bei jeder Person, jedem QR-Code und Kennzeichen sowie für unbekannte
+  Gesichter/Codes/Kennzeichen (*Kameras → Erkennung*). Öffnet eine fertig ausgefüllte Regel (Kamera + Ereignis),
+  nur noch das Ziel wählen, z. B. Türfalle einschalten. Vorhandene Regeln stehen daneben und lassen sich anklicken.
+- Regel-Dialog: Bei einer Kamera schlägt das Feld *Ereignis* die passenden Ereignisse vor (`face.<person>`, `qr.…`,
+  `plate.…`, `motion` …). Hilfetext unter *Ereignis* nutzt wieder die volle Breite.
+
 ## Pagurus Cloud 1.39.0
 - Neu: **Erkennung in Kamerabildern**, lokal in der Cloud, nur CPU (`app/vision.py`, *Kameras → Erkennung*):
   - **Gesichter** (OpenCV YuNet + SFace): Personen mit Fotos einlernen (Hochladen, Kamerabild oder unbekanntes
