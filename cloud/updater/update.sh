@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Pagurus Cloud Updater: wartet auf data/update.request (von der Cloud-App angelegt),
 # holt den neuen Stand von GitHub und baut die Container neu.
-CLOUD="${HERMIT_CLOUD_DIR:?HERMIT_CLOUD_DIR fehlt}"
+CLOUD="${PAGURUS_CLOUD_DIR:-$HERMIT_CLOUD_DIR}"             # HERMIT_CLOUD_DIR: Updater-Container von vor 1.38
+[ -n "$CLOUD" ] || { echo "PAGURUS_CLOUD_DIR fehlt"; sleep 3600; exit 1; }
 # Uhrzeiten im Protokoll in deutscher Zeit. POSIX-Regel statt Europe/Berlin: funktioniert auch ohne tzdata
 # im Updater-Image (busybox date). NUR fuer date setzen – nicht exportieren: docker compose wuerde TZ sonst an die
 # Cloud weitergeben (TZ: ${TZ:-Europe/Berlin}), und die erwartet einen Zonennamen.
@@ -11,7 +12,7 @@ case "$TZ" in CET-1CEST*) unset TZ ;; esac          # falls von einer aelteren F
 now() { TZ="$LOCAL_TZ" date "$@"; }
 REPO="$(dirname "$CLOUD")"
 DATA="$CLOUD/data"
-SRC_TGZ="https://codeload.github.com/oeltensack/pagurus-os/tar.gz/refs/heads/main"
+SRC_TGZ="https://codeload.github.com/riffos-dev/pagurus/tar.gz/refs/heads/main"
 mkdir -p "$DATA"
 [ -f "$CLOUD/docker-compose.yml" ] || { echo "Falscher Pfad $CLOUD – docker compose im Ordner cloud/ starten"; sleep 3600; exit 1; }
 
@@ -41,22 +42,25 @@ do_update() {
 # Waechter: laeuft die Cloud nicht (beendet) oder antwortet sie 4 min lang nicht, wird sie wieder gestartet.
 # Protokoll in data/watchdog.log (die letzten 200 Zeilen).
 WD_N=0; WD_FAIL=0
+# Container eines Dienstes ueber das Compose-Label – unabhaengig vom Namen (bis 1.37 hermit-…, jetzt pagurus-…)
+svc() { docker ps -aq --filter "label=com.docker.compose.service=$1" | head -n1; }
 watchdog() {
   WD_N=$((WD_N + 1)); [ $((WD_N % 4)) -eq 0 ] || return 0      # etwa jede Minute
-  st="$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}} {{.State.FinishedAt}}' hermit-cloud 2>/dev/null)"
+  CID="$(svc cloud)"
+  st="$([ -n "$CID" ] && docker inspect -f '{{.State.Status}} {{.State.ExitCode}} {{.State.FinishedAt}}' "$CID" 2>/dev/null)"
   case "$st" in
     running*)
       if wget -q -T 10 -O /dev/null "http://cloud:8080/api/info/public" 2>/dev/null; then WD_FAIL=0; return 0; fi
       WD_FAIL=$((WD_FAIL + 1))
       [ "$WD_FAIL" -ge 4 ] || return 0
       wd_log "Cloud antwortet seit 4 min nicht – Neustart"
-      docker logs --tail 40 hermit-cloud >> "$DATA/watchdog.log" 2>&1
-      docker restart hermit-cloud >/dev/null 2>&1; WD_FAIL=0 ;;
+      docker logs --tail 40 "$CID" >> "$DATA/watchdog.log" 2>&1
+      docker restart "$CID" >/dev/null 2>&1; WD_FAIL=0 ;;
     "")
       wd_log "Cloud-Container fehlt – starte"; (cd "$CLOUD" && docker compose up -d mosquitto cloud) >> "$DATA/watchdog.log" 2>&1 ;;
     *)
       wd_log "Cloud-Container nicht aktiv ($st) – starte"
-      docker logs --tail 40 hermit-cloud >> "$DATA/watchdog.log" 2>&1
+      docker logs --tail 40 "$CID" >> "$DATA/watchdog.log" 2>&1
       (cd "$CLOUD" && docker compose up -d mosquitto cloud) >> "$DATA/watchdog.log" 2>&1 ;;
   esac
 }

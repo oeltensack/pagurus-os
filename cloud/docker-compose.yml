@@ -3,9 +3,9 @@
 services:
   mosquitto:
     image: eclipse-mosquitto:2
-    container_name: hermit-mosquitto
+    container_name: pagurus-mosquitto
     restart: unless-stopped
-    entrypoint: ["/bin/sh", "/hermit/entrypoint.sh"]
+    entrypoint: ["/bin/sh", "/pagurus/entrypoint.sh"]
     environment:
       MQTT_USER: ${MQTT_USER:-}
       MQTT_PASS: ${MQTT_PASS:-}
@@ -14,13 +14,13 @@ services:
     ports:
       - "1883:1883"
     volumes:
-      - ./mosquitto:/hermit:ro
+      - ./mosquitto:/pagurus:ro
       - mosquitto-data:/mosquitto/data
 
   cloud:
     build: ./app
-    image: hermit-cloud:latest
-    container_name: hermit-cloud
+    image: pagurus-cloud:latest
+    container_name: pagurus-cloud
     restart: unless-stopped
     depends_on: [mosquitto]
     environment:
@@ -44,8 +44,8 @@ services:
   # Mehrere Netzwerkkarten: MATTER_INTERFACE=eth1 in der .env. Kopplungscode: Cloud → Einstellungen → Matter.
   matter:
     build: ./matter
-    image: hermit-matter:latest
-    container_name: hermit-matter
+    image: pagurus-matter:latest
+    container_name: pagurus-matter
     restart: unless-stopped
     depends_on: [mosquitto]
     network_mode: host
@@ -66,7 +66,7 @@ services:
   # diesen Server hinzufuegen.
   ntfy:
     image: binwiederhier/ntfy
-    container_name: hermit-ntfy
+    container_name: pagurus-ntfy
     profiles: ["ntfy"]
     restart: unless-stopped
     command: serve
@@ -82,12 +82,12 @@ services:
   # und von Hand aktualisieren (git pull && docker compose up -d --build).
   updater:
     build: ./updater
-    image: hermit-cloud-updater:latest
-    container_name: hermit-cloud-updater
+    image: pagurus-cloud-updater:latest
+    container_name: pagurus-cloud-updater
     restart: unless-stopped
     command: ["sh", "${PWD}/updater/update.sh"]
     environment:
-      HERMIT_CLOUD_DIR: ${PWD}
+      PAGURUS_CLOUD_DIR: ${PWD}
       TZ: ${TZ:-Europe/Berlin}
     working_dir: ${PWD}
     volumes:

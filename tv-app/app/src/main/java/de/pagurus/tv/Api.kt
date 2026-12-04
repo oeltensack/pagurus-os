@@ -169,7 +169,7 @@ class Alert(j: JSONObject) {
 /** Text der Cloud-Regel, an dem die Apps das Klingeln erkennen. */
 const val BELL_MARK = "Es klingelt"
 
-/** Eine Zeile aus /api/devices (dev_row in hermit_cloud.py). */
+/** Eine Zeile aus /api/devices (dev_row in pagurus_cloud.py). */
 class Device(val j: JSONObject) {
     val id: String = j.optString("id")
     val name: String = j.optString("name").ifEmpty { id }

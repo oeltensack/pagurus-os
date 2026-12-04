@@ -24,7 +24,8 @@ MQTT_HOST = os.environ.get("MQTT_HOST", "mosquitto")
 MQTT_PORT = int(os.environ.get("MQTT_PORT", "1883"))
 MQTT_USER = os.environ.get("MQTT_USER", "")
 MQTT_PASS = os.environ.get("MQTT_PASS", "")
-SRC = "hermit-cloud"
+SRC = "pagurus-cloud"
+OLD_SRC = "hermit-cloud"                 # bis Cloud 1.37 – Antworten/Matter-Bridge mit altem Namen weiter annehmen
 MAIN_COMPS = ("switch:", "cct:", "light:", "cover:", "climate:", "pm1:", "fan:")   # fan: Deckenventilator (Pagurus IR)
 METER_COMPS = ("pm1:",)                   # reine Messgeraete (Plus PM Mini, Mini PM G3): kein Schalten
 
@@ -141,7 +142,8 @@ class Bus:
         if self.connected:
             c.subscribe([("+/online", 0), ("+/info", 0), ("+/status/+", 0), ("+/events/rpc", 0),
                          (f"{SRC}/rpc", 0), ("shellies/+/sensor/+", 0), ("shellies/announce", 0),
-                         ("nuki/+/+", 0), (f"{SRC}/matter/bridge", 0), (f"{SRC}/matter/cmd", 0)])
+                         ("nuki/+/+", 0), (f"{SRC}/matter/bridge", 0), (f"{SRC}/matter/cmd", 0),
+                         (f"{OLD_SRC}/rpc", 0), (f"{OLD_SRC}/matter/bridge", 0), (f"{OLD_SRC}/matter/cmd", 0)])
 
     def on_message(self, c, userdata, msg):
         try:
@@ -152,14 +154,14 @@ class Bus:
     def handle(self, topic, payload, retained=False):
         # Gespeicherte (retained) Nachrichten liefert der Broker beim Verbinden der Cloud erneut aus –
         # sie aktualisieren die Daten, zaehlen aber nicht als Lebenszeichen. Massgeblich ist dann /online.
-        if topic == f"{SRC}/rpc":
+        if topic in (f"{SRC}/rpc", f"{OLD_SRC}/rpc"):
             d = json.loads(payload)
             w = self.wait.get(d.get("id"))
             if w:
                 w[1].append(d)
                 w[0].set()
             return
-        if topic.startswith(f"{SRC}/matter/"):
+        if topic.startswith((f"{SRC}/matter/", f"{OLD_SRC}/matter/")):
             matter.on_msg(topic, payload)
             return
         if topic.startswith("nuki/"):
@@ -174,7 +176,7 @@ class Bus:
             gen1_message(topic, payload, retained)
             return
         dev, _, rest = topic.partition("/")
-        if not dev or dev == SRC:
+        if not dev or dev in (SRC, OLD_SRC):
             return
         if not payload:
             return                                # leere Nachricht = geloeschte gespeicherte Nachricht (auch unser Echo)

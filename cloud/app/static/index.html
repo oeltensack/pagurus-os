@@ -1270,7 +1270,7 @@ function mtShow(){const b=MT.bridge||{};$('mt_on').checked=!!MT.enabled;$('mt_se
 $('mt_st').innerHTML=b.alive?`<span class="tag g">läuft</span> ${b.endpoints||0} Geräte · v${esc(b.version||'')}`:'<span class="tag y">Bridge nicht erreichbar</span>';
 const fab=(b.fabrics||[]).map(f=>esc(MTV[f.vendor]||f.label||('Hersteller '+f.vendor))).join(', ');
 const man=String(b.manual||'').replace(/^(\d{4})(\d{3})(\d{4})(.*)$/,'$1-$2-$3$4');
-$('mt_pair').innerHTML=!b.alive?`<p class="l">Der Container <code>hermit-matter</code> meldet sich nicht. Auf dem Docker-Rechner im Ordner <code>cloud/</code>: <code>docker compose up -d --build</code>, Protokoll: <code>docker logs hermit-matter</code>.</p>`:
+$('mt_pair').innerHTML=!b.alive?`<p class="l">Der Container <code>pagurus-matter</code> meldet sich nicht. Auf dem Docker-Rechner im Ordner <code>cloud/</code>: <code>docker compose up -d --build</code>, Protokoll: <code>docker logs hermit-matter</code>.</p>`:
 `${b.qr?`<img src="/api/matter/qr.svg?t=${encodeURIComponent(b.qr)}" alt="QR" style="width:160px;height:160px;background:#fff;padding:6px;border-radius:8px">`:''}
 <div><div class="l">Kopplungscode</div><div style="font-size:22px;font-weight:600;letter-spacing:1px">${esc(man)}</div>
 <div class="l" style="margin-top:8px">Verbunden mit</div><div>${b.commissioned?fab||'1 System':'noch keinem System'}</div>${b.err?`<div class="l" style="color:var(--r,#c33)">${esc(b.err)}</div>`:''}</div>`;

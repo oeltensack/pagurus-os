@@ -2,7 +2,7 @@
 # Erzeugt die Passwortdatei aus MQTT_USER/MQTT_PASS und startet Mosquitto.
 set -e
 CONF=/mosquitto/config/mosquitto.conf
-cp /hermit/mosquitto.conf "$CONF"
+cp "$(dirname "$0")/mosquitto.conf" "$CONF"     # eingebunden unter /pagurus (bis Cloud 1.37: /hermit)
 if [ -n "$MQTT_USER" ]; then
   : > /mosquitto/config/passwd
   mosquitto_passwd -b /mosquitto/config/passwd "$MQTT_USER" "$MQTT_PASS"

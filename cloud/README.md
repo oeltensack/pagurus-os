@@ -195,7 +195,7 @@ normale Regeln (Automatik → Regeln) und laufen ohne Shelly Cloud. Die Karte de
 
 ## Matter (Alexa, Google Home, Apple Home)
 
-Der Container `hermit-matter` (matter.js) meldet die Geräte der Cloud als **eine Matter-Bridge** an – auch
+Der Container `pagurus-matter` (matter.js) meldet die Geräte der Cloud als **eine Matter-Bridge** an – auch
 Gen1-Shellys mit Pagurus OS. Alexa, Google Home, Apple Home und Home Assistant steuern sie dann lokal, ohne
 Hue-Emulation (die bleibt auf den Geräten trotzdem an, wo sie eingeschaltet ist).
 
@@ -224,7 +224,7 @@ Die Cloud aktualisiert sich selbst. Unter **Info → Cloud-Update**:
 | Nur prüfen | alle 6 h prüfen, Hinweis oben rechts, Installation mit **Jetzt aktualisieren** |
 | Automatisch installieren (Standard) | zusätzlich täglich zur eingestellten Stunde installieren |
 
-Installiert wird vom Container `hermit-cloud-updater`: Er holt den neuen Stand (`git pull`, bei
+Installiert wird vom Container `pagurus-cloud-updater`: Er holt den neuen Stand (`git pull`, bei
 entpacktem ZIP das Archiv von GitHub), baut die Container neu und startet sie. Die Oberfläche ist dabei
 etwa eine Minute weg und lädt danach von selbst neu. Das Protokoll steht unter Info.
 
@@ -232,7 +232,11 @@ etwa eine Minute weg und lädt danach von selbst neu. Das Protokoll steht unter 
 - Der Updater braucht Zugriff auf `/var/run/docker.sock` und den Repo-Ordner. Wer das nicht will, nimmt den
   Dienst `updater` aus der `docker-compose.yml` und aktualisiert von Hand:
   `cd pagurus-os && git pull && cd cloud && docker compose up -d --build`
-- Wer die Cloud aus dem ZIP installiert hat: in einem eigenen Ordner entpacken (z. B. `/opt/hermit/cloud`).
+- Wer die Cloud aus dem ZIP installiert hat: in einem eigenen Ordner entpacken (z. B. `/opt/pagurus/cloud`).
+
+**Ab 1.38.0 heißen die Container `pagurus-…`** (vorher `hermit-…`). Cloud, Mosquitto und Matter-Bridge benennt das
+automatische Update selbst um; nur der Updater läuft unter dem alten Namen weiter, bis einmal von Hand
+`docker compose up -d` im Ordner `cloud/` läuft. Das ist kosmetisch und eilt nicht.
 
 **Von einer Version vor 1.2.3** einmal von Hand (danach geht es automatisch):
 ```bash
@@ -274,7 +278,7 @@ bis du sie mit **Entfernen** löschst.
    Die Vorgaben passen für die meisten Geräte; nach ein paar Läufen zeigt die Cloud auch die Restzeit.
 
 **Push über ntfy:** App „ntfy“ installieren, ein langes, zufälliges Thema abonnieren (z. B.
-`hermit-k7f3q9x2`) und in der Cloud `https://ntfy.sh/hermit-k7f3q9x2` eintragen. Wer nichts über ntfy.sh
+`pagurus-k7f3q9x2`) und in der Cloud `https://ntfy.sh/pagurus-k7f3q9x2` eintragen. Wer nichts über ntfy.sh
 schicken will, startet den eigenen ntfy-Server mit `docker compose --profile ntfy up -d` und trägt
 `http://<IP>:8090/<thema>` ein (Server in der App hinzufügen).
 

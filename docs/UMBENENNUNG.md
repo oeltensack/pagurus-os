@@ -48,9 +48,10 @@ Erst lernen alle **Empfänger** beide Namen (Cloud, Portal, App, Flash-Tool), da
 - `update.json` (für sehr alte Firmware) führt beide Schlüssel.
 - Flash-Pakete heißen schon `Pagurus-OS-…`.
 
-### 4 – Server (beim Umzug auf den Miniserver)
+### 4 – Server – erledigt (Cloud 1.38.0)
 - `hermit_cloud.py` → `pagurus_cloud.py`, Container/Images `pagurus-…`, `PAGURUS_CLOUD_DIR`.
-- Einmal `docker compose down` / `up -d` von Hand – der Updater kann sich nicht selbst umbenennen.
+- Das Update benennt Cloud/Mosquitto/Matter selbst um; nur der Updater-Container braucht einmal `docker compose up -d` von Hand (kosmetisch).
+- MQTT `hermit-cloud/…` (RPC-Antworten, Matter) wird weiter angenommen.
 - **MQTT-Benutzer `hermit` bleibt.** Ein neuer Name hieße, auf jedem Gerät die Zugangsdaten zu ändern.
 
 ## Nicht umbenennen

@@ -503,19 +503,19 @@ def _auto_backups():
 
 
 # ======================= Firmware =======================
-HERMIT_UPDATE_URL = "https://raw.githubusercontent.com/oeltensack/pagurus-os/main/update.json"
-FW = {"hermit": None, "checked": 0, "gen2": {}}
+PAGURUS_UPDATE_URL = "https://raw.githubusercontent.com/riffos-dev/pagurus/main/update.json"
+FW = {"pagurus": None, "checked": 0, "gen2": {}}
 
 
 def fw_check(force=False):
     if force or time.time() - FW["checked"] > 6 * 3600:
         try:
-            with urllib.request.urlopen(HERMIT_UPDATE_URL + f"?t={int(time.time())}", timeout=15) as r:
-                FW["hermit"] = json.loads(r.read()).get("version")
+            with urllib.request.urlopen(PAGURUS_UPDATE_URL + f"?t={int(time.time())}", timeout=15) as r:
+                FW["pagurus"] = json.loads(r.read()).get("version")
         except Exception as e:
             print("Firmware-Pruefung:", e, flush=True)
         FW["checked"] = time.time()
-    return FW["hermit"]
+    return FW["pagurus"]
 
 
 def ver_tuple(v):

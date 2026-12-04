@@ -1,5 +1,21 @@
 # Änderungen
 
+## Pagurus Cloud 1.38.0
+Umbenennung hermit → pagurus, Schritt 4 aus [docs/UMBENENNUNG.md](docs/UMBENENNUNG.md) – ohne Handarbeit.
+- Container und Images heißen `pagurus-cloud`, `pagurus-mosquitto`, `pagurus-matter`, `pagurus-ntfy`,
+  `pagurus-cloud-updater`. Das automatische Update legt Cloud, Mosquitto und Matter-Bridge unter dem neuen Namen neu
+  an (Daten, Volumes und `.env` bleiben). Der Updater selbst behält seinen alten Namen bis zu einem `docker compose up -d` von Hand.
+- Updater findet die Cloud über das Compose-Label statt über den Namen; `PAGURUS_CLOUD_DIR` (alt: `HERMIT_CLOUD_DIR`
+  wird weiter gelesen); Archiv-Download von `riffos-dev/pagurus`.
+- `hermit_cloud.py` → `pagurus_cloud.py`; `hermit_cloud` bleibt als Verweis, damit bestehende systemd-Dienste
+  (`uvicorn hermit_cloud:app`) weiterlaufen.
+- MQTT: Cloud schickt RPCs als `pagurus-cloud`, Matter-Topics `pagurus-cloud/matter/…`. Die alten Namen
+  `hermit-cloud/…` werden weiter bedient, bis sich die neue Matter-Bridge meldet; dann löscht die Cloud die alten
+  gespeicherten Nachrichten.
+- Adopt kennt auch Geräte-IDs `pagurus-…` (frisch geflashte Geräte ab Pagurus OS 1.22.0).
+- Pagurus-OS-Versionsprüfung und Cloud-Updates über `riffos-dev/pagurus`.
+- **Bleibt:** MQTT-Benutzer `hermit` (steht auf jedem Gerät), API-Felder `hermit`/`hermit_latest` (Oberfläche, TV-App).
+
 ## Pagurus Cloud 1.37.0
 - Neu: **Installer für Linux** (`cloud/install.sh`, Debian/Ubuntu/Mint/Raspberry Pi OS):
   `curl -fsSL https://raw.githubusercontent.com/riffos-dev/pagurus/main/cloud/install.sh | sudo bash`.

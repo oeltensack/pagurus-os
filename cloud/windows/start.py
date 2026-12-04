@@ -246,7 +246,7 @@ def main():
     os.chdir(APP)
     try:
         import uvicorn
-        uvicorn.run("hermit_cloud:app", host="0.0.0.0", port=port, proxy_headers=True, log_level="warning")
+        uvicorn.run("pagurus_cloud:app", host="0.0.0.0", port=port, proxy_headers=True, log_level="warning")
     except KeyboardInterrupt:
         pass
     finally:

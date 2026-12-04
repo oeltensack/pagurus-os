@@ -4,10 +4,12 @@
 
 Die Bridge selbst laeuft als eigener Container (cloud/matter, matter.js, Host-Netz). Die Cloud liefert ihr per MQTT
 die Liste der freigegebenen Geraete samt Zustand und fuehrt ihre Befehle aus:
-  hermit-cloud/matter/devices  Cloud -> Bridge (retained)
-  hermit-cloud/matter/cmd      Bridge -> Cloud
-  hermit-cloud/matter/bridge   Bridge -> Cloud (retained): Zustand, QR-/Kopplungscode, verbundene Systeme
-  hermit-cloud/matter/ctl      Cloud -> Bridge: {"action": "pair" | "reset"}
+  pagurus-cloud/matter/devices  Cloud -> Bridge (retained)
+  pagurus-cloud/matter/cmd      Bridge -> Cloud
+  pagurus-cloud/matter/bridge   Bridge -> Cloud (retained): Zustand, QR-/Kopplungscode, verbundene Systeme
+  pagurus-cloud/matter/ctl      Cloud -> Bridge: {"action": "pair" | "reset"}
+Bis Cloud 1.37 hiess das Praefix hermit-cloud/matter. Der Updater baut den Matter-Container nicht neu – solange
+dort noch die alte Bridge laeuft, bedient die Cloud beide Praefixe (OLD_T).
 Standard: alle Schalter, Lichter, Rolllaeden und Temperatur-/Feuchtefuehler. Tueren, Schloesser, Taster (Tuerfalle),
 Klima, Ventilatoren und reine Messgeraete bleiben draussen; Tueren/Taster lassen sich einzeln freigeben.
 """
@@ -21,11 +23,12 @@ from fastapi import APIRouter, HTTPException, Request
 from core import q, set_setting, setting, dev_name
 
 router = APIRouter()
-T = "hermit-cloud/matter"
+T = "pagurus-cloud/matter"
+OLD_T = "hermit-cloud/matter"               # alte Bridge (bis 1.37), siehe oben
 DOOR_RE = re.compile(r"t(ü|ue)r|schlo(ss|ß)|falle|\btor\b|garage|door|lock|öffner|oeffner", re.I)
 LIGHT_RE = re.compile(r"licht|lampe|leuchte|spot|led|strahler|light|lamp", re.I)
 BRIDGE = {"online": False, "ts": 0}
-SEEN = {"ts": 0}
+SEEN = {"ts": 0, "new": False}
 BUS = None
 _last = {"payload": None, "ts": 0}
 
@@ -108,6 +111,8 @@ def publish(force=False):
     p = json.dumps(payload(), ensure_ascii=False, sort_keys=True)
     if force or p != _last["payload"] or time.time() - _last["ts"] > 300:
         BUS.c.publish(f"{T}/devices", p.encode(), retain=True)
+        if not SEEN["new"]:
+            BUS.c.publish(f"{OLD_T}/devices", p.encode(), retain=True)
         _last.update(payload=p, ts=time.time())
 
 
@@ -126,11 +131,20 @@ def on_msg(topic, payload_b):
         d = json.loads(payload_b or b"{}")
     except Exception:
         return
-    if topic == f"{T}/bridge":
+    old = topic.startswith(OLD_T + "/")
+    if old and SEEN["new"]:
+        return                                    # neue Bridge laeuft – Reste der alten ignorieren
+    if topic.endswith("/bridge"):
+        if not old and not SEEN["new"] and BUS:
+            SEEN["new"] = True                    # erste Meldung der neuen Bridge: gespeicherte alte Nachrichten loeschen
+            for t in ("bridge", "devices"):
+                BUS.c.publish(f"{OLD_T}/{t}", b"", retain=True)
+        if not payload_b:
+            return
         BRIDGE.clear()
         BRIDGE.update(d)
         SEEN["ts"] = time.time()
-    elif topic == f"{T}/cmd":
+    elif topic.endswith("/cmd"):
         threading.Thread(target=_cmd, args=(d,), daemon=True).start()
 
 
@@ -208,12 +222,17 @@ async def matter_save(request: Request):
     return view()
 
 
+def _ctl(action):
+    for t in (T,) if SEEN["new"] else (T, OLD_T):
+        BUS.c.publish(f"{t}/ctl", json.dumps({"action": action}).encode())
+
+
 @router.post("/api/matter/pair")
 def matter_pair(request: Request):
     need(request, "admin")
     if not BUS or not BUS.connected:
         raise HTTPException(503, "Keine Verbindung zum MQTT-Broker")
-    BUS.c.publish(f"{T}/ctl", json.dumps({"action": "pair"}).encode())
+    _ctl("pair")
     return {"ok": True}
 
 
@@ -222,7 +241,7 @@ def matter_reset(request: Request):
     need(request, "admin")
     if not BUS or not BUS.connected:
         raise HTTPException(503, "Keine Verbindung zum MQTT-Broker")
-    BUS.c.publish(f"{T}/ctl", json.dumps({"action": "reset"}).encode())
+    _ctl("reset")
     return {"ok": True}
 
 

@@ -6,4 +6,4 @@ COPY *.py version.json ./
 COPY static ./static
 ENV DATA_DIR=/data PYTHONUNBUFFERED=1
 EXPOSE 8080
-CMD ["uvicorn", "hermit_cloud:app", "--host", "0.0.0.0", "--port", "8080", "--proxy-headers"]
+CMD ["uvicorn", "pagurus_cloud:app", "--host", "0.0.0.0", "--port", "8080", "--proxy-headers"]

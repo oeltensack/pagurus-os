@@ -336,7 +336,7 @@ Group=$SVC_USER
 WorkingDirectory=$DIR/cloud/app
 Environment=DATA_DIR=$data MQTT_HOST=127.0.0.1 MQTT_PORT=1883 PYTHONUNBUFFERED=1 WEB_PORT=8080
 EnvironmentFile=$envf
-ExecStart=$DIR/venv/bin/uvicorn hermit_cloud:app --host 0.0.0.0 --port \${WEB_PORT} --proxy-headers
+ExecStart=$DIR/venv/bin/uvicorn pagurus_cloud:app --host 0.0.0.0 --port \${WEB_PORT} --proxy-headers
 Restart=always
 RestartSec=5
 
@@ -447,7 +447,7 @@ summary() {
   ${c_b}Weboberfläche:${c_0}  http://${ip:-$(local_ip)}:${port:-8080}
   ${c_b}Anmeldung:${c_0}      $( [ -n "$pw" ] && echo "admin / $pw" || echo "ohne Passwort" )
   ${c_b}MQTT für Geräte:${c_0} ${ip:-$(local_ip)}:1883  Benutzer $mu  Passwort $mp
-  ${c_b}Art:${c_0}            $( [ "$MODE" = docker ] && echo "Docker (Container hermit-*)" || echo "ohne Docker (systemd: pagurus-cloud, mosquitto$( [ "$MATTER" = 1 ] && echo ", pagurus-matter"))" )
+  ${c_b}Art:${c_0}            $( [ "$MODE" = docker ] && echo "Docker (Container pagurus-*)" || echo "ohne Docker (systemd: pagurus-cloud, mosquitto$( [ "$MATTER" = 1 ] && echo ", pagurus-matter"))" )
   ${c_b}Einstellungen:${c_0}  $DIR/cloud/.env   Daten: $DIR/cloud/data
 
   sudo pagurus-cloud status | logs | update | restart | uninstall
@@ -459,7 +459,7 @@ detect_mode() {
   if [ -z "$MODE" ] && [ -f "$DIR/cloud/.install-mode" ]; then MODE="$(cat "$DIR/cloud/.install-mode")"; fi
   if [ -z "$MODE" ]; then
     if systemctl list-unit-files pagurus-cloud.service >/dev/null 2>&1 && [ -f /etc/systemd/system/pagurus-cloud.service ]; then MODE=native
-    elif command -v docker >/dev/null && docker ps -a --format '{{.Names}}' 2>/dev/null | grep -q '^hermit-cloud$'; then MODE=docker
+    elif command -v docker >/dev/null && docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qE '^(pagurus|hermit)-cloud$'; then MODE=docker
     fi
   fi
   if [ "$MODE" = native ] && [ ! -f /etc/systemd/system/pagurus-matter.service ] && [ "$CMD" != install ]; then MATTER=0; fi
