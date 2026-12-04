@@ -327,7 +327,7 @@ function visRules(ev){return (window._R||[]).filter(r=>r.trig&&r.trig.type=='eve
 function visActs(ev,name){const rs=visRules(ev);return `<div class="l">Regel-Ereignis <code>${esc(ev)}</code> · ${rs.map(r=>`<a class="lk" onclick="ruleDlg(${r.id})">${esc(r.name)}${r.enabled?'':' (aus)'}</a>`).join(', ')}${isAdmin()?`${rs.length?' · ':''}<a class="lk" onclick="visRuleNew('${esc(ev)}','${esc(name).replace(/'/g,"&#39;")}')">+ Aktion festlegen</a>`:(rs.length?'':'keine Aktion')}</div>`}
 function visRuleNew(ev,name){const cm=VIS.config.cams||{};const k=ev.split('.')[0];const cam=(VIS.cams.find(c=>(cm[c.id]||{})[k])||VIS.cams[0]||{}).id;
 if(!cam){toast('Zuerst eine Kamera hinzufügen');return}
-ruleDlg(0,{name:name+' erkannt',enabled:1,trig:{type:'event',dev:cam,event:ev},action:[{type:'switch',mode:'on',auto_off_s:0}]})}
+ruleDlg(0,{name:name+' erkannt',enabled:1,trig:{type:'event',dev:cam,event:ev},action:[{type:'switch',mode:'unlatch',auto_off_s:0}]})}
 function visSave(b){return api('vision/config',{method:'POST',body:b})}
 function visCam(id,k,v){const cm=JSON.parse(JSON.stringify(VIS.config.cams||{}));cm[id]={...(cm[id]||{}),[k]:v};run(async()=>{await visSave({cams:cm});await loadVision()},'Gespeichert')}
 function visCfgDlg(){const c=VIS.config,P=c.push||{};
@@ -422,7 +422,7 @@ function closeDlg(){$('dlg').close()}
 function devOpts(sel,filter){return DEVS.filter(filter||(()=>true)).map(d=>`<option value="${esc(d.id)}" ${d.id==sel?'selected':''}>${esc(d.name||d.id)}${d.room?' · '+esc(d.room):''}</option>`).join('')}
 let SCN=[];
 function targetOpts(sel,scn){const rooms=[...new Set(DEVS.map(d=>d.room).filter(Boolean))];
-return '<optgroup label="Geräte">'+DEVS.filter(d=>!d.status.meter_only&&('output' in d.status||(d.comp||'').startsWith('cover:'))).map(d=>`<option value="dev:${esc(d.id)}" ${sel=='dev:'+d.id?'selected':''}>${esc(d.name||d.id)}${(d.comp||'').startsWith('cover:')?' (Rollladen)':''}</option>`).join('')+'</optgroup>'+
+return '<optgroup label="Geräte">'+DEVS.filter(d=>!d.status.meter_only&&('output' in d.status||(d.comp||'').startsWith('cover:')||(d.comp||'').startsWith('lock:'))).map(d=>`<option value="dev:${esc(d.id)}" ${sel=='dev:'+d.id?'selected':''}>${esc(d.name||d.id)}${(d.comp||'').startsWith('cover:')?' (Rollladen)':(d.comp||'').startsWith('lock:')?' (Schloss)':''}</option>`).join('')+'</optgroup>'+
 (rooms.length?'<optgroup label="Räume">'+rooms.map(r=>`<option value="room:${esc(r)}" ${sel=='room:'+r?'selected':''}>Raum ${esc(r)}</option>`).join('')+'</optgroup>':'')+
 (scn&&SCN.length?'<optgroup label="Szenen">'+SCN.map(x=>`<option value="scene:${x.id}" ${sel=='scene:'+x.id?'selected':''}>Szene ${esc(x.name)}</option>`).join('')+'</optgroup>':'')}
 const DAYN=['Mo','Di','Mi','Do','Fr','Sa','So'];
@@ -863,7 +863,7 @@ if(!dev){rankChart($('rchart'),await api('energy/by_device?days=30'));const b=aw
 $('btab').innerHTML=b.devices.length?'<tr><th>Gerät</th><th class="n">Grundlast</th><th class="n">pro Jahr</th><th class="n">Kosten/Jahr</th></tr>'+b.devices.map(x=>`<tr><td>${esc(x.name)}</td><td class="n">${fmt(x.w,1,'W')}</td><td class="n">${fmt(x.kwh_year,0,'kWh')}</td><td class="n">${eur(x.cost_year)}</td></tr>`).join('')+`<tr><th>Summe</th><th class="n">${fmt(b.total_w,1,'W')}</th><th class="n">${fmt(b.total_kwh_year,0,'kWh')}</th><th class="n">${eur(b.total_cost_year)}</th></tr>`:'<tr><td class="empty">Noch zu wenige Messwerte (mindestens eine Stunde je Gerät).</td></tr>'}}
 
 // ---------- Automatik ----------
-const ACT={on:'einschalten (Rollladen: öffnen)',off:'ausschalten (Rollladen: schließen)',toggle:'umschalten',pos:'Rollladen auf Position'};
+const ACT={on:'einschalten (Rollladen: öffnen)',off:'ausschalten (Rollladen: schließen)',toggle:'umschalten',pos:'Rollladen auf Position',unlatch:'Tür öffnen (Schloss/Falle)',unlock:'Schloss aufschließen',lock:'Schloss abschließen'};
 const actName=a=>a&&a.startsWith('pos:')?'Rollladen auf '+a.slice(4)+' %':a=='run'?'ausführen':ACT[a]||a;
 const timeTxt=t=>t.startsWith('sunrise')?'Sonnenaufgang'+(t.slice(7)?' '+t.slice(7)+' min':''):t.startsWith('sunset')?'Sonnenuntergang'+(t.slice(6)?' '+t.slice(6)+' min':''):t;
 async function loadAuto(){SCN=await api('scenes');
