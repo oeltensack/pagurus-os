@@ -89,7 +89,7 @@ function render(){const c=S['climate:0']||{},on=!!c.output;
  $('md').innerHTML=MODES.filter(([k])=>md.includes(k)).map(([k,l])=>`<button class="bt ${c.mode==k?'sel':''}" onclick="set({mode:'${k}'})">${l}</button>`).join('');
  $('fn').innerHTML=fa.map(k=>`<button class="bt ${c.fan==k?'sel':''}" onclick="set({fan:'${k}'})">${k=='auto'?'Auto':++n}</button>`).join('');
  const dsb=typeof c.display=='boolean';$('ex').innerHTML=ex.filter(k=>EXL[k]&&(k!='display'||dsb)).map(k=>`<button class="bt ${c[k]?'sel':''}" onclick="set({${k}:${!c[k]}})">${EXL[k]}</button>`).join('')+(ex.includes('display')&&!dsb?`<button class="bt" onclick="run(()=>rpc('Climate.DisplayToggle'))">Anzeige an/aus</button>`:'');
- const w=S.wifi;$('ws').textContent=w.sta_ip?`Verbunden mit ${w.ssid} · ${w.sta_ip} · ${w.rssi} dBm`:'Nicht verbunden'+(w.ap?' – Zugangspunkt aktiv':'');
+ const w=S.wifi;$('ws').textContent=w.sta_ip?`Verbunden mit ${w.ssid} · ${w.sta_ip}${w.fallback?' (Ersatz-IP, DHCP fehlt)':''} · ${w.rssi} dBm`:'Nicht verbunden'+(w.ap?' – Zugangspunkt aktiv':'');
  $('qs').textContent=S.mqtt.connected?'MQTT verbunden':'MQTT nicht verbunden';
  const u=S.sys;$('fv').innerHTML=`Version ${C?C._ver:''} · Laufzeit ${Math.floor(u.uptime/3600)} h ${Math.floor(u.uptime%3600/60)} min · RAM frei ${Math.round(u.ram_free/1024)} KB`+(u.available_updates&&u.available_updates.stable?` · <b>neu: ${u.available_updates.stable.version}</b>`:'')+(u.upd_error?` · <span class="warn">${u.upd_error}</span>`:'');
  $('ui').style.display=u.available_updates&&u.available_updates.stable?'':'none'}

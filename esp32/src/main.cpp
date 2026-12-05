@@ -51,6 +51,8 @@ inline void updAbort() { Update.abort(); }
 #include "webui_gz.h"
 #endif
 
+#include "../../src/netfallback.h"   // Ersatz-IP bei DHCP-Ausfall (gemeinsam mit der ESP8266-Firmware)
+
 #ifdef FW_VERSION_OVR                   // einzelne Variante vorab mit eigener Version (platformio.ini)
 #undef FW_VERSION
 #define FW_VERSION FW_VERSION_OVR
@@ -143,6 +145,7 @@ DHT dht(PIN_DHT, DHT22);
 String devId, mac;
 bool apActive = false;
 uint32_t apSince = 0, wifiLostAt = 0, rebootAt = 0;
+NetFallback nf;
 
 struct Cfg {
   String name, ssid, pass;
@@ -177,6 +180,12 @@ void loadCfg() {
   cfg.beep = prefs.getBool("beep", DEF_BEEP);
   cfg.tOffset = prefs.getFloat("tOff", 0);
   cfg.swap = prefs.getBool("swap", false);
+  nf.mode = prefs.getString("fbMode", "last");
+  nf.fixed.ip = prefs.getUInt("fbIp", 0); nf.fixed.mask = prefs.getUInt("fbMask", 0);
+  nf.fixed.gw = prefs.getUInt("fbGw", 0); nf.fixed.dns = prefs.getUInt("fbDns", 0);
+  nf.leaseSsid = prefs.getString("lSsid", "");
+  nf.lease.ip = prefs.getUInt("lIp", 0); nf.lease.mask = prefs.getUInt("lMask", 0);
+  nf.lease.gw = prefs.getUInt("lGw", 0); nf.lease.dns = prefs.getUInt("lDns", 0);
   prefs.end();
 }
 
@@ -195,6 +204,18 @@ void saveCfg() {
   prefs.putBool("beep", cfg.beep);
   prefs.putFloat("tOff", cfg.tOffset);
   prefs.putBool("swap", cfg.swap);
+  prefs.putString("fbMode", nf.mode);
+  prefs.putUInt("fbIp", nf.fixed.ip); prefs.putUInt("fbMask", nf.fixed.mask);
+  prefs.putUInt("fbGw", nf.fixed.gw); prefs.putUInt("fbDns", nf.fixed.dns);
+  prefs.end();
+}
+
+// Letzte DHCP-Adresse (nur bei Aenderung geschrieben)
+void nfSaveLease() {
+  prefs.begin("pagurus", false);
+  prefs.putString("lSsid", nf.leaseSsid);
+  prefs.putUInt("lIp", nf.lease.ip); prefs.putUInt("lMask", nf.lease.mask);
+  prefs.putUInt("lGw", nf.lease.gw); prefs.putUInt("lDns", nf.lease.dns);
   prefs.end();
 }
 
@@ -265,6 +286,7 @@ void wifiStatus(JsonObject o) {
   o["tx_dbm"] = WiFi.getTxPower() / 4.0;
 #endif
   o["ap"] = apActive;
+  nf.status(o);
 }
 
 void fullStatus(JsonObject o) {
@@ -293,6 +315,7 @@ void fullConfig(JsonObject o) {
   m["enable"] = cfg.mqEnable; m["server"] = cfg.mqServer; m["user"] = cfg.mqUser;
   m["topic_prefix"] = cfg.mqPrefix.length() ? cfg.mqPrefix : devId;
   o["wifi"]["sta"]["ssid"] = cfg.ssid;
+  nf.toJson(o["wifi"]["sta"]["fallback"].to<JsonObject>(), true);
 #ifdef DEV_DISPLAY
   dispConfig(o["display:0"].to<JsonObject>());
 #elif defined(DEV_IR)
@@ -545,7 +568,12 @@ int rpcCall(const String& method, JsonVariantConst p, JsonDocument& out, String&
   if (m == "wifi.getstatus") { wifiStatus(o); return 0; }
   if (m == "wifi.setconfig") {
     JsonVariantConst s = p["config"]["sta"];
-    if (!s["ssid"].is<const char*>()) ERR(-103, "config.sta.ssid fehlt");
+    String fe = nf.fromJson(s["fallback"]);
+    if (fe.length()) ERR(-103, fe);
+    if (!s["ssid"].is<const char*>()) {       // nur Ersatz-IP geaendert: kein Neustart
+      if (s["fallback"].isNull()) ERR(-103, "config.sta.ssid fehlt");
+      saveCfg(); o["restart_required"] = false; return 0;
+    }
     cfg.ssid = s["ssid"].as<const char*>();
     if (s["pass"].is<const char*>()) cfg.pass = s["pass"].as<const char*>();
     saveCfg(); rebootAt = millis() + 1500;
@@ -653,8 +681,23 @@ void stopAP() {
   dns.stop(); WiFi.softAPdisconnect(true); WiFi.mode(WIFI_STA); applyTx(); apActive = false;
 }
 
+// IP-Einstellung vor WiFi.begin(): DHCP oder (bei DHCP-Ausfall) die Ersatz-IP
+void staAddr() {
+  NfAddr a = nf.active ? nf.addr(cfg.ssid) : NfAddr();
+  if (a.ok()) WiFi.config(IPAddress(a.ip), IPAddress(a.gw), IPAddress(a.mask), IPAddress(a.dns ? a.dns : a.gw));
+  else WiFi.config(IPAddress((uint32_t)0), IPAddress((uint32_t)0), IPAddress((uint32_t)0));
+}
+
 void handleWifi() {
   if (!cfg.ssid.length()) { startAP(); return; }
+  bool up = WiFi.status() == WL_CONNECTED && (uint32_t)WiFi.localIP() != 0;
+  if (nf.loop(true, up, cfg.ssid)) {         // DHCP weg bzw. wieder da: mit passender Adresse neu verbinden
+    WiFi.disconnect();
+    staAddr();
+    WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());
+    return;
+  }
+  if (up && !nf.active && nf.noteLease(cfg.ssid)) nfSaveLease();
   if (WiFi.status() == WL_CONNECTED) {
     wifiLostAt = 0;
     if (apActive && millis() - apSince > 300000) stopAP();   // nach Einrichtung 5 min AP, dann aus
@@ -712,6 +755,7 @@ void setup() {
 #endif
   WiFi.mode(WIFI_STA);
   applyTx();
+  nf.begin();
   if (cfg.ssid.length()) WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());
   else startAP();
   applyTx();
