@@ -40,6 +40,7 @@ DOOR_EVENT = {2: "door_closed", 3: "door_open", 240: "door_tampered"}
 _topics = {}                 # dev -> gesehene Topics (zum Loeschen der retained Nachrichten)
 _pending = {}                # dev -> (nid, Befehl, Zeit): Befehl, der beim naechsten Verbinden nachgesendet wird
 PENDING_MAX = 300            # so lange (s) wartet ein Befehl auf das Aufwachen des Schlosses
+_last_cmd = {}               # dev -> (Befehl, Zeit, schlief laut Cloud) fuer die Laufzeitmessung
 
 
 def dev_id(nid):
@@ -91,6 +92,9 @@ def on_msg(topic, payload, retained):
                 st["conn_ts"] = now
                 if old.get("connected") is False and old.get("disc_ts"):
                     st["last_sleep_s"] = int(now - old["disc_ts"])
+            if live:
+                print(f"Nuki {dev}: verbunden" + (f" nach {st['last_sleep_s']} s Schlaf" if "last_sleep_s" in st else "")
+                      + (" – Befehl wird nachgesendet" if dev in _pending else ""), flush=True)
             bus.seen(dev, online=True)
             bus.set_status(dev, COMP, st, merge=True, live=False)
             _flush(dev)
@@ -102,6 +106,8 @@ def on_msg(topic, payload, retained):
                 day = time.strftime("%Y-%m-%d")
                 st["drops_day"] = day
                 st["drops"] = (old.get("drops", 0) if old.get("drops_day") == day else 0) + 1
+            if live:
+                print(f"Nuki {dev}: Verbindung getrennt (schläft)", flush=True)
             bus.seen(dev, online=False)
             bus.set_status(dev, COMP, st, merge=True, live=False)
         return
@@ -152,8 +158,15 @@ def on_msg(topic, payload, retained):
     if live and old.get("connected") is False:
         st["connected"] = True                    # sendet → ist verbunden (Last Will kam evtl. verspaetet)
         st["conn_ts"] = time.time()
+    if live and (key == "lockActionEvent" or (key == "state" and old.get("state") != v)):
+        _pending.pop(dev, None)                   # Schloss hat sich bewegt: nicht noch einmal senden
     if key == "commandResponse" and live:
         _pending.pop(dev, None)
+        lc = _last_cmd.pop(dev, None)
+        if lc:
+            d = round(time.time() - lc[1], 1)
+            st.update({"cmd_delay_s": d, "cmd_slept": lc[2]})
+            print(f"Nuki {dev}: Befehl {lc[0]} nach {d} s bestätigt (Antwort {v})", flush=True)
     bus.set_status(dev, COMP, st, merge=True, live=live)
     if not live:
         return
@@ -214,18 +227,21 @@ def command(dev, action):
         raise RuntimeError("Broker nicht verbunden")
     BUS.c.publish(f"nuki/{nid}/lockAction", str(CMD[action]), qos=2, retain=False)
     st = json.loads((q("SELECT status FROM devices WHERE id=?", (dev,), one=True) or {"status": "{}"})["status"] or "{}")
-    if st.get("connected") is False or not r["online"]:
-        # Schloss schlaeft: Befehl merken und senden, sobald es sich wieder verbindet (hoechstens PENDING_MAX)
-        _pending[dev] = (nid, action, time.time())
-        return {"sent": action, "queued": True}
-    _pending.pop(dev, None)
-    return {"sent": action}
+    asleep = st.get("connected") is False or not r["online"]
+    # Immer merken, bis das Schloss mit commandResponse bestaetigt: Schlaeft es (auch wenn der Broker die Trennung
+    # noch nicht bemerkt hat, Last Will kommt erst nach dem Keepalive), wird beim Wiederverbinden nachgesendet.
+    _pending[dev] = (nid, action, time.time())
+    _last_cmd[dev] = (action, time.time(), asleep)
+    print(f"Nuki {dev}: Befehl {action} gesendet" + (" (schläft, wird beim Aufwachen nachgesendet)" if asleep else ""),
+          flush=True)
+    return {"sent": action, "queued": True} if asleep else {"sent": action}
 
 
 def _flush(dev):
     p = _pending.pop(dev, None)
     if not p or time.time() - p[2] > PENDING_MAX or not BUS or not BUS.connected:
         return
+    print(f"Nuki {dev}: Befehl {p[1]} nachgesendet ({round(time.time() - p[2], 1)} s nach dem ersten Versuch)", flush=True)
     BUS.c.publish(f"nuki/{p[0]}/lockAction", str(CMD[p[1]]), qos=2, retain=False)
 
 
