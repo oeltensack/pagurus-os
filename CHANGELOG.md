@@ -1,5 +1,8 @@
 # Änderungen
 
+## Pagurus OS 1.26.1
+- Tuya-BLE-Gateway: startete in einer Schleife neu (WLAN ohne Modem-Sleep ist mit Bluetooth nicht erlaubt). Modem-Sleep jetzt an.
+
 ## Unveröffentlicht
 - **Neu: Brauchwasser-Wärmepumpe per Modbus RTU** (`pagurus-bwwp-esp32s3`, `pagurus-bwwp-esp32`): ESP32-S3 oder
   ESP32 mit RS485-Wandler am Vesttherm-Regler (Bosch/Buderus BW270, BW400, Weider BWP, Ecodesign …). Eigene

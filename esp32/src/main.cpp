@@ -794,7 +794,11 @@ void setup() {
 #ifdef ESP8266
   WiFi.setSleepMode(WIFI_NONE_SLEEP);
 #else
+#ifdef DEV_TUYA
+  WiFi.setSleep(true);                      // WLAN + Bluetooth: Modem-Sleep ist Pflicht, sonst bricht der ESP32 ab
+#else
   WiFi.setSleep(false);                     // kein Modem-Sleep: sonst antwortet die Weboberflaeche traege
+#endif
 #endif
   configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "pool.ntp.org", "time.cloudflare.com");
 
