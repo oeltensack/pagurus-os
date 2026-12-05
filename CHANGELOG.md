@@ -30,6 +30,13 @@
   Original-Firmware mit dem Flasher.
 - **Duo: Nachtmodus** wie beim Dimmer 2 (`CCT.SetConfig` `night_mode`, Weboberfläche *Licht → Nachtmodus*).
 
+## Pagurus Cloud 1.41.2
+- Nuki: Ein Befehl bleibt gemerkt, bis das Schloss ihn bestätigt (`commandResponse`) oder sich bewegt. Hat sich das
+  Schloss schlafen gelegt, bevor der Broker die Trennung bemerkt (Last Will erst nach dem Keepalive), wird beim
+  Wiederverbinden nachgesendet.
+- Laufzeitmessung: Karte zeigt „letzter Befehl nach X s bestätigt (schlief)“, Log (`docker logs`) zeigt
+  Senden, Trennen, Wiederverbinden mit Schlafdauer und Nachsenden.
+
 ## Pagurus Cloud 1.41.1
 - **Nuki: Schlaf statt „keine Verbindung zum Broker“.** Das Smart Lock 3.0 Pro trennt im WLAN-Energiesparmodus MQTT
   immer wieder (Last Will `connected=false`). Die Karte zeigt jetzt „schläft seit …“ und wie oft es heute eingeschlafen
