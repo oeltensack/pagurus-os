@@ -358,6 +358,9 @@ class Server:
                 name = self.path.split("?")[0].lstrip("/")
                 log(f"  Anfrage von {self.client_address[0]}: {self.command} {self.path} "
                     f"({self.headers.get('User-Agent', '-')}, Range: {self.headers.get('Range', '-')})")
+                fwv = self.headers.get("X-MGOS-FW-Version")
+                if fwv:
+                    log(f"  Gerät meldet Firmware/App: {fwv}")
                 if name not in outer.files:
                     self.send_response(404); self.end_headers(); return
                 data = outer.files[name]
@@ -433,7 +436,7 @@ def get_mg2x_zip(args, model):
     return f.read_bytes()
 
 
-def build_mg2pagurus(src_zip, fw_url):
+def build_mg2pagurus(src_zip, fw_url, app=None):
     url = fw_url.encode()
     if len(url) > len(MG2X_OLD):
         die(f"URL zu lang für mg2x ({len(url)} > {len(MG2X_OLD)} Zeichen): {fw_url}")
@@ -441,6 +444,11 @@ def build_mg2pagurus(src_zip, fw_url):
     names = zin.namelist()
     man_name = next(n for n in names if n.endswith("manifest.json"))
     man = json.loads(zin.read(man_name))
+    if app and man.get("name") != app:
+        # Mongoose OS nimmt nur Pakete an, deren Manifest-Name zur App des Geraets passt
+        # (RGBW2 1.14: "rgbw2-color"/"rgbw2-white", mg2tasmota-ShellyRGBW2 hat "rgbw2")
+        log(f"Manifest-Name {man.get('name')!r} → {app!r} (App des Geräts)")
+        man["name"] = app
     fw_part = man["parts"]["fw"]
     fw_name = man_name.rsplit("/", 1)[0] + "/" + fw_part["src"]
     fw = bytearray(zin.read(fw_name))
@@ -560,7 +568,11 @@ def flash_stock(dev, args, info, variant, fw):
     pc = args.serve_ip or local_ip_for(args.ip)
     srv = Server(args.port, {"h.bin": fw})
     base = f"http://{pc}:{srv.port}"
-    srv.files["mg2pagurus.zip"] = build_mg2pagurus(get_mg2x_zip(args, model), f"{base}/h.bin")
+    app = getattr(args, "mg2x_app", None)
+    if not app and info.get("type") == "SHRGBW2":
+        mode = (jget(dev, "/settings") or {}).get("mode") or "color"
+        app = f"rgbw2-{mode}"
+    srv.files["mg2pagurus.zip"] = build_mg2pagurus(get_mg2x_zip(args, model), f"{base}/h.bin", app)
     log(f"Webserver läuft auf {base}")
     try:
         with urllib.request.urlopen(f"{base}/mg2pagurus.zip", timeout=5) as r:
@@ -730,6 +742,7 @@ def main():
     ap.add_argument("--port", type=int, default=8266, help="Port des Webservers auf dem PC (Original-Firmware)")
     ap.add_argument("--serve-ip", help="IP des PCs, falls die automatische Erkennung falsch liegt")
     ap.add_argument("--mg2x-zip", help="lokale mg2tasmota-Shelly1(PM).zip statt Download")
+    ap.add_argument("--mg2x-app", help="App-Name im mg2-Manifest erzwingen (z. B. rgbw2-color)")
     ap.add_argument("--ssid", help="WLAN, mit dem sich Pagurus OS verbinden soll (empfohlen beim Umstieg)")
     ap.add_argument("--wifi-pass", default="", help="Passwort dieses WLANs")
     ap.add_argument("-y", "--yes", action="store_true", help="ohne Rückfrage")
