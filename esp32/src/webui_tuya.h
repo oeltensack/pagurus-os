@@ -76,7 +76,7 @@ function render(){const D=T.devices||[];
  $('ph').textContent=(T.phase=='idle'?'Bereit':T.phase.startsWith('poll')?'Frage ab …':T.phase=='scan'?'Suche …':T.phase)+(T.last_run_s!=null?' · letzte Abfrage vor '+ago(T.last_run_s):'')+' · alle '+T.interval_s+' s';
  const N=T.seen||[];$('sn0').style.display=N.length?'none':'';
  $('sn').innerHTML=N.map(x=>`<tr><td class="c">${esc(x.addr)}${x.uuid?'<br>UUID '+esc(x.uuid):''}</td><td class="l">${x.rssi} dBm · ${x.bound?'gekoppelt':'nicht gekoppelt'} · Prot. ${x.proto} · vor ${ago(x.ago_s)}</td><td style="text-align:right"><button class="bt" onclick='take(${JSON.stringify(x)})'>Übernehmen</button></td></tr>`).join('');
- const wi=S.wifi;$('ws').textContent=wi.sta_ip?`Verbunden mit ${wi.ssid} · ${wi.sta_ip} · ${wi.rssi} dBm`:'Nicht verbunden'+(wi.ap?' – Zugangspunkt aktiv':'');
+ const wi=S.wifi;$('ws').textContent=wi.sta_ip?`Verbunden mit ${wi.ssid} · ${wi.sta_ip}${wi.fallback?' (Ersatz-IP, DHCP fehlt)':''} · ${wi.rssi} dBm`:'Nicht verbunden'+(wi.ap?' – Zugangspunkt aktiv':'');
  $('qs').textContent=S.mqtt.connected?'MQTT verbunden':'MQTT nicht verbunden';
  const u=S.sys;$('fv').innerHTML=`Version ${C?C._ver:''} · Laufzeit ${Math.floor(u.uptime/3600)} h ${Math.floor(u.uptime%3600/60)} min · RAM frei ${Math.round(u.ram_free/1024)} KB`+(u.available_updates&&u.available_updates.stable?` · <b>neu: ${u.available_updates.stable.version}</b>`:'')+(u.upd_error?` · <span class="warn">${u.upd_error}</span>`:'');
  $('ui').style.display=u.available_updates&&u.available_updates.stable?'':'none'}

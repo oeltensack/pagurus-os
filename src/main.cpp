@@ -20,6 +20,7 @@
 #include <time.h>
 #include <vector>
 #include "device.h"
+#include "netfallback.h"
 #include "webui_gz.h"          // aus src/webui.h gepackt (esp32/gzip_ui.py vor dem Bauen)
 #include "tasmota_import.h"
 #include "mgos_import.h"
@@ -208,6 +209,7 @@ volatile bool roamPending = false;
 bool safeMode = false;       // nach mehreren Abstuerzen in Folge: keine Uebernahme, AP sofort
 // Erster Start: alle gefundenen WLAN-Zugangsdaten werden der Reihe nach probiert (sichtbare Netze zuerst)
 std::vector<WifiCand> wifiCands;
+NetFallback nf;              // Ersatz-IP bei DHCP-Ausfall (netfallback.h)
 size_t candIdx = 0;
 bool candActive = false;
 uint32_t candStartMs = 0;
@@ -296,6 +298,8 @@ void saveCfg() {
   d["name"] = cfg.name; d["ssid"] = cfg.ssid; d["pass"] = cfg.pass;
   d["roam"] = cfg.roam; d["roamthr"] = cfg.roamRssi;
   d["static"] = cfg.staticIp; d["ip"] = cfg.ip; d["mask"] = cfg.mask; d["gw"] = cfg.gw; d["dns"] = cfg.dns;
+  { JsonObject f = d["fb"].to<JsonObject>(); f["m"] = nf.mode;
+    f["ip"] = nf.fixed.ip; f["mask"] = nf.fixed.mask; f["gw"] = nf.fixed.gw; f["dns"] = nf.fixed.dns; }
   d["appass"] = cfg.apPass; d["swname"] = cfg.ch[0].name; d["inname"] = cfg.inName;
   d["initial"] = cfg.ch[0].initial; d["inmode"] = cfg.ch[0].inMode; d["intype"] = cfg.inType; d["ininv"] = cfg.inInvert; d["infilt"] = cfg.inFilter;
   d["exname"] = cfg.exName; d["extype"] = cfg.exType; d["exinv"] = cfg.exInvert; d["exout"] = cfg.exOutLow; d["exrel"] = cfg.exRelay;
@@ -333,6 +337,22 @@ void saveCfg() {
   if (f) { serializeJson(d, f); f.close(); }
 }
 
+// Letzte DHCP-Adresse fuer die Ersatz-IP: eigene kleine Datei, geschrieben nur bei Aenderung
+void nfLoadLease() {
+  File f = LittleFS.open("/lease", "r");
+  if (!f) return;
+  nf.leaseSsid = f.readStringUntil('\n'); nf.leaseSsid.trim();
+  nf.lease.ip = f.readStringUntil('\n').toInt(); nf.lease.mask = f.readStringUntil('\n').toInt();
+  nf.lease.gw = f.readStringUntil('\n').toInt(); nf.lease.dns = f.readStringUntil('\n').toInt();
+  f.close();
+}
+void nfSaveLease() {
+  File f = LittleFS.open("/lease", "w");
+  if (!f) return;
+  f.printf("%s\n%u\n%u\n%u\n%u\n", nf.leaseSsid.c_str(), nf.lease.ip, nf.lease.mask, nf.lease.gw, nf.lease.dns);
+  f.close();
+}
+
 void loadCfg() {
   File f = LittleFS.open("/config.json", "r");
   if (!f) return;
@@ -344,6 +364,8 @@ void loadCfg() {
   cfg.staticIp = d["static"] | false;
   cfg.roam = d["roam"] | true; cfg.roamRssi = d["roamthr"] | -70;
   cfg.ip = jstr(d["ip"], ""); cfg.mask = jstr(d["mask"], ""); cfg.gw = jstr(d["gw"], ""); cfg.dns = jstr(d["dns"], "");
+  { JsonObjectConst f = d["fb"];
+    nf.mode = jstr(f["m"], "last"); nf.fixed.ip = f["ip"] | 0U; nf.fixed.mask = f["mask"] | 0U; nf.fixed.gw = f["gw"] | 0U; nf.fixed.dns = f["dns"] | 0U; }
   cfg.apPass = jstr(d["appass"], ""); cfg.ch[0].name = jstr(d["swname"], ""); cfg.inName = jstr(d["inname"], "");
   cfg.ch[0].initial = jstr(d["initial"], cfg.ch[0].initial); cfg.ch[0].inMode = jstr(d["inmode"], cfg.ch[0].inMode);
   cfg.inType = jstr(d["intype"], cfg.inType); cfg.inInvert = d["ininv"] | false; cfg.inFilter = jstr(d["infilt"], cfg.inFilter);
@@ -1654,7 +1676,10 @@ void startSTA(bool scan = true) {
   if (!cfg.ssid.length()) return;
   WiFi.hostname(devId);
   staStartMs = millis();
-  if (cfg.staticIp) {
+  NfAddr fb = nf.active ? nf.addr(cfg.ssid) : NfAddr();
+  if (!cfg.staticIp && fb.ok()) {             // DHCP antwortet nicht: Ersatz-IP statisch
+    WiFi.config(IPAddress(fb.ip), IPAddress(fb.gw), IPAddress(fb.mask), IPAddress(fb.dns ? fb.dns : fb.gw));
+  } else if (cfg.staticIp) {
     IPAddress ip, gw, m, d;
     ip.fromString(cfg.ip); gw.fromString(cfg.gw); m.fromString(cfg.mask);
     if (!d.fromString(cfg.dns)) d = gw;
@@ -1695,6 +1720,12 @@ void handleWifi() {
     startSTA();
   }
   bool up = WiFi.status() == WL_CONNECTED;
+  if (!candActive && nf.loop(!cfg.staticIp, up && (uint32_t)WiFi.localIP() != 0, cfg.ssid)) {
+    LOGLN(nf.active ? "DHCP antwortet nicht: Ersatz-IP" : "DHCP wieder da");
+    pendingReconnect = true;
+    return;
+  }
+  if (up && !cfg.staticIp && !nf.active && nf.noteLease(cfg.ssid)) nfSaveLease();
   if (candActive) {                          // erster Start: Kandidaten der Reihe nach probieren
     if (!candStartMs) candStartMs = now;
     if (up) { candActive = false; saveCfg(); wifiCands.clear(); }
@@ -2243,6 +2274,7 @@ void wifiStatus(JsonObject o) {
   else { o["sta_ip"] = nullptr; o["status"] = cfg.ssid.length() ? "connecting" : "disconnected"; o["ssid"] = nullptr; o["rssi"] = nullptr; }
   o["ap_active"] = apActive;
   o["roams"] = roamCount;
+  nf.status(o);
 }
 
 void wifiConfig(JsonObject o) {
@@ -2250,6 +2282,7 @@ void wifiConfig(JsonObject o) {
   s["ssid"] = cfg.ssid; s["is_open"] = cfg.pass.length() == 0; s["enable"] = cfg.ssid.length() > 0;
   s["ipv4mode"] = cfg.staticIp ? "static" : "dhcp";
   s["ip"] = cfg.ip; s["netmask"] = cfg.mask; s["gw"] = cfg.gw; s["nameserver"] = cfg.dns;
+  nf.toJson(s["fallback"].to<JsonObject>(), true);
   JsonObject r = o["roam"].to<JsonObject>();
   r["enable"] = cfg.roam; r["rssi_thr"] = cfg.roamRssi; r["interval"] = 300;
   JsonObject a = o["ap"].to<JsonObject>();
@@ -3177,6 +3210,8 @@ int rpcCall(String m, JsonVariantConst p, JsonDocument& out, String& err, const 
       if (s["netmask"].is<const char*>()) cfg.mask = s["netmask"].as<const char*>();
       if (s["gw"].is<const char*>()) cfg.gw = s["gw"].as<const char*>();
       if (s["nameserver"].is<const char*>()) cfg.dns = s["nameserver"].as<const char*>();
+      String fe = nf.fromJson(s["fallback"]);
+      if (fe.length()) ERR(-103, fe);
       if (cfg.staticIp) {
         IPAddress t;
         if (!t.fromString(cfg.ip) || !t.fromString(cfg.mask) || !t.fromString(cfg.gw)) ERR(-103, "Statische IP: ip, netmask und gw nötig");
@@ -3859,6 +3894,7 @@ void setup() {
   WiFi.persistent(false);
   WiFi.setAutoReconnect(true);
   WiFi.mode(WIFI_STA);
+  nfLoadLease(); nf.begin();
   wifiLostMs = millis();
   if (cfg.ssid.length()) startSTA();
   if (!cfg.ssid.length() || safeMode) startAP();

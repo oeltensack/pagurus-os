@@ -79,7 +79,7 @@ function render(){const d=S['display:0']||{},w=d.ww||{},z=d.zirk||{},b=d.bad||{}
  $('zi').innerHTML='output' in z?kv([['Pumpe',z.output?'an':'aus'],['Temperatur',f1(z.tC,'°C')]]):'';
  $('b_bo').className='bt'+(w.boost?' hot':'');$('b_bo').textContent=w.boost?'Boost läuft – beenden':'Boost';
  $('b_zi').className='bt'+(z.output?' on':'');$('b_zi').textContent=z.output?'Zirkulation aus':'Zirkulation ein';
- const wi=S.wifi;$('ws').textContent=wi.sta_ip?`Verbunden mit ${wi.ssid} · ${wi.sta_ip} · ${wi.rssi} dBm`:'Nicht verbunden'+(wi.ap?' – Zugangspunkt aktiv':'');
+ const wi=S.wifi;$('ws').textContent=wi.sta_ip?`Verbunden mit ${wi.ssid} · ${wi.sta_ip}${wi.fallback?' (Ersatz-IP, DHCP fehlt)':''} · ${wi.rssi} dBm`:'Nicht verbunden'+(wi.ap?' – Zugangspunkt aktiv':'');
  $('qs').textContent=S.mqtt.connected?'MQTT verbunden':'MQTT nicht verbunden';
  const u=S.sys;$('fv').innerHTML=`Version ${C?C._ver:''} · Laufzeit ${Math.floor(u.uptime/3600)} h ${Math.floor(u.uptime%3600/60)} min · RAM frei ${Math.round(u.ram_free/1024)} KB`+(u.available_updates&&u.available_updates.stable?` · <b>neu: ${u.available_updates.stable.version}</b>`:'')+(u.upd_error?` · <span class="warn">${u.upd_error}</span>`:'');
  $('ui').style.display=u.available_updates&&u.available_updates.stable?'':'none'}

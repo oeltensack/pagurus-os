@@ -177,8 +177,8 @@ Codes: `S:` + 9 Byte (Sync, Low, High je 2 Byte in µs, 3 Byte Daten), `P:` + Pr
 | Methode | Parameter |
 |---|---|
 | `WiFi.GetStatus` | → `sta_ip, status, ssid, rssi, bssid, channel, ap_active, roams` |
-| `WiFi.GetConfig` | → `sta{ssid, ipv4mode, ip, netmask, gw, nameserver}`, `ap{ssid, is_open}` |
-| `WiFi.SetConfig` | `config.sta{ssid, pass, enable, ipv4mode (dhcp/static), ip, netmask, gw, nameserver}`, `config.ap{pass}`, `config.roam{enable, rssi_thr}` (stärksten AP wählen, unter `rssi_thr` alle 5 min nach besserem suchen) |
+| `WiFi.GetConfig` | → `sta{ssid, ipv4mode, ip, netmask, gw, nameserver, fallback{mode, ip, netmask, gw, nameserver, last{…}}}`, `ap{ssid, is_open}` |
+| `WiFi.SetConfig` | `config.sta{ssid, pass, enable, ipv4mode (dhcp/static), ip, netmask, gw, nameserver}`, `config.ap{pass}`, `config.roam{enable, rssi_thr}` (stärksten AP wählen, unter `rssi_thr` alle 5 min nach besserem suchen); `config.sta.fallback{mode (last/static/off), ip, netmask, gw, nameserver}`: Ersatz-IP, wenn DHCP 20 s nicht antwortet (`last` = zuletzt per DHCP bezogene Adresse). `WiFi.GetStatus` meldet `fallback` (aktiv), `fallback_s`, `fallback_uses` |
 | `WiFi.Scan` | → `results[{ssid, rssi, channel, auth}]` |
 
 ## Webhook (Aktionen)

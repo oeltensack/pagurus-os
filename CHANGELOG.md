@@ -1,5 +1,16 @@
 # Änderungen
 
+## Pagurus OS 1.26.0
+- **Ersatz-IP bei DHCP-Ausfall** (alle Varianten, ESP8266 und ESP32): Das Gerät merkt sich die zuletzt per DHCP
+  bezogene Adresse (IP, Maske, Gateway, DNS; gespeichert nur bei Änderung). Ist es mit dem WLAN verbunden, bekommt
+  aber 20 s lang keine Adresse (Router-Neustart, DHCP-Server aus, Lease abgelaufen), nimmt es diese Adresse statisch.
+  So schalten Taster, Aktionen und MQTT untereinander weiter. Solange die Ersatz-IP aktiv ist, fragt das Gerät jede
+  Minute per DHCPDISCOVER nach (ohne Verbindungsabbruch) und wechselt zurück auf DHCP, sobald ein Server antwortet.
+- Statt der letzten Adresse lässt sich eine **feste Ersatz-IP** eintragen oder die Funktion abschalten:
+  Weboberfläche *WLAN → Wenn DHCP ausfällt*, API `WiFi.SetConfig` `{"config":{"sta":{"fallback":{"mode":"last|static|off",
+  "ip","netmask","gw","nameserver"}}}}`. `WiFi.GetConfig` zeigt zusätzlich `sta.fallback.last`, `WiFi.GetStatus`
+  `fallback` (aktiv), `fallback_s`, `fallback_uses`. Bei statischer IP ohne Wirkung.
+
 ## Pagurus OS 1.25.1
 - **Shelly 2.5: Leistungsmessung (ADE7953)** robuster: I2C-Bus wird vor dem Start freigeräumt, Clock-Stretching
   erlaubt, Lesen fällt bei Fehlern auf STOP statt Repeated Start zurück, nach Fehlern wird der Chip neu aufgesetzt.
