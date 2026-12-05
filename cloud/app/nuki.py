@@ -38,6 +38,8 @@ STATE_EVENT = {1: "locked", 3: "unlocked", 5: "unlatched", 6: "lockngo", 254: "m
 DOOR_EVENT = {2: "door_closed", 3: "door_open", 240: "door_tampered"}
 
 _topics = {}                 # dev -> gesehene Topics (zum Loeschen der retained Nachrichten)
+_pending = {}                # dev -> (nid, Befehl, Zeit): Befehl, der beim naechsten Verbinden nachgesendet wird
+PENDING_MAX = 300            # so lange (s) wartet ein Befehl auf das Aufwachen des Schlosses
 
 
 def dev_id(nid):
@@ -79,8 +81,29 @@ def on_msg(topic, payload, retained):
     r = q("SELECT status, name FROM devices WHERE id=?", (dev,), one=True)
     old = json.loads(r["status"] or "{}")
     if key == "connected":
-        bus.seen(dev, online=bool(v))
-        bus.set_status(dev, COMP, {"connected": bool(v)}, merge=True, live=False)
+        # Das Schloss (v. a. 3.0 Pro im WLAN-Energiesparmodus) trennt MQTT immer wieder und verbindet sich bei
+        # Bedarf neu; der Broker meldet dann per Last Will „false“. Das ist Schlaf, kein Ausfall: die Anzeige
+        # sagt „schläft“, die Offline-Meldung kommt erst nach NUKI_OFFLINE_ALERT_AFTER (bus.check_offline).
+        now = time.time()
+        if v:
+            st = {"connected": True}
+            if live:
+                st["conn_ts"] = now
+                if old.get("connected") is False and old.get("disc_ts"):
+                    st["last_sleep_s"] = int(now - old["disc_ts"])
+            bus.seen(dev, online=True)
+            bus.set_status(dev, COMP, st, merge=True, live=False)
+            _flush(dev)
+        else:
+            st = {"connected": False}
+            if live or not old.get("disc_ts"):
+                st["disc_ts"] = now
+            if live:
+                day = time.strftime("%Y-%m-%d")
+                st["drops_day"] = day
+                st["drops"] = (old.get("drops", 0) if old.get("drops_day") == day else 0) + 1
+            bus.seen(dev, online=False)
+            bus.set_status(dev, COMP, st, merge=True, live=False)
         return
     if key == "name":
         if not r["name"]:
@@ -126,9 +149,16 @@ def on_msg(topic, payload, retained):
         st = {"ts": str(v)}
     else:
         return
+    if live and old.get("connected") is False:
+        st["connected"] = True                    # sendet → ist verbunden (Last Will kam evtl. verspaetet)
+        st["conn_ts"] = time.time()
+    if key == "commandResponse" and live:
+        _pending.pop(dev, None)
     bus.set_status(dev, COMP, st, merge=True, live=live)
     if not live:
         return
+    if key != "commandResponse" and dev in _pending and time.time() - _pending[dev][2] > 5:
+        _flush(dev)
     name = dev_name(dev)
     if key == "state" and old.get("state") != v:
         ev = STATE_EVENT.get(v)
@@ -183,7 +213,20 @@ def command(dev, action):
     if not BUS or not BUS.connected:
         raise RuntimeError("Broker nicht verbunden")
     BUS.c.publish(f"nuki/{nid}/lockAction", str(CMD[action]), qos=2, retain=False)
+    st = json.loads((q("SELECT status FROM devices WHERE id=?", (dev,), one=True) or {"status": "{}"})["status"] or "{}")
+    if st.get("connected") is False or not r["online"]:
+        # Schloss schlaeft: Befehl merken und senden, sobald es sich wieder verbindet (hoechstens PENDING_MAX)
+        _pending[dev] = (nid, action, time.time())
+        return {"sent": action, "queued": True}
+    _pending.pop(dev, None)
     return {"sent": action}
+
+
+def _flush(dev):
+    p = _pending.pop(dev, None)
+    if not p or time.time() - p[2] > PENDING_MAX or not BUS or not BUS.connected:
+        return
+    BUS.c.publish(f"nuki/{p[0]}/lockAction", str(CMD[p[1]]), qos=2, retain=False)
 
 
 def forget(dev):

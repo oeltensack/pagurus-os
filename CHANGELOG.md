@@ -12,6 +12,13 @@
   Original-Firmware mit dem Flasher.
 - **Duo: Nachtmodus** wie beim Dimmer 2 (`CCT.SetConfig` `night_mode`, Weboberfläche *Licht → Nachtmodus*).
 
+## Pagurus Cloud 1.41.1
+- **Nuki: Schlaf statt „keine Verbindung zum Broker“.** Das Smart Lock 3.0 Pro trennt im WLAN-Energiesparmodus MQTT
+  immer wieder (Last Will `connected=false`). Die Karte zeigt jetzt „schläft seit …“ und wie oft es heute eingeschlafen
+  ist; jede Meldung vom Schloss gilt als verbunden. Offline-Meldung erst nach 6 h (`NUKI_OFFLINE_ALERT_AFTER`).
+- Befehle (Karte und Regeln) an ein schlafendes Schloss werden gemerkt und beim Wiederverbinden nachgesendet
+  (höchstens 5 min, nicht doppelt, wenn das Schloss den Befehl schon bestätigt hat).
+
 ## Pagurus Cloud 1.41.0
 - Shelly RGBW2 mit Pagurus OS (`rgbw:0`): Schalten, Helligkeit, Regeln/Szenen, Taster-Modus und Matter wie andere Lichter.
 

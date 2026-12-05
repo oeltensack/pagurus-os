@@ -23,6 +23,7 @@ except Exception:                       # z. B. POSIX-Regel "CET-1CEST,..." stat
 KEEP_POWER_DAYS = int(os.environ.get("KEEP_POWER_DAYS", "31"))
 OFFLINE_AFTER = int(os.environ.get("OFFLINE_AFTER", "180"))
 OFFLINE_ALERT_AFTER = int(os.environ.get("OFFLINE_ALERT_AFTER", "120"))   # kurze Aussetzer nicht melden
+NUKI_OFFLINE_ALERT_AFTER = int(os.environ.get("NUKI_OFFLINE_ALERT_AFTER", "21600"))   # Nuki schlaeft zwischendurch
 
 _lock = threading.RLock()
 DB = None
