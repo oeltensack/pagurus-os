@@ -1,5 +1,12 @@
 # Änderungen
 
+## Unveröffentlicht
+- **Neu: Brauchwasser-Wärmepumpe per Modbus RTU** (`pagurus-bwwp-esp32s3`, `pagurus-bwwp-esp32`): ESP32-S3 oder
+  ESP32 mit RS485-Wandler am Vesttherm-Regler (Bosch/Buderus BW270, BW400, Weider BWP, Ecodesign …). Eigene
+  Weboberfläche: Temperaturen, Relais, Soll, Betriebsart, PV-Modus, Ferien, Boost, alle Holding-Register
+  lesen/schreiben, Busparameter suchen. RPC `BWWP.*`, Status `bwwp:0`, MQTT optional.
+  Beschreibung in [esp32/README.md](esp32/README.md#brauchwasser-wärmepumpe-per-modbus-pagurus-bwwp-esp32s3-pagurus-bwwp-esp32).
+
 ## Pagurus OS 1.26.0
 - **Ersatz-IP bei DHCP-Ausfall** (alle Varianten, ESP8266 und ESP32): Das Gerät merkt sich die zuletzt per DHCP
   bezogene Adresse (IP, Maske, Gateway, DNS; gespeichert nur bei Änderung). Ist es mit dem WLAN verbunden, bekommt

@@ -67,6 +67,8 @@ ESP32 = {"tclac": ("pagurus-tclac-esp32", "esp32", "0x1000"),
          "aztouch": ("pagurus-aztouch-esp32", "esp32", "0x1000"),
          "irsend": ("pagurus-ir-esp32", "esp32", "0x1000"),
          "tuyable": ("pagurus-tuyable-esp32", "esp32", "0x1000"),
+         "bwwp_s3": ("pagurus-bwwp-esp32s3", "esp32s3", "0x0"),
+         "bwwp": ("pagurus-bwwp-esp32", "esp32", "0x1000"),
          "ir_d1mini": ("pagurus-ir-d1mini", "esp8266", None)}   # ESP8266: firmware.bin ab 0x0 ist schon komplett
 boot_app0 = next(pathlib.Path.home().glob(".platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin"))
 esptool = str(next(pathlib.Path.home().glob(".platformio/packages/tool-esptoolpy/esptool.py")))
@@ -107,7 +109,7 @@ for name, lname in ONE_MB.items():
 # Uebergang: bis 1.21 hiessen die Varianten hermit-… (AZ-Touch bis 1.19.4). Alte Firmware fragt in update.json
 # und update/<variante>.json nach ihrem alten Namen – der zeigt auf die neue Datei. Dazu bin/hermit-*.bin als
 # Kopie fuer aeltere Flash-Tools (gleicher Inhalt, kostet im Repo keinen Platz). Siehe docs/UMBENENNUNG.md.
-NEU_SEIT_PAGURUS = ("pagurus-ir-", "pagurus-tuyable-")       # gab es nie als hermit-…
+NEU_SEIT_PAGURUS = ("pagurus-ir-", "pagurus-tuyable-", "pagurus-bwwp-")       # gab es nie als hermit-…
 for name in [n for n in files if n.startswith("pagurus-") and not n.startswith(NEU_SEIT_PAGURUS)]:
     files["hermit-" + name[len("pagurus-"):]] = dict(files[name])
 for f in sorted(bindir.glob("pagurus-*.bin*")):
@@ -147,6 +149,8 @@ EXTRA = {"Klima-TCL-ESP32": ["pagurus-tclac-esp32.bin", "pagurus-tclac-esp32-fac
          "Heizungsanzeige-AZ-Touch": ["pagurus-aztouch-esp32.bin", "pagurus-aztouch-esp32-factory.bin"],
          "IR-Sender-ESP32": ["pagurus-ir-esp32.bin", "pagurus-ir-esp32-factory.bin"],
          "Tuya-BLE-Gateway-ESP32": ["pagurus-tuyable-esp32.bin", "pagurus-tuyable-esp32-factory.bin"],
+         "Warmwasser-WP-Modbus-ESP32-S3": ["pagurus-bwwp-esp32s3.bin", "pagurus-bwwp-esp32s3-factory.bin"],
+         "Warmwasser-WP-Modbus-ESP32": ["pagurus-bwwp-esp32.bin", "pagurus-bwwp-esp32-factory.bin"],
          "IR-Sender-D1-mini": ["pagurus-ir-d1mini.bin"]}
 dist = ROOT / "dist"
 dist.mkdir(exist_ok=True)

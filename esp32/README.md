@@ -245,3 +245,48 @@ MQTT: `<prefix>/status/tuyable:<n>` mit `addr`, `name`, `temperature.tC`, `humid
 Protokoll nach der Beschreibung in [PlusPlus-ua/ha_tuya_ble](https://github.com/PlusPlus-ua/ha_tuya_ble)
 (Home-Assistant-Integration, MIT-Lizenz); Bluetooth über
 [h2zero/NimBLE-Arduino](https://github.com/h2zero/NimBLE-Arduino) (Apache-2.0).
+
+## Brauchwasser-Wärmepumpe per Modbus (`pagurus-bwwp-esp32s3`, `pagurus-bwwp-esp32`)
+
+Steuert Brauchwasser-Wärmepumpen mit **Vesttherm-Regler** über RS485 (Modbus RTU): Bosch/Buderus **BW270**,
+BW400, Weider BWP, Ecodesign u. a. (Registerliste: Bedienungsanleitung, Kapitel 10 *Modbus-Parameter*).
+Einzelgerät mit eigener Weboberfläche – keine Cloud nötig, MQTT optional.
+
+- **Hardware:** ESP32-S3 (Super Mini/DevKit) oder ESP32 DevKit + RS485-Wandler (3,3 V, z. B. MAX3485 oder
+  Modul mit automatischer Richtungsumschaltung). A/B an die Modbus-Klemmen der Wärmepumpe, GND mitführen.
+  | | TX (→ DI) | RX (← RO) | DE/RE |
+  |---|---|---|---|
+  | ESP32-S3 | GPIO43 | GPIO44 | -1 (automatisch) |
+  | ESP32 | GPIO17 | GPIO16 | -1 (automatisch) |
+  Pins und DE/RE (MAX485: DE und /RE verbinden, an einen freien GPIO) in der Weboberfläche *Modbus* änderbar.
+- **Busparameter:** RTU, 8 Datenbits; Parität keine → 2 Stoppbits (8N2), gerade/ungerade → 1 Stoppbit;
+  19200 oder 9600 Baud; Adresse 1–247. Die Werte stehen am Gerät in Holding 114–116. *Suchen* probiert alle
+  Kombinationen (Adressen 1–10).
+- **Schreiben** nur, wenn am Gerät `ModbusAllowWrite` (Holding 117) = 1 ist.
+- **Erstes Aufspielen per Kabel:** `pagurus-bwwp-esp32s3-factory.bin` ab 0x0
+  (`esptool.py --chip esp32s3 write_flash 0x0 pagurus-bwwp-esp32s3-factory.bin`), beim ESP32
+  `pagurus-bwwp-esp32-factory.bin` (`--chip esp32`). Danach WLAN `pagurus-bwwp-xxxxxx` → 192.168.33.1 → *WLAN*.
+
+Weboberfläche: *Wärmepumpe* (Speicher-/Verdampfertemperatur, Relais, Soll, Betriebsart, PV-Modus, Ferien,
+Boost), *Parameter* (alle Holding-Register lesen/schreiben, Input-Register, Roh-Lesen), *Modbus*.
+
+RPC:
+
+| Methode | Parameter |
+|---|---|
+| `BWWP.GetStatus` | – |
+| `BWWP.Set` | `target_C`, `mode` (`off`, `hp`, `el`, `hp_el`, `boiler`, `hp_boiler` oder 0–5), `boost`, `pv_mode` (0–3), `pv_hp_C`, `pv_el_C`, `holiday` (0–5), `holiday_days`, `tmin_C`, `tmax_C`, `legionella` (0–2) |
+| `BWWP.GetRegs` | `refresh` – alle Holding-Register mit Bezeichnung, Bereich und Wert, dazu die Input-Register |
+| `BWWP.WriteReg` | `reg` oder `key`, `value`, `force` (nötig für Abtauart, Lüftertyp, Modbus-Einstellungen) |
+| `BWWP.ReadRaw` | `fc` (3/4), `reg`, `n` – Diagnose |
+| `BWWP.GetConfig` / `BWWP.SetConfig` | `addr`, `baud`, `parity`, `tx`, `rx`, `de`, `reg_offset`, `interval_s`, `timeout_ms` |
+| `BWWP.Scan` | `max_addr` (Standard 10) |
+
+Beispiel aus einem Shelly-Script (PV-Überschuss): `http://<ip>/rpc/BWWP.Set?boost=true` oder
+`http://<ip>/rpc/BWWP.Set?target_C=60`.
+
+Status `bwwp:0` (auch MQTT `<prefix>/status/bwwp:0`): `online`, `tC` (Speicher T2), `evap_C` (Verdampfer T1),
+`target_C`, `tmin_C`, `tmax_C`, `mode`, `mode_id`, `boost`, `pv_mode`, `pv_in`, `compressor`, `heater`, `boiler`,
+`fan`, `valve`, `condenser`, `pressostat`, `fan_v`, `status`, `alarm` (Bitfelder roh), `rest_days`, `fw`, `clock`,
+`write_allowed`, `error`, `age_s`.
+

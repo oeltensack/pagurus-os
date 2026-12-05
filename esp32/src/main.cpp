@@ -5,6 +5,7 @@
 // Variante DEV_DISPLAY: Heizungsanzeige auf dem AZ-Touch MOD (disp_aztouch.h) statt Klimaanlage.
 // Variante DEV_IR: IR-Sender an GPIO4 (ir_send.h), optional mit IR-Empfaenger zum Anlernen.
 // Variante DEV_TUYA: Tuya-BLE-Gateway (tuya_ble.h) – Tuya-Bluetooth-Fuehler mit Original-Firmware auslesen.
+// Variante DEV_BWWP: Brauchwasser-Waermepumpe (Vesttherm, Bosch/Buderus BW270 …) per Modbus RTU am RS485 (bwwp.h).
 // Spricht dieselbe Schnittstelle wie Pagurus OS auf den Shellys: JSON-RPC ueber HTTP und MQTT
 // (Gen2-Format), Updates aus update.json mit SHA-256-Pruefung.
 //   climate:0      Klimaanlage (output = an/aus, mode, target_C, current_C, fan, swing …)
@@ -47,6 +48,8 @@ inline void updAbort() { Update.abort(); }
 #include "webui_ir_gz.h"
 #elif defined(DEV_TUYA)
 #include "webui_tuya_gz.h"
+#elif defined(DEV_BWWP)
+#include "webui_bwwp_gz.h"
 #else
 #include "webui_gz.h"
 #endif
@@ -90,6 +93,20 @@ inline void updAbort() { Update.abort(); }
 #define DEV_VARIANT "pagurus-tuyable-esp32"
 #define DEV_APP     "TuyaBleGw"
 #define DEF_BEEP    false
+#elif defined(DEV_BWWP) && defined(CONFIG_IDF_TARGET_ESP32S3)
+// Brauchwasser-Waermepumpe am ESP32-S3 – RS485-Wandler an UART1 (Pins in der Weboberflaeche), Serial = USB
+#define DEV_PREFIX  "pagurus-bwwp"
+#define DEV_MODEL   "PAGURUS-BWWP-ESP32S3"
+#define DEV_VARIANT "pagurus-bwwp-esp32s3"
+#define DEV_APP     "Bwwp"
+#define DEF_BEEP    false
+#elif defined(DEV_BWWP)
+// Brauchwasser-Waermepumpe am ESP32 (DevKit) – RS485-Wandler an UART1 (Standard TX 17, RX 16)
+#define DEV_PREFIX  "pagurus-bwwp"
+#define DEV_MODEL   "PAGURUS-BWWP-ESP32"
+#define DEV_VARIANT "pagurus-bwwp-esp32"
+#define DEV_APP     "Bwwp"
+#define DEF_BEEP    false
 #elif defined(AC_MIDEA) && defined(CONFIG_IDF_TARGET_ESP32S3)
 // Midea/Dimstal am ESP32-S3 Mini (4 MB Flash) – Anlage an den mit TX/RX beschrifteten Pins (UART0-Pins GPIO43/44),
 // Pagurus OS benutzt dafuer UART1, Serial ist der USB-Anschluss
@@ -125,7 +142,7 @@ inline void updAbort() { Update.abort(); }
 #define DEF_BEEP    true
 #endif
 
-#if defined(DEV_DISPLAY) || defined(DEV_IR) || defined(DEV_TUYA)
+#if defined(DEV_DISPLAY) || defined(DEV_IR) || defined(DEV_TUYA) || defined(DEV_BWWP)
 #define NO_CLIMATE 1                    // keine Klimaanlage: kein climate:0
 #endif
 
@@ -231,6 +248,10 @@ int idxOf(const char* const* arr, int n, const String& s) { for (int i = 0; i < 
 void mqPub(const String& topic, JsonDocument& d, bool retain);   // weiter unten
 String mqPre();
 #include "tuya_ble.h"
+#elif defined(DEV_BWWP)
+void mqPub(const String& topic, JsonDocument& d, bool retain);   // weiter unten
+String mqPre();
+#include "bwwp.h"
 #elif defined(AC_MIDEA)
 #include "ac_midea.h"
 #else
@@ -299,6 +320,8 @@ void fullStatus(JsonObject o) {
   irFullStatus(o);
 #elif defined(DEV_TUYA)
   tbFullStatus(o);
+#elif defined(DEV_BWWP)
+  bwFullStatus(o);
 #else
   climateStatus(o["climate:0"].to<JsonObject>());
 #endif
@@ -322,6 +345,8 @@ void fullConfig(JsonObject o) {
   irConfig(o["ir:0"].to<JsonObject>());
 #elif defined(DEV_TUYA)
   tbConfig(o["tuyable"].to<JsonObject>());
+#elif defined(DEV_BWWP)
+  bwConfig(o["bwwp:0"].to<JsonObject>());
 #else
   acConfig(o["climate:0"].to<JsonObject>());
 #endif
@@ -348,6 +373,8 @@ void mqStatusAll() {
   irMqStatus();
 #elif defined(DEV_TUYA)
   tbMqStatus();
+#elif defined(DEV_BWWP)
+  bwMqStatus();
 #else
   JsonDocument a; climateStatus(a.to<JsonObject>()); mqPub(mqPre() + "/status/climate:0", a, true);
 #endif
@@ -365,6 +392,8 @@ void mqStatusAll() {
   irFullStatus(n["params"].as<JsonObject>());
 #elif defined(DEV_TUYA)
   tbFullStatus(n["params"].as<JsonObject>());
+#elif defined(DEV_BWWP)
+  bwFullStatus(n["params"].as<JsonObject>());
 #else
   climateStatus(n["params"]["climate:0"].to<JsonObject>());
 #endif
@@ -740,6 +769,8 @@ void setup() {
   axLoadCfg();
 #elif defined(DEV_TUYA)
   tbBegin();
+#elif defined(DEV_BWWP)
+  bwBegin();
 #else
   acBegin();
 #endif
@@ -817,6 +848,8 @@ void loop() {
   alexaLoop();
 #elif defined(DEV_TUYA)
   tbLoop();
+#elif defined(DEV_BWWP)
+  bwLoop();
 #else
   acLoop();
 #endif
