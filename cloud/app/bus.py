@@ -19,7 +19,7 @@ import roomctl
 import engine
 import shade
 import core
-from core import OFFLINE_ALERT_AFTER, alert, dev_name, now_local, q, today
+from core import NUKI_OFFLINE_ALERT_AFTER, OFFLINE_ALERT_AFTER, alert, dev_name, now_local, q, today
 
 MQTT_HOST = os.environ.get("MQTT_HOST", "mosquitto")
 MQTT_PORT = int(os.environ.get("MQTT_PORT", "1883"))
@@ -499,8 +499,10 @@ def seen(dev, online=None):
 def check_offline():
     """Vom Watchdog aufgerufen: Geraete, die laenger als OFFLINE_ALERT_AFTER weg sind, melden."""
     lim = time.time() - OFFLINE_ALERT_AFTER
-    for r in q("SELECT id, hidden FROM devices WHERE online=0 AND off_alerted=0 AND off_since IS NOT NULL AND off_since<?",
-               (lim,)):
+    for r in q("SELECT id, hidden, comp, off_since FROM devices WHERE online=0 AND off_alerted=0 "
+               "AND off_since IS NOT NULL AND off_since<?", (lim,)):
+        if r["comp"] == "lock:0" and r["off_since"] > time.time() - NUKI_OFFLINE_ALERT_AFTER:
+            continue                               # Nuki schlaeft zwischendurch (WLAN-Energiesparen)
         q("UPDATE devices SET off_alerted=1 WHERE id=?", (r["id"],))
         if not r["hidden"]:
             alert(r["id"], "offline", f"{dev_name(r['id'])} ist offline")
